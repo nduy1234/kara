@@ -11,6 +11,7 @@ export function parseDefectFilter(sp: RawSearchParams): DefectFilter {
   const parsed = DefectFilterSchema.safeParse({
     status: first(sp.status),
     severity: first(sp.severity),
+    category: first(sp.category),
     projectId: first(sp.projectId),
   });
   return parsed.success ? parsed.data : {};

@@ -14,7 +14,7 @@ When a contractor reports a repair complete, the inspector records a short follo
 
 1. WHEN a defect is `ready_for_verification` THE SYSTEM SHALL show a "Verify repair" upload on the defect page and in the `/verification` queue.
 2. IF a verification is submitted for a defect in any other status THEN THE SYSTEM SHALL respond 409.
-3. THE SYSTEM SHALL apply the same file type, size, and naming rules as inspection uploads.
+3. THE SYSTEM SHALL apply the same file type, size, naming, and frame validation rules as inspection uploads, with 1–8 frames.
 4. WHEN the browser can read the clip's duration THE SYSTEM SHALL send it as `durationSec`.
 
 ### Requirement 2: AI verdict
@@ -23,10 +23,11 @@ When a contractor reports a repair complete, the inspector records a short follo
 
 #### Acceptance Criteria
 
-1. THE SYSTEM SHALL send the AI the defect title, description, location, recommended fix, original timestamp, and the follow-up video.
+1. THE SYSTEM SHALL send the AI the defect title, category, description, location, recommended fix, original timestamp, the original evidence frame labeled BEFORE (when it is a real frame), and up to 8 frames extracted from the follow-up video labeled AFTER.
 2. THE SYSTEM SHALL require a verdict of `verified`, `not_fixed`, or `inconclusive`, a confidence from 0 to 1, and reasoning (1–2000 characters).
 3. THE verification prompt SHALL define `inconclusive` as: location not clearly shown, view obstructed, or video too poor to judge.
-4. WHEN a verdict is returned THE SYSTEM SHALL store it with provider, model, video reference, and timestamp, and show it to the inspector immediately.
+4. WHEN a verdict is returned THE SYSTEM SHALL store it with provider, model, video reference, follow-up frames, and timestamp, and show it to the inspector immediately.
+6. WHEN Demo mode produces a verdict THE SYSTEM SHALL label it as simulated in the reasoning, the toast, the Phantom message, a notice on the page, and the audit journal.
 5. IF the AI call fails or returns invalid output THEN THE SYSTEM SHALL respond 502, leave the defect status unchanged, and record a `verification.failed` audit event.
 
 ### Requirement 3: Status after verdict

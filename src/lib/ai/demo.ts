@@ -1,26 +1,39 @@
 import "server-only";
 import type { AnalysisResult, Finding, VerificationResult } from "@/lib/domain/schemas";
+import type { DefectCategory, Severity } from "@/lib/domain/types";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 
 /**
- * Deterministic demo provider. Produces realistic findings without calling an external API,
- * so the full workflow can be demonstrated offline. Results are labeled "Demo AI" in the UI.
+ * Demo mode. Does NOT look at image content and calls no external service.
+ * It attaches realistic, seeded sample findings to real frames from the uploaded video
+ * so the workflow can be demonstrated without AI credentials. Every result it produces is
+ * labeled as simulated in the UI, the summary, and the audit journal.
  */
 
-type CatalogItem = Omit<Finding, "timestampSec" | "confidence" | "location"> & { area: string };
+interface CatalogItem {
+  title: string;
+  description: string;
+  category: DefectCategory;
+  severity: Severity;
+  area: string;
+  recommendation: string;
+}
 
 const CATALOG: CatalogItem[] = [
-  { title: "Unsealed penetration in rated wall", description: "Pipe or conduit penetration through a rated wall has no visible firestop sealant around the opening.", category: "fire_safety", severity: "critical", recommendation: "Install a listed firestop system matching the wall rating and apply a label.", area: "corridor wall above ceiling line" },
-  { title: "Missing receptacle cover plate", description: "Installed receptacle has no cover plate, exposing terminals.", category: "electrical", severity: "major", recommendation: "Install a cover plate matching the specified device finish.", area: "kitchen backsplash" },
-  { title: "Drywall crack at tape joint", description: "Visible crack along a tape joint, likely from joint compound shrinkage or framing movement.", category: "finishes", severity: "minor", recommendation: "Re-tape, apply compound, sand, prime, and repaint the joint.", area: "wall beside door frame" },
-  { title: "Water staining on ceiling", description: "Discoloration on the ceiling consistent with a leak from above.", category: "plumbing", severity: "major", recommendation: "Locate and repair the leak source, then replace and refinish the damaged board.", area: "ceiling near bathroom" },
-  { title: "Damaged door frame", description: "Door frame has a gouge and chipped paint at the strike side.", category: "finishes", severity: "minor", recommendation: "Fill, sand, and repaint the frame, or replace the damaged casing.", area: "unit entry door" },
-  { title: "Exposed wiring in open junction box", description: "Junction box without a blank cover, leaving conductors exposed.", category: "electrical", severity: "critical", recommendation: "De-energize, terminate conductors properly, and install a blank cover.", area: "ceiling junction box" },
-  { title: "Tile lippage exceeding tolerance", description: "Adjacent floor tiles are set at uneven heights, creating a trip edge.", category: "finishes", severity: "minor", recommendation: "Remove and reset affected tiles within the specified lippage tolerance.", area: "bathroom floor" },
-  { title: "Missing guardrail at opening", description: "Floor-edge opening lacks a guardrail or cover.", category: "safety", severity: "critical", recommendation: "Install a compliant guardrail system or secured cover immediately.", area: "stair landing" },
-  { title: "Paint overspray on window frame", description: "Wall paint overspray on the window frame and glazing gasket.", category: "finishes", severity: "minor", recommendation: "Clean overspray with a manufacturer-approved solvent.", area: "living room window" },
-  { title: "Unsupported ductwork run", description: "Duct section sags between hangers, exceeding hanger spacing.", category: "mechanical", severity: "major", recommendation: "Add hangers per SMACNA spacing and re-level the duct run.", area: "corridor ceiling plenum" },
-  { title: "Gap at window perimeter sealant", description: "Sealant joint at the window perimeter is discontinuous, allowing air and water intrusion.", category: "envelope", severity: "major", recommendation: "Remove failed sealant, prepare the joint, install backer rod, and re-seal.", area: "exterior wall window" },
+  { title: "Diagonal crack at window corner", description: "Crack runs diagonally from the window head corner through the drywall, typical of framing movement or missing corner reinforcement.", category: "wall_crack", severity: "major", area: "wall beside window", recommendation: "Check framing at the opening, then cut out, re-tape with mesh, finish, and repaint." },
+  { title: "Hairline crack at drywall tape joint", description: "Vertical hairline crack along a tape joint beside the door frame.", category: "wall_crack", severity: "minor", area: "wall beside door frame", recommendation: "Re-tape, apply compound, sand, prime, and repaint the joint." },
+  { title: "Moisture stain on ceiling", description: "Brown ring-shaped staining on the ceiling consistent with a leak from above.", category: "water_damage", severity: "major", area: "ceiling near bathroom", recommendation: "Find and repair the leak source, let the area dry, then replace and refinish the damaged board." },
+  { title: "Water damage at base of wall", description: "Discoloration and bubbling paint at the bottom of the wall suggest wicking moisture.", category: "water_damage", severity: "major", area: "base of exterior wall", recommendation: "Locate the moisture source, verify the wall is dry with a meter, then cut out and replace damaged material." },
+  { title: "Exposed conductors in open junction box", description: "Junction box has no cover and the conductors are visible and reachable.", category: "exposed_wiring", severity: "critical", area: "ceiling junction box", recommendation: "De-energize the circuit, terminate conductors correctly, and install a blank cover." },
+  { title: "Receptacle missing cover plate", description: "Installed receptacle has no cover plate, leaving terminals exposed.", category: "exposed_wiring", severity: "major", area: "kitchen backsplash", recommendation: "Install a cover plate matching the specified device finish." },
+  { title: "Missing guardrail at floor opening", description: "Floor-edge opening has no guardrail or secured cover.", category: "missing_materials", severity: "critical", area: "stair landing", recommendation: "Install a compliant guardrail system or secured cover immediately." },
+  { title: "Missing insulation in stud bay", description: "One stud bay has no insulation while adjacent bays are filled.", category: "missing_materials", severity: "major", area: "exterior wall stud bay", recommendation: "Install insulation to the specified R-value before the wall is closed." },
+  { title: "Unsealed penetration in rated wall", description: "Pipe or conduit passes through the wall with no visible firestop sealant around the opening.", category: "installation_issue", severity: "critical", area: "corridor wall above ceiling line", recommendation: "Install a listed firestop system matching the wall rating and label it." },
+  { title: "Unsupported ductwork run", description: "Duct section sags between hangers, exceeding hanger spacing.", category: "installation_issue", severity: "major", area: "corridor ceiling plenum", recommendation: "Add hangers per SMACNA spacing and re-level the duct run." },
+  { title: "Gouged door frame", description: "Door frame has a deep gouge and chipped paint at the strike side.", category: "damaged_surface", severity: "minor", area: "unit entry door", recommendation: "Fill, sand, prime, and repaint the frame, or replace the damaged casing." },
+  { title: "Chipped floor tile", description: "Corner of a floor tile is chipped, exposing the tile body.", category: "damaged_surface", severity: "minor", area: "bathroom floor", recommendation: "Remove and replace the damaged tile, matching grout color." },
+  { title: "Unpainted patch on finished wall", description: "Sanded compound patch was left unprimed and unpainted.", category: "incomplete_finishing", severity: "minor", area: "living room wall", recommendation: "Prime the patch and apply finish coats to match the wall." },
+  { title: "Paint overspray on window frame", description: "Wall paint overspray on the window frame and glazing gasket.", category: "incomplete_finishing", severity: "minor", area: "living room window", recommendation: "Clean overspray with a manufacturer-approved solvent." },
 ];
 
 function hash(input: string): number {
@@ -47,41 +60,49 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class DemoProvider implements AIProvider {
   readonly name = "demo" as const;
-  readonly model = "demo-v1";
+  readonly model = "demo-v2";
+  readonly isRealAI = false;
 
-  async analyzeInspection({ video, location }: AnalyzeInput): Promise<AnalysisResult> {
+  async analyzeInspection({ frames, location, title }: AnalyzeInput): Promise<AnalysisResult> {
     await sleep(1200);
-    const rand = rng(hash(video.fileName));
-    const duration = video.durationSec && video.durationSec > 0 ? video.durationSec : 120;
-    const count = 3 + Math.floor(rand() * 4); // 3–6 findings
+    // Seed from the frame timestamps and the first frame's bytes so the same upload gives the same result.
+    const seedText = title + frames.map((f) => f.timestampSec).join(",") + (frames[0]?.data.subarray(0, 64).toString("hex") ?? "");
+    const rand = rng(hash(seedText));
+    const count = Math.min(frames.length, 3 + Math.floor(rand() * 4)); // 3–6 findings, at most one per frame
+    // Spread findings across distinct frames.
+    const step = frames.length / count;
     const pool = [...CATALOG];
     const findings: Finding[] = [];
     for (let i = 0; i < count && pool.length; i++) {
       const item = pool.splice(Math.floor(rand() * pool.length), 1)[0]!;
-      const slot = duration / (count + 1);
-      const { area, ...rest } = item;
+      const frameIndex = Math.min(frames.length - 1, Math.floor(step * i + rand() * step));
       findings.push({
-        ...rest,
-        location: location ? `${location}, ${area}` : area,
-        timestampSec: Math.round(slot * (i + 1) + (rand() - 0.5) * slot * 0.5),
+        title: item.title,
+        description: item.description,
+        category: item.category,
+        severity: item.severity,
+        location: location ? `${location}, ${item.area}` : item.area,
+        frameIndex,
         confidence: Math.round((0.55 + rand() * 0.43) * 100) / 100,
+        recommendation: item.recommendation,
       });
     }
     return {
-      summary: `Demo AI reviewed ${Math.round(duration)} seconds of footage and flagged ${findings.length} visible items. Connect a Gemini API key in Settings for real analysis.`,
+      summary: `Demo mode: these ${findings.length} findings are simulated sample results attached to ${frames.length} real frames from your video. No AI analysis was performed. Configure GEMINI_API_KEY or OPENAI_API_KEY for real inspection.`,
       findings,
     };
   }
 
-  async verifyRepair({ video, defect }: VerifyInput): Promise<VerificationResult> {
+  async verifyRepair({ after, defect }: VerifyInput): Promise<VerificationResult> {
     await sleep(900);
-    const r = rng(hash(video.fileName + defect.id))();
+    const r = rng(hash(defect.id + after.map((f) => f.timestampSec).join(",") + (after[0]?.data.subarray(0, 64).toString("hex") ?? "")))();
+    const note = "Demo mode (simulated, not AI analysis):";
     if (r < 0.7) {
-      return { verdict: "verified", confidence: Math.round((0.8 + r * 0.2) * 100) / 100, reasoning: `Demo AI: the follow-up footage shows the ${defect.location || "reported area"} with the "${defect.title}" condition corrected.` };
+      return { verdict: "verified", confidence: Math.round((0.8 + r * 0.2) * 100) / 100, reasoning: `${note} sample verdict that the "${defect.title}" repair is complete.` };
     }
     if (r < 0.88) {
-      return { verdict: "not_fixed", confidence: 0.78, reasoning: `Demo AI: the "${defect.title}" condition is still visible in the follow-up footage.` };
+      return { verdict: "not_fixed", confidence: 0.78, reasoning: `${note} sample verdict that the "${defect.title}" condition is still present.` };
     }
-    return { verdict: "inconclusive", confidence: 0.45, reasoning: "Demo AI: the reported location is not clearly visible in the follow-up footage." };
+    return { verdict: "inconclusive", confidence: 0.45, reasoning: `${note} sample verdict that the repaired area is not clearly visible.` };
   }
 }

@@ -12,6 +12,8 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 - Read secrets only in `src/lib/env.ts` (imports `server-only`).
 - Never return, render, log, or store a secret. Expose status as a boolean (`apiKeyConfigured`).
 - Never put secrets in `NEXT_PUBLIC_*` variables.
+- Provider errors may be shown to users, but never include request headers or bodies (they carry the key).
+- `OPENAI_BASE_URL` must be https, or http only for localhost model servers.
 - Before every commit, check the diff for keys or tokens.
 
 ## API boundary
@@ -26,7 +28,7 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 ## Files and media
 
 - Uploads: allow-listed types only (MP4, MOV, WebM), size checked against `maxUploadMb`, saved as `<uuid>.<ext>`. Never use client file names on disk.
-- Evidence images: JPEG only, signature `FF D8 FF` checked, max 1.5 MB.
+- Frames: JPEG only, signature `FF D8 FF` checked, max 1.5 MB each, 1–24 per inspection and 1–8 per verification, timestamps within the video. Field names are `frame:<milliseconds>`; never trust client file names.
 - Media route: serve only names matching `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$` from the uploads folder; anything else is 404.
 - Never build a file path from unvalidated input.
 
@@ -39,7 +41,7 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 ## Privacy
 
 - Site videos can show people, addresses, and client property. Treat them as confidential.
-- Data stays in `DATA_DIR` on the server. The only external transfer is to Gemini during analysis or verification, and the remote file is deleted afterwards.
+- Data stays in `DATA_DIR` on the server. The only external transfer is the extracted frames sent to the configured AI provider during analysis or verification. The full video is never sent.
 - Demo AI must make no network calls.
 - Prompts ask only about construction defects, never about people.
 - `.data/` is gitignored. Never commit sample client footage; demo clips must be our own recordings.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { OverrideForm } from "@/components/defects/override-form";
 import { VerifyForm } from "@/components/defects/verify-form";
+import { DemoNotice } from "@/components/phantom/demo-notice";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { Badge, SeverityBadge, StatusBadge, VerdictBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -12,25 +13,28 @@ import { BeforeAfter } from "@/components/verification/before-after";
 import { effectiveVerdict } from "@/lib/domain/types";
 import { verdictMessage } from "@/lib/phantom";
 import { getDefect, listDefects } from "@/lib/services/defects";
+import { getSettings } from "@/lib/services/settings";
 import { listRecentVerifications } from "@/lib/services/verifications";
 import { first, type RawSearchParams } from "@/lib/search-params";
 import { cn, formatDateTime, formatTimestamp, humanize, percent } from "@/lib/utils";
+import { evidencePath } from "@/lib/media";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Verification Workspace" };
 
 export default async function VerificationPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const sp = await searchParams;
-  const [queue, recent] = await Promise.all([
+  const [queue, recent, { provider }] = await Promise.all([
     listDefects({ status: "ready_for_verification", includeLowConfidence: true }),
     listRecentVerifications(10),
+    getSettings(),
   ]);
   const selectedId = first(sp.defect) ?? queue[0]?.id ?? null;
   const selected = selectedId ? await getDefect(selectedId) : null;
   const d = selected?.defect ?? null;
   const latest = selected?.verifications[0] ?? null;
   const src = d?.inspection?.video ? `/api/media/${d.inspection.video.fileName}` : null;
-  const poster = d?.evidenceImage ? `/api/media/${d.evidenceImage}` : null;
+  const poster = d?.evidenceImage ? evidencePath(d.evidenceImage) : null;
 
   return (
     <>
@@ -60,7 +64,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       )}
                     >
                       <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-line">
-                        {q.evidenceImage && <img src={`/api/media/${q.evidenceImage}`} alt="" loading="lazy" className="size-full object-cover" />}
+                        {q.evidenceImage && <img src={evidencePath(q.evidenceImage)} alt="" loading="lazy" className="size-full object-cover" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-white">{q.title}</span>
@@ -106,11 +110,11 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     after={latest ? { src: `/api/media/${latest.video.fileName}`, capturedAt: latest.createdAt, verdict: effectiveVerdict(latest) } : null}
                   />
                   <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                    <PhantomCallout compact message={verdictMessage(latest ? effectiveVerdict(latest) : null, d.location)} />
+                    <PhantomCallout compact message={verdictMessage(latest ? effectiveVerdict(latest) : null, d.location, latest?.provider === "demo" && !latest.override)} />
                     {d.status === "ready_for_verification" ? (
                       <div>
                         <p className="mb-2 text-xs font-medium tracking-wide text-slate-300">Upload follow-up evidence</p>
-                        <VerifyForm defectId={d.id} location={d.location} />
+                        <VerifyForm defectId={d.id} location={d.location} isRealAI={provider.isRealAI} />
                       </div>
                     ) : (
                       <div className="rounded-xl border border-line bg-ink-900/50 p-4 text-sm text-slate-300">
@@ -118,13 +122,14 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       </div>
                     )}
                   </div>
+                  {latest?.provider === "demo" && <DemoNotice what="verdict" />}
                   {latest && (
                     <div className="rounded-xl border border-line bg-ink-900/50 p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">Latest verdict</span>
                         <VerdictBadge verdict={effectiveVerdict(latest)} />
                         {latest.override && <Badge tone="violet">Overridden</Badge>}
-                        <span className="text-xs text-slate-400">{percent(latest.confidence)} · {latest.provider === "demo" ? "Demo AI" : latest.model}</span>
+                        <span className="text-xs text-slate-400">{percent(latest.confidence)} · {latest.provider === "demo" ? "Demo mode (simulated)" : latest.model}</span>
                       </div>
                       <p className="mt-2 text-sm text-slate-300">{latest.reasoning}</p>
                       {latest.override && <p className="mt-1 text-xs text-slate-400">Override reason: {latest.override.reason}</p>}

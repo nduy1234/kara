@@ -7,6 +7,7 @@ import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/field";
 import type { DefectStatus, Severity } from "@/lib/domain/types";
 import { cn, formatDate, formatTimestamp } from "@/lib/utils";
+import { evidencePath } from "@/lib/media";
 
 export interface PunchRow {
   id: string;
@@ -121,7 +122,7 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
                 <td className="py-3 pr-3 pl-5">
                   <div className="flex items-center gap-3">
                     <span className="relative hidden aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-line sm:block">
-                      {r.evidenceImage && <img src={`/api/media/${r.evidenceImage}`} alt="" loading="lazy" className="size-full object-cover" />}
+                      {r.evidenceImage && <img src={evidencePath(r.evidenceImage)} alt="" loading="lazy" className="size-full object-cover" />}
                       <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{formatTimestamp(r.timestampSec)}</span>
                     </span>
                     <div className="min-w-0 max-w-[26rem]">

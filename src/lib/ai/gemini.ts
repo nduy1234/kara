@@ -1,21 +1,19 @@
 import "server-only";
-import { GoogleGenAI, createPartFromUri, createUserContent } from "@google/genai";
-import {
-  AnalysisResultSchema,
-  VerificationResultSchema,
-  type AnalysisResult,
-  type VerificationResult,
-} from "@/lib/domain/schemas";
-import type { StoredVideo } from "@/lib/files";
-import { inspectionPrompt, verificationPrompt } from "./prompts";
+import { GoogleGenAI } from "@google/genai";
+import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
+import type { FrameData } from "@/lib/files";
+import { inspectionPrompt, parseModelJson, verificationPrompt } from "./prompts";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
+import { validateAnalysis, validateVerification } from "./validate";
 
-const POLL_INTERVAL_MS = 3000;
-const MAX_WAIT_MS = 4 * 60 * 1000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 
+const image = (f: FrameData): Part => ({ inlineData: { mimeType: f.mimeType, data: f.data.toString("base64") } });
+
+/** Google Gemini via `@google/genai`, sending extracted frames as inline images. */
 export class GeminiProvider implements AIProvider {
   readonly name = "gemini" as const;
+  readonly isRealAI = true;
   private readonly client: GoogleGenAI | null;
 
   constructor(
@@ -26,51 +24,27 @@ export class GeminiProvider implements AIProvider {
   }
 
   async analyzeInspection(input: AnalyzeInput): Promise<AnalysisResult> {
-    const raw = await this.generate(input.video, inspectionPrompt(input));
-    return AnalysisResultSchema.parse(raw);
+    const parts: Part[] = [{ text: inspectionPrompt({ ...input, frameCount: input.frames.length }) }];
+    for (const f of input.frames) parts.push({ text: `Frame ${f.index} at ${f.timestampSec.toFixed(1)}s` }, image(f));
+    return validateAnalysis(await this.generate(parts), input.frames.length);
   }
 
   async verifyRepair(input: VerifyInput): Promise<VerificationResult> {
-    const raw = await this.generate(input.video, verificationPrompt(input.defect));
-    return VerificationResultSchema.parse(raw);
+    const parts: Part[] = [{ text: verificationPrompt(input.defect, Boolean(input.before), input.after.length) }];
+    if (input.before) parts.push({ text: "BEFORE" }, image(input.before));
+    input.after.forEach((f, i) => parts.push({ text: `AFTER ${i + 1} at ${f.timestampSec.toFixed(1)}s` }, image(f)));
+    return validateVerification(await this.generate(parts));
   }
 
-  /** Upload the video, wait until Gemini has processed it, run the prompt, and return parsed JSON. */
-  private async generate(video: StoredVideo, prompt: string): Promise<unknown> {
+  private async generate(parts: Part[]): Promise<unknown> {
     if (!this.client) throw new Error("GEMINI_API_KEY is not configured.");
-    const ai = this.client;
-
-    let file = await ai.files.upload({ file: video.absolutePath, config: { mimeType: video.mimeType } });
-    const started = Date.now();
-    while (String(file.state) === "PROCESSING") {
-      if (Date.now() - started > MAX_WAIT_MS) throw new Error("Gemini took too long to process the video.");
-      await sleep(POLL_INTERVAL_MS);
-      file = await ai.files.get({ name: file.name! });
-    }
-    if (String(file.state) !== "ACTIVE" || !file.uri) {
-      throw new Error(`Gemini could not process the video (state: ${String(file.state)}).`);
-    }
-
-    try {
-      const response = await ai.models.generateContent({
-        model: this.model,
-        contents: createUserContent([createPartFromUri(file.uri, file.mimeType ?? video.mimeType), prompt]),
-        config: { responseMimeType: "application/json", temperature: 0.2 },
-      });
-      const text = response.text;
-      if (!text) throw new Error("Gemini returned an empty response.");
-      return parseJson(text);
-    } finally {
-      if (file.name) await ai.files.delete({ name: file.name }).catch(() => undefined);
-    }
-  }
-}
-
-function parseJson(text: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "");
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    throw new Error("Gemini returned output that is not valid JSON.");
+    const response = await this.client.models.generateContent({
+      model: this.model,
+      contents: [{ role: "user", parts }],
+      config: { responseMimeType: "application/json", temperature: 0.2 },
+    });
+    const text = response.text;
+    if (!text) throw new Error("Gemini returned an empty response.");
+    return parseModelJson(text, "Gemini");
   }
 }

@@ -1,17 +1,22 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { resolveProvider } from "@/lib/ai/provider";
+import { providerActor, resolveProvider } from "@/lib/ai/provider";
 import { statusAfterVerdict, DEFECT_STATUS_LABEL } from "@/lib/domain/status";
 import type { VerificationResult } from "@/lib/domain/schemas";
-import type { Verdict, Verification } from "@/lib/domain/types";
-import { resolveVideo, saveVideo } from "@/lib/files";
+import { FRAME_LIMITS, type Verdict, type Verification } from "@/lib/domain/types";
+import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { humanize } from "@/lib/utils";
 import { recordAudit } from "./audit";
 
-/** Upload a follow-up video and let AI judge the repair [repair-verification 1–3]. */
-export async function verifyRepair(defectId: string, file: File, durationSec: number | null): Promise<Verification> {
+/** Upload a follow-up video with extracted frames and judge the repair [repair-verification 1–3]. */
+export async function verifyRepair(
+  defectId: string,
+  file: File,
+  frameUploads: FrameUpload[],
+  durationSec: number | null,
+): Promise<Verification> {
   const db = await readDb();
   const defect = db.defects.find((d) => d.id === defectId);
   if (!defect) throw new HttpError(404, "Defect not found.");
@@ -19,12 +24,19 @@ export async function verifyRepair(defectId: string, file: File, durationSec: nu
     throw new HttpError(409, "Only defects marked Ready for verification can be verified.");
   }
   const settings = db.settings;
+  const frames = await saveFrames(frameUploads, FRAME_LIMITS.verification, durationSec);
   const video = await saveVideo(file, settings.maxUploadMb, durationSec);
   const provider = resolveProvider(settings);
 
   let result: VerificationResult;
   try {
-    result = await provider.verifyRepair({ video: resolveVideo(video), defect });
+    // The original evidence frame is the BEFORE image when it is a real uploaded frame.
+    const beforeRef = defect.evidenceImage && /^[0-9a-f-]{36}\.jpg$/.test(defect.evidenceImage)
+      ? { fileName: defect.evidenceImage, timestampSec: defect.timestampSec }
+      : null;
+    const [before] = beforeRef ? await loadFrames([beforeRef]).catch(() => [null]) : [null];
+    const after = await loadFrames(frames);
+    result = await provider.verifyRepair({ defect, before: before ?? null, after });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Verification failed.";
     await mutateDb((m) => {
@@ -33,10 +45,10 @@ export async function verifyRepair(defectId: string, file: File, durationSec: nu
         entityType: "defect",
         entityId: defectId,
         actor: "System",
-        message: `AI verification failed for "${defect.title}": ${message.slice(0, 300)}`,
+        message: `Repair verification failed for "${defect.title}": ${message.slice(0, 300)}`,
       });
     });
-    throw new HttpError(502, `AI verification failed: ${message}`);
+    throw new HttpError(502, `Verification failed: ${message}`);
   }
 
   return mutateDb((m) => {
@@ -46,6 +58,7 @@ export async function verifyRepair(defectId: string, file: File, durationSec: nu
       id: randomUUID(),
       defectId,
       video,
+      frames,
       verdict: result.verdict,
       confidence: result.confidence,
       reasoning: result.reasoning,
@@ -69,8 +82,8 @@ export async function verifyRepair(defectId: string, file: File, durationSec: nu
       action: "verification.completed",
       entityType: "verification",
       entityId: verification.id,
-      actor: provider.name === "gemini" ? `AI (${provider.model})` : "Demo AI",
-      message: `Repair check for "${target.title}": ${humanize(result.verdict)} (${Math.round(result.confidence * 100)}% confidence).${statusNote}`,
+      actor: providerActor(provider),
+      message: `${provider.isRealAI ? "Repair check" : "Simulated repair check (Demo mode)"} for "${target.title}": ${humanize(result.verdict)} (${Math.round(result.confidence * 100)}% confidence).${statusNote}`,
     });
     return verification;
   });

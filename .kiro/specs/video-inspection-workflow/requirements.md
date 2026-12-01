@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Covers uploading a walkthrough video, running AI analysis, and the inspection lifecycle (`uploaded → analyzing → completed | failed`). What the AI returns and how findings are shown is in `defect-detection-evidence`.
+Covers uploading a walkthrough video, extracting representative frames, running analysis through a provider-independent AI layer, and the inspection lifecycle (`uploaded → analyzing → completed | failed`). What the AI returns and how findings are shown is in `defect-detection-evidence`.
 
 ## Requirements
 
@@ -13,12 +13,15 @@ Covers uploading a walkthrough video, running AI analysis, and the inspection li
 #### Acceptance Criteria
 
 1. WHEN the inspector submits the upload form with a title (1–120 characters), a project, an optional location (up to 200 characters), and a video file THE SYSTEM SHALL store the video and create an inspection with status `uploaded`.
-2. WHEN the file's MIME type is `video/mp4`, `video/quicktime`, or `video/webm`, or its extension is `.mp4`, `.mov`, or `.webm`, THE SYSTEM SHALL accept it.
+2. WHEN the file's MIME type is `video/mp4`, `video/quicktime`, `video/x-m4v`, or `video/webm`, or its extension is `.mp4`, `.mov`, `.m4v`, or `.webm`, THE SYSTEM SHALL accept it.
 3. IF the file type is anything else THEN THE SYSTEM SHALL respond 400 with "Unsupported file type. Upload an MP4, MOV, or WebM video." and store nothing.
 4. IF the file is larger than the `maxUploadMb` setting (default 100) THEN THE SYSTEM SHALL respond 413 and store nothing.
 5. IF the file is empty THEN THE SYSTEM SHALL respond 400.
 6. WHEN the browser can read the video's duration THE SYSTEM SHALL send it with the upload and store it as `durationSec`.
-7. WHEN the browser detects the file is over the size limit THE SYSTEM SHALL show the error before uploading.
+7. WHEN the browser detects the file has the wrong type, is empty, is over the size limit, or is longer than 30 minutes THE SYSTEM SHALL show the error before uploading.
+9. WHEN a file is chosen THE SYSTEM SHALL show a video preview with playback controls before upload.
+10. WHILE the video and frames upload THE SYSTEM SHALL show upload progress and a Cancel button that aborts the upload.
+11. IF the upload fails or the request is malformed THEN THE SYSTEM SHALL show the server's message and let the user retry without choosing the file again.
 8. THE SYSTEM SHALL name the stored file `<uuid>.<ext>` and never use the client's file name on disk.
 
 ### Requirement 2: Run AI analysis
@@ -28,7 +31,7 @@ Covers uploading a walkthrough video, running AI analysis, and the inspection li
 #### Acceptance Criteria
 
 1. WHEN an upload succeeds from the upload form THE SYSTEM SHALL start analysis immediately and show "Uploading video…" then "AI is inspecting the video…".
-2. WHEN analysis starts THE SYSTEM SHALL set the inspection status to `analyzing` and clear any previous error.
+2. WHEN analysis starts THE SYSTEM SHALL set the inspection status to `analyzing`, clear any previous error, and send the stored frames (not the full video) to the active provider.
 3. IF analysis is already running for the inspection THEN THE SYSTEM SHALL respond 409.
 4. IF the inspection has no video THEN THE SYSTEM SHALL respond 400.
 5. WHEN analysis succeeds THE SYSTEM SHALL store each finding as a defect with status `open`, set status `completed`, and store the provider name, model, summary, and `analyzedAt`.
@@ -65,3 +68,21 @@ Covers uploading a walkthrough video, running AI analysis, and the inspection li
 2. WHEN provider mode is `auto` and no key is set THE SYSTEM SHALL use Demo AI.
 3. WHEN provider mode is `mock` THE SYSTEM SHALL use Demo AI.
 4. WHEN provider mode is `gemini` and no key is set THE SYSTEM SHALL fail analysis with "GEMINI_API_KEY is not configured."
+5. WHEN Demo mode produces results THE SYSTEM SHALL label them as simulated in the inspection summary, the findings header, a visible notice on inspection, defect, and verification pages, toasts, and the audit journal, and SHALL NOT describe them as AI analysis.
+6. WHEN provider mode is `auto` and only `OPENAI_API_KEY` is set THE SYSTEM SHALL use the OpenAI-compatible provider with the configured model and `OPENAI_BASE_URL`.
+7. WHEN provider mode is `openai` and no key is set THE SYSTEM SHALL fail analysis with "OPENAI_API_KEY is not configured."
+8. THE SYSTEM SHALL call every AI provider from the server only. API keys SHALL come from environment variables and SHALL NOT be sent to the browser.
+
+### Requirement 6: Frame extraction
+
+**User Story:** As an inspector, I want the app to pick representative frames from my video, so that the AI sees the important moments and every finding has a still image as evidence.
+
+#### Acceptance Criteria
+
+1. WHEN a video is chosen THE SYSTEM SHALL decode it in the browser and extract up to 24 JPEG frames (up to 960 px wide) with their timestamps, spread across the whole video.
+2. WHEN consecutive candidate frames are nearly identical THE SYSTEM SHALL skip the duplicate so the frames represent different views, but SHALL NOT leave a gap longer than 1.5 × (duration ÷ 24) between kept frames.
+3. WHILE frames are extracted THE SYSTEM SHALL show progress and the frames as they are captured.
+4. IF the browser cannot decode the video (for example HEVC MOV outside Safari) THEN THE SYSTEM SHALL say so and suggest exporting as H.264 MP4 or using Safari.
+5. WHEN frames are uploaded THE SYSTEM SHALL require 1–24 frames, each a JPEG (signature `FF D8 FF`) under 1.5 MB with a non-negative timestamp no later than the video duration plus one second, and SHALL reject the upload otherwise.
+6. THE SYSTEM SHALL store frames as `<uuid>.jpg` in time order on the inspection.
+7. WHEN a follow-up verification video is chosen THE SYSTEM SHALL extract up to 8 frames the same way.

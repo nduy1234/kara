@@ -31,10 +31,25 @@
   - `uploadWithProgress` (XHR) drives a percentage bar and the processing stepper
   - _Requirements: 2.1_
 
-- [ ] 8. Validate Gemini on real footage
-  - [ ] 8.1 Run 3 walkthrough clips (30–90 s) through Gemini, record findings, latency, and false positives
-  - [ ] 8.2 Tune `inspectionPrompt` and the default threshold based on results
+- [x] 8. Browser frame extraction with de-duplication, live preview, and decode-failure message
+  - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.7_
+
+- [x] 9. Server frame validation and storage (`saveFrames`, `frame:<ms>` fields)
+  - _Requirements: 6.5, 6.6_
+
+- [x] 10. Provider-independent AI layer: Gemini (frames), OpenAI-compatible (fetch), Demo mode
+  - _Requirements: 2.2, 5.1, 5.2, 5.3, 5.4, 5.6, 5.7, 5.8_
+
+- [x] 11. Demo-mode labeling across summary, pages, toasts, and audit
+  - _Requirements: 5.5_
+
+- [x] 12. Upload preview, client validation (type, size, empty, 30 min), progress with Cancel, retryable errors
+  - _Requirements: 1.7, 1.9, 1.10, 1.11_
+
+- [ ] 13. Validate Gemini on real footage
+  - [ ] 13.1 Run 3 walkthrough clips (30–90 s) through Gemini and an OpenAI-compatible model, record findings, latency, and false positives
+  - [ ] 13.2 Tune `inspectionPrompt` and the default threshold based on results
   - _Requirements: 2.5, 5.1_
 
-- [ ] 9. Unit test: failing provider stub leaves inspection `failed` with the video intact
+- [ ] 14. Unit test: failing provider stub leaves inspection `failed` with the video intact
   - _Requirements: 3.1, 3.4_

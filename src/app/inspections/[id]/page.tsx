@@ -3,14 +3,14 @@ import { ClipboardList, Film } from "lucide-react";
 import { ActivityFeed } from "@/components/audit/activity";
 import { AnalysisWatcher } from "@/components/inspections/analysis-watcher";
 import { AnalyzeButton } from "@/components/inspections/analyze-button";
-import { EvidenceCapturer } from "@/components/inspections/evidence-capturer";
 import { InspectionWorkspace } from "@/components/inspections/inspection-workspace";
+import { DemoNotice } from "@/components/phantom/demo-notice";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { Badge, InspectionStatusBadge, SeverityBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { SEVERITIES } from "@/lib/domain/types";
+import { PROVIDER_LABEL, SEVERITIES } from "@/lib/domain/types";
 import { inspectionMessage } from "@/lib/phantom";
 import { listAudit } from "@/lib/services/audit";
 import { getInspection } from "@/lib/services/inspections";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InspectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, { settings, provider }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ entityId: id })]);
+  const [result, { settings }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ entityId: id })]);
   if (!result) notFound();
   const { inspection, defects, project } = result;
   const threshold = settings.confidenceThreshold;
@@ -33,6 +33,7 @@ export default async function InspectionDetailPage({ params }: { params: Promise
     severity: d.severity,
     status: d.status,
     category: d.category,
+    detectedAt: d.detectedAt,
     location: d.location,
     timestampSec: d.timestampSec,
     confidence: d.confidence,
@@ -40,8 +41,8 @@ export default async function InspectionDetailPage({ params }: { params: Promise
     evidenceImage: d.evidenceImage ?? null,
   }));
   const actionable = findings.filter((f) => f.status !== "dismissed" && !f.belowThreshold);
-  const message = inspectionMessage(inspection, findings.filter((f) => f.status !== "dismissed"));
-  const captureTargets = findings.filter((f) => !f.evidenceImage).map((f) => ({ id: f.id, timestampSec: f.timestampSec }));
+  const isDemo = inspection.provider === "demo";
+  const message = inspectionMessage(inspection, findings.filter((f) => f.status !== "dismissed"), isDemo);
 
   return (
     <>
@@ -66,17 +67,19 @@ export default async function InspectionDetailPage({ params }: { params: Promise
 
       <div className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-300">
         <InspectionStatusBadge status={inspection.status} />
-        {inspection.provider && <Badge tone="volt">{inspection.provider === "demo" ? "Demo AI" : `Gemini · ${inspection.model}`}</Badge>}
+        {inspection.provider && (
+          <Badge tone={isDemo ? "amber" : "volt"}>{isDemo ? "Demo mode · simulated" : `${PROVIDER_LABEL[inspection.provider]} · ${inspection.model}`}</Badge>
+        )}
+        {inspection.frames.length > 0 && <Badge>{inspection.frames.length} frames analyzed</Badge>}
         {inspection.video && (
           <Badge>
             {formatBytes(inspection.video.sizeBytes)}
             {inspection.video.durationSec ? ` · ${formatTimestamp(inspection.video.durationSec)}` : ""}
           </Badge>
         )}
-        {src && inspection.status === "completed" && captureTargets.length > 0 && (
-          <EvidenceCapturer inspectionId={inspection.id} src={src} targets={captureTargets} />
-        )}
       </div>
+
+      {isDemo && inspection.status === "completed" && <DemoNotice sample={inspection.isSample} className="mb-6" />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <PhantomCallout message={message} className="lg:col-span-2" />
@@ -117,15 +120,21 @@ export default async function InspectionDetailPage({ params }: { params: Promise
       )}
 
       <Card className="mt-6">
-        <CardHeader title="AI findings" description="Click a thumbnail or a timeline marker to jump to the evidence frame." />
+        <CardHeader
+          title={isDemo ? "Findings (simulated)" : "AI findings"}
+          description="Every finding has an evidence frame and timestamp. Click a thumbnail, marker, or frame to jump there."
+        />
         <CardBody>
-          <InspectionWorkspace src={src} durationSec={inspection.video?.durationSec ?? null} findings={findings} threshold={threshold} />
+          <InspectionWorkspace src={src} durationSec={inspection.video?.durationSec ?? null} findings={findings} threshold={threshold} frames={inspection.frames} />
         </CardBody>
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="AI summary" description={provider.active === "demo" && inspection.provider === "demo" ? "Generated by Demo AI" : undefined} />
+          <CardHeader
+            title={isDemo ? "Summary (Demo mode)" : "AI summary"}
+            description={inspection.provider ? (isDemo ? "Simulated, not AI analysis" : `Generated by ${PROVIDER_LABEL[inspection.provider]} (${inspection.model})`) : undefined}
+          />
           <CardBody>
             <p className="text-sm leading-6 text-slate-300">{inspection.summary ?? "No summary yet."}</p>
           </CardBody>

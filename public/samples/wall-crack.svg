@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d3c7"/><stop offset="1" stop-color="#bdb6a8"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<path d="M300 40 L312 90 L296 130 L318 180 L304 230 L322 296" stroke="#3b342b" stroke-width="3" fill="none"/><path d="M312 90 L340 104 M318 180 L290 196" stroke="#3b342b" stroke-width="1.6" fill="none"/><rect x="420" y="70" width="120" height="226" fill="#a58b6c" stroke="#6b5844" stroke-width="4"/><circle cx="525" cy="190" r="5" fill="#4b4033"/>
+<rect x="12" y="12" width="196" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#fbbf24" letter-spacing="1">SAMPLE ILLUSTRATION</text>
+<rect x="12" y="322" width="231.20000000000002" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Wall crack beside door frame</text>
+</svg>

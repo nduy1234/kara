@@ -1,8 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { resolveProvider } from "@/lib/ai/provider";
-import type { Defect, Inspection } from "@/lib/domain/types";
-import { resolveVideo, saveEvidenceImage, saveVideo } from "@/lib/files";
+import { providerActor, resolveProvider } from "@/lib/ai/provider";
+import { FRAME_LIMITS, PROVIDER_LABEL, type Defect, type Inspection } from "@/lib/domain/types";
+import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { recordAudit } from "./audit";
@@ -29,8 +29,10 @@ export async function getInspection(id: string) {
   return { inspection, defects, project };
 }
 
+/** Store a walkthrough video and its extracted frames [video-inspection-workflow 1, 6]. */
 export async function createInspection(input: {
   file: File;
+  frames: FrameUpload[];
   title: string;
   projectId: string;
   location: string;
@@ -40,7 +42,9 @@ export async function createInspection(input: {
   const { settings, projects } = await readDb();
   if (!projects.some((p) => p.id === input.projectId)) throw new HttpError(400, "Unknown project.");
 
-  const video = await saveVideo(input.file, settings.maxUploadMb, input.durationSec ?? null);
+  const durationSec = input.durationSec ?? null;
+  const frames = await saveFrames(input.frames, FRAME_LIMITS.inspection, durationSec);
+  const video = await saveVideo(input.file, settings.maxUploadMb, durationSec);
 
   return mutateDb((db) => {
     const inspection: Inspection = {
@@ -50,6 +54,7 @@ export async function createInspection(input: {
       location: input.location,
       inspector: input.inspector,
       video,
+      frames,
       status: "uploaded",
       provider: null,
       model: null,
@@ -64,21 +69,22 @@ export async function createInspection(input: {
       action: "inspection.uploaded",
       entityType: "inspection",
       entityId: inspection.id,
-      message: `Uploaded walkthrough video "${inspection.title}".`,
+      message: `Uploaded walkthrough video "${inspection.title}" with ${frames.length} extracted frame${frames.length === 1 ? "" : "s"}.`,
     });
     return inspection;
   });
 }
 
 /**
- * Run AI analysis [video-inspection-workflow 2, 3]. The long AI call happens outside the write queue,
- * with one mutation before (status → analyzing) and one after (results or failure).
+ * Run analysis on the stored frames [video-inspection-workflow 2, 3]. The long provider call
+ * happens outside the write queue, with one mutation before and one after.
  */
 export async function analyzeInspection(id: string): Promise<Inspection> {
   const { inspection, settings } = await mutateDb((db) => {
     const found = db.inspections.find((i) => i.id === id);
     if (!found) throw new HttpError(404, "Inspection not found.");
     if (!found.video) throw new HttpError(400, "This inspection has no video to analyze.");
+    if (found.frames.length === 0) throw new HttpError(400, "This inspection has no extracted frames. Upload the video again.");
     if (found.status === "analyzing") throw new HttpError(409, "Analysis is already running.");
     found.status = "analyzing";
     found.error = null;
@@ -87,11 +93,13 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
 
   const provider = resolveProvider(settings);
   try {
+    const frames = await loadFrames(inspection.frames);
     const result = await provider.analyzeInspection({
-      video: resolveVideo(inspection.video!),
+      frames,
       title: inspection.title,
       location: inspection.location,
       focus: settings.inspectionFocus,
+      durationSec: inspection.video?.durationSec ?? null,
     });
 
     return await mutateDb((db) => {
@@ -99,24 +107,30 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
       // Re-analysis replaces previous findings that have not been acted on yet.
       db.defects = db.defects.filter((d) => !(d.inspectionId === id && d.status === "open"));
       const now = new Date().toISOString();
-      const defects: Defect[] = result.findings.map((f) => ({
-        id: randomUUID(),
-        inspectionId: id,
-        projectId: target.projectId,
-        title: f.title,
-        description: f.description,
-        category: f.category,
-        severity: f.severity,
-        location: f.location,
-        timestampSec: f.timestampSec,
-        confidence: f.confidence,
-        recommendation: f.recommendation,
-        status: "open",
-        contractorId: null,
-        dueDate: null,
-        createdAt: now,
-        updatedAt: now,
-      }));
+      const defects: Defect[] = result.findings.map((f) => {
+        // Evidence image and timestamp come from the frame the model pointed at.
+        const frame = inspection.frames[f.frameIndex]!;
+        return {
+          id: randomUUID(),
+          inspectionId: id,
+          projectId: target.projectId,
+          title: f.title,
+          description: f.description,
+          category: f.category,
+          severity: f.severity,
+          location: f.location,
+          timestampSec: frame.timestampSec,
+          confidence: f.confidence,
+          recommendation: f.recommendation,
+          status: "open",
+          contractorId: null,
+          dueDate: null,
+          evidenceImage: frame.fileName,
+          detectedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
       db.defects.push(...defects);
       Object.assign(target, {
         status: "completed",
@@ -130,8 +144,10 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         action: "inspection.analyzed",
         entityType: "inspection",
         entityId: id,
-        actor: provider.name === "gemini" ? `AI (${provider.model})` : "Demo AI",
-        message: `AI analysis found ${defects.length} defect${defects.length === 1 ? "" : "s"}.`,
+        actor: providerActor(provider),
+        message: provider.isRealAI
+          ? `${PROVIDER_LABEL[provider.name]} analyzed ${frames.length} frames and found ${defects.length} defect${defects.length === 1 ? "" : "s"}.`
+          : `Demo mode attached ${defects.length} simulated sample finding${defects.length === 1 ? "" : "s"} to ${frames.length} frames. No AI analysis was performed.`,
       });
       return structuredClone(target);
     });
@@ -147,41 +163,9 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         entityType: "inspection",
         entityId: id,
         actor: "System",
-        message: `AI analysis failed: ${target.error}`,
+        message: `Analysis failed: ${target.error}`,
       });
     });
-    throw new HttpError(502, `AI analysis failed: ${message}`);
+    throw new HttpError(502, `Analysis failed: ${message}`);
   }
-}
-
-/**
- * Attach still frames captured in the browser to an inspection's defects
- * [defect-detection-evidence 4.6]. One audit event per batch keeps the journal readable.
- */
-export async function saveEvidenceFrames(
-  inspectionId: string,
-  frames: Array<{ defectId: string; file: File }>,
-): Promise<number> {
-  const db = await readDb();
-  if (!db.inspections.some((i) => i.id === inspectionId)) throw new HttpError(404, "Inspection not found.");
-  const valid = frames.filter((f) => db.defects.some((d) => d.id === f.defectId && d.inspectionId === inspectionId));
-  if (valid.length === 0) throw new HttpError(400, "No frames matched this inspection's defects.");
-
-  const saved: Array<{ defectId: string; fileName: string }> = [];
-  for (const f of valid) saved.push({ defectId: f.defectId, fileName: await saveEvidenceImage(f.file) });
-
-  return mutateDb((m) => {
-    for (const { defectId, fileName } of saved) {
-      const d = m.defects.find((x) => x.id === defectId);
-      if (d) d.evidenceImage = fileName;
-    }
-    recordAudit(m, {
-      action: "inspection.evidence_captured",
-      entityType: "inspection",
-      entityId: inspectionId,
-      actor: "Phantom",
-      message: `Captured ${saved.length} evidence frame${saved.length === 1 ? "" : "s"} from the walkthrough video.`,
-    });
-    return saved.length;
-  });
 }

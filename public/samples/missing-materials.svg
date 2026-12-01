@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d3c7"/><stop offset="1" stop-color="#bdb6a8"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<rect x="80" y="160" width="480" height="140" fill="#7d7364"/><path d="M80 160 H560" stroke="#4b4337" stroke-width="5"/><rect x="80" y="110" width="10" height="52" fill="#4b4337"/><rect x="550" y="110" width="10" height="52" fill="#4b4337"/><path d="M90 116 H550" stroke="#dc2626" stroke-width="3" stroke-dasharray="10 8" opacity="0.8"/><text x="250" y="105" font-family="Arial" font-size="14" fill="#7f1d1d">guardrail not installed</text>
+<rect x="12" y="12" width="196" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#fbbf24" letter-spacing="1">SAMPLE ILLUSTRATION</text>
+<rect x="12" y="322" width="223.8" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Open edge with no guardrail</text>
+</svg>

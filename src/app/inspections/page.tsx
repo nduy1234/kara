@@ -10,6 +10,7 @@ import { listProjects } from "@/lib/services/contractors";
 import { listInspections } from "@/lib/services/inspections";
 import { getSettings } from "@/lib/services/settings";
 import { formatBytes, formatDate, formatTimestamp } from "@/lib/utils";
+import { PROVIDER_LABEL } from "@/lib/domain/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Inspections" };
@@ -32,16 +33,16 @@ export default async function InspectionsPage() {
               mood: "idle",
               title: "Drop me a walkthrough. I will do the walking.",
               body:
-                provider.active === "gemini"
-                  ? `Analysis runs on Gemini (${provider.model}). Walk slowly and keep the camera level for the best results.`
-                  : "I am in Demo mode, so results are simulated but the full workflow is real. Add a Gemini key in Settings for live analysis.",
-              steps: provider.active === "gemini" ? [] : [{ label: "AI settings", href: "/settings" }],
+                provider.isRealAI
+                  ? `I extract representative frames in your browser, then analyze them with ${PROVIDER_LABEL[provider.active]} (${provider.model}). Walk slowly and pause on problem areas.`
+                  : "No AI credentials are configured, so I am in Demo mode. Frame extraction and the workflow are real, but findings are simulated samples, not AI analysis.",
+              steps: provider.isRealAI ? [] : [{ label: "Configure an AI provider", href: "/settings" }],
             }}
           />
           <Card glow>
             <CardHeader title="New inspection" description="Video, project, and location" />
             <CardBody>
-              <InspectionUploader projects={projects} maxUploadMb={settings.maxUploadMb} />
+              <InspectionUploader projects={projects} maxUploadMb={settings.maxUploadMb} isRealAI={provider.isRealAI} providerLabel={PROVIDER_LABEL[provider.active]} />
             </CardBody>
           </Card>
         </div>
@@ -62,7 +63,7 @@ export default async function InspectionsPage() {
                       </p>
                       <p className="mt-1 text-[11px] text-slate-500">
                         {i.video ? `${formatBytes(i.video.sizeBytes)}${i.video.durationSec ? ` · ${formatTimestamp(i.video.durationSec)}` : ""}` : "No footage"}
-                        {i.provider ? ` · ${i.provider === "demo" ? "Demo AI" : i.model}` : ""}
+                        {i.frames.length ? ` · ${i.frames.length} frames` : ""}{i.provider ? ` · ${i.provider === "demo" ? "Demo mode" : i.model}` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-3">

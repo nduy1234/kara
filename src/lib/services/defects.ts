@@ -3,12 +3,13 @@ import type { DefectFilter, UpdateDefectInput } from "@/lib/domain/schemas";
 import { canTransition, DEFECT_STATUS_LABEL } from "@/lib/domain/status";
 import type { Contractor, Database, Defect, Inspection, Project, Verification } from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
+import { evidencePath } from "@/lib/media";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { recordAudit } from "./audit";
 
 export interface DefectView extends Defect {
   contractor: Contractor | null;
-  inspection: Pick<Inspection, "id" | "title" | "video" | "isSample"> | null;
+  inspection: Pick<Inspection, "id" | "title" | "video" | "isSample" | "frames" | "provider"> | null;
   project: Pick<Project, "id" | "name"> | null;
   belowThreshold: boolean;
 }
@@ -20,7 +21,7 @@ function toView(db: Readonly<Database>, d: Defect): DefectView {
     ...d,
     contractor: db.contractors.find((c) => c.id === d.contractorId) ?? null,
     inspection: inspection
-      ? { id: inspection.id, title: inspection.title, video: inspection.video, isSample: inspection.isSample }
+      ? { id: inspection.id, title: inspection.title, video: inspection.video, isSample: inspection.isSample, frames: inspection.frames, provider: inspection.provider }
       : null,
     project: project ? { id: project.id, name: project.name } : null,
     belowThreshold: d.confidence < db.settings.confidenceThreshold,
@@ -36,6 +37,7 @@ export async function listDefects(
   return db.defects
     .filter((d) => (filter.status ? d.status === filter.status : filter.includeDismissed || d.status !== "dismissed"))
     .filter((d) => !filter.severity || d.severity === filter.severity)
+    .filter((d) => !filter.category || d.category === filter.category)
     .filter((d) => !filter.projectId || d.projectId === filter.projectId)
     .filter((d) => filter.includeLowConfidence || d.confidence >= db.settings.confidenceThreshold)
     .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.createdAt.localeCompare(a.createdAt))
@@ -120,10 +122,11 @@ function csvCell(value: unknown): string {
 }
 
 export function defectsToCsv(defects: DefectView[]): string {
-  const header = ["ID", "Project", "Title", "Category", "Severity", "Status", "Location", "Video time (s)", "Confidence", "Contractor", "Company", "Due date", "Recommendation"];
+  const header = ["ID", "Project ID", "Project", "Inspection ID", "Title", "Category", "Description", "Severity", "Status", "Location", "Video time (s)", "Confidence", "Evidence image", "Contractor", "Company", "Due date", "Suggested corrective action", "Date detected"];
   const rows = defects.map((d) => [
-    d.id, d.project?.name, d.title, d.category, d.severity, d.status, d.location,
-    d.timestampSec, d.confidence, d.contractor?.name, d.contractor?.company, d.dueDate, d.recommendation,
+    d.id, d.projectId, d.project?.name, d.inspectionId, d.title, d.category, d.description, d.severity, d.status, d.location,
+    d.timestampSec, d.confidence, d.evidenceImage ? evidencePath(d.evidenceImage) : "", d.contractor?.name, d.contractor?.company, d.dueDate,
+    d.recommendation, d.detectedAt,
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }

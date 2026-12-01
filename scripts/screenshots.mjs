@@ -1,7 +1,7 @@
 // Visual check: drives a real browser through the app with real video files and
 // saves screenshots. Fails on uncaught page errors.
 // Usage: BASE_URL=http://localhost:3000 WALKTHROUGH=walk.webm FOLLOWUP=follow.webm node scripts/screenshots.mjs
-import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
@@ -15,20 +15,6 @@ async function api(path, init) {
   return body.data;
 }
 const patch = (id, payload) => api(`/api/defects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-async function videoForm(file, fields = {}) {
-  const form = new FormData();
-  form.set("video", new Blob([await readFile(file)], { type: "video/webm" }), file);
-  for (const [k, v] of Object.entries(fields)) form.set(k, String(v));
-  return form;
-}
-
-// Real data: one analyzed walkthrough with real video.
-const [project] = await api("/api/projects");
-const inspection = await api("/api/inspections", {
-  method: "POST",
-  body: await videoForm(process.env.WALKTHROUGH ?? "walk.webm", { title: "Level 4 framing and MEP walkthrough", projectId: project.id, location: "Level 4, Units 401–404", durationSec: 45 }),
-});
-await api(`/api/inspections/${inspection.id}/analyze`, { method: "POST" });
 
 const browser = await chromium.launch();
 const errors = [];
@@ -69,17 +55,20 @@ async function newPage(viewport) {
 
 const desktop = await newPage({ width: 1440, height: 900 });
 
-// Opening the inspection triggers in-browser evidence frame capture.
-await desktop.goto(`${BASE}/inspections/${inspection.id}`, { waitUntil: "networkidle" });
-let defects = [];
-for (let i = 0; i < 30; i++) {
-  defects = (await api(`/api/inspections/${inspection.id}`)).defects;
-  if (defects.length && defects.every((d) => d.evidenceImage)) break;
-  await new Promise((r) => setTimeout(r, 1000));
-}
-const captured = defects.filter((d) => d.evidenceImage).length;
-console.log(`evidence frames captured in browser: ${captured}/${defects.length}`);
-if (captured === 0) errors.push("No evidence frames were captured in the browser");
+// Upload through the real UI: frames are extracted in Chromium, then analyzed.
+await desktop.goto(`${BASE}/inspections`, { waitUntil: "networkidle" });
+await desktop.locator("#video").setInputFiles(process.env.WALKTHROUGH ?? "walk.webm");
+await desktop.getByText(/representative frames ready for analysis/).waitFor({ timeout: 60000 });
+await desktop.screenshot({ path: `${OUT}/03a-frames-extracted.png`, fullPage: true });
+await desktop.locator("#title").fill("Level 4 framing and MEP walkthrough");
+await desktop.locator("#location").fill("Level 4, Units 401–404");
+await desktop.getByRole("button", { name: /Upload and (run demo inspection|inspect)/ }).click();
+await desktop.waitForURL(/\/inspections\/[0-9a-f-]{36}$/, { timeout: 120000 });
+const inspectionId = desktop.url().split("/").pop();
+const { inspection, defects } = await api(`/api/inspections/${inspectionId}`);
+console.log(`frames extracted in browser: ${inspection.frames.length}; findings: ${defects.length}`);
+if (inspection.frames.length < 12) errors.push(`Only ${inspection.frames.length} frames were extracted`);
+if (!defects.length || defects.some((d) => !d.evidenceImage)) errors.push("Some findings have no evidence image");
 
 // Move defects through the workflow so every screen has content.
 const [contractor] = await api("/api/contractors");
@@ -90,12 +79,19 @@ for (const d of [d0, d1].filter(Boolean)) {
   await patch(d.id, { status: "ready_for_verification" });
 }
 if (d2) await patch(d2.id, { contractorId: contractor.id, dueDate: "2026-01-15" });
-await api(`/api/defects/${d0.id}/verifications`, { method: "POST", body: await videoForm(process.env.FOLLOWUP ?? "follow.webm", { durationSec: 12 }) });
+await desktop.goto(`${BASE}/verification?defect=${d0.id}`, { waitUntil: "networkidle" });
+await desktop.locator(`#follow-up-${d0.id}`).setInputFiles(process.env.FOLLOWUP ?? "follow.webm");
+await desktop.getByRole("button", { name: /Run demo verification|Verify repair with Phantom/ }).click();
+await desktop.getByText(/Latest verdict/).waitFor({ timeout: 120000 });
+const v = (await api(`/api/defects/${d0.id}`)).verifications[0];
+console.log(`follow-up frames extracted in browser: ${v?.frames.length ?? 0}`);
+if (!v || v.frames.length < 1) errors.push("Follow-up verification did not store frames");
 
 const shots = [
   ["01-dashboard", "/"],
   ["02-inspection-workspace", `/inspections/${inspection.id}`],
   ["03-inspections", "/inspections"],
+  ["03b-demo-settings", "/settings"],
   ["04-defect-details", `/defects/${d0.id}`],
   ["05-evidence-gallery", "/defects"],
   ["06-punch-list", "/punch-list"],

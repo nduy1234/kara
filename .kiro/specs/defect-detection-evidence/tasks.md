@@ -1,13 +1,13 @@
 # Implementation Plan: Multimodal Defect Detection and Evidence Generation
 
-- [x] 1. Finding schema and enums
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
+- [x] 1. Finding schema, engine categories, keyword category mapping, frame index validation
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7_
 
-- [x] 2. Inspection prompt with visibility rules, severity definitions, and JSON contract
-  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5_
+- [x] 2. Frame-based inspection prompt with category definitions, severity rules, and JSON contract
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
 
-- [x] 3. Demo provider with deterministic catalog-based findings
-  - _Requirements: 1.1_
+- [x] 3. Demo mode with a seven-category catalog on real frames, labeled as simulated; seeded sample illustrations
+  - _Requirements: 1.1, 4.4, 4.8_
 
 - [x] 4. Confidence threshold applied at read time
   - _Requirements: 3.1, 3.2, 3.3, 3.4_
@@ -26,15 +26,11 @@
 - [x] 7. Defect gallery with URL filters and severity sort
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [x] 8. Evidence thumbnails
-  - [x] 8.1 Add `evidenceImage: string | null` to `Defect`
-  - [x] 8.2 Client frame capture at each timestamp after analysis
-  - [x] 8.3 `POST /api/inspections/:id/evidence` (JPEG signature checked, max 1.5 MB, one audit event per batch) and media route support for `.jpg`
-  - [x] 8.4 Show thumbnails on gallery cards and punch list rows
+- [x] 8. Evidence images from analyzed frames on every surface, neighbouring frames on the defect page
   - _Requirements: 4.1, 4.6, 4.7, 6.1_
 
 - [x] 9. Timeline markers under the evidence player
   - _Requirements: 4.1_
 
-- [ ] 10. Unit tests for `FindingSchema` and Demo provider determinism
-  - _Requirements: 1.3, 1.5_
+- [ ] 10. Unit tests for `FindingSchema`, `normalizeCategory`, and Demo provider determinism
+  - _Requirements: 1.3, 1.5, 1.7_

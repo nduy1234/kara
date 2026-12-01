@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { dbPath, env } from "@/lib/env";
 import type { Database } from "@/lib/domain/types";
+import { migrate } from "./migrate";
 import { createSeedDatabase } from "./seed";
 
 /**
@@ -25,7 +26,7 @@ async function load(): Promise<Database> {
   if (state.db) return state.db;
   try {
     const raw = await fs.readFile(dbPath, "utf8");
-    state.db = JSON.parse(raw) as Database;
+    state.db = migrate(JSON.parse(raw));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     state.db = createSeedDatabase();

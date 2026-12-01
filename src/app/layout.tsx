@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { getNavCounts } from "@/lib/services/dashboard";
 import { getSettings } from "@/lib/services/settings";
 import "./globals.css";
+import { PROVIDER_LABEL } from "@/lib/domain/types";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700"] });
@@ -21,8 +22,10 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [{ provider }, counts] = await Promise.all([getSettings(), getNavCounts()]);
-  const live = provider.active === "gemini" && provider.apiKeyConfigured;
-  const providerLabel = provider.active === "gemini" ? `Gemini · ${provider.model}` : "Demo AI · no API key";
+  const live = provider.isRealAI && provider.apiKeyConfigured;
+  const providerLabel = provider.isRealAI
+    ? `${PROVIDER_LABEL[provider.active]} · ${provider.model}${provider.apiKeyConfigured ? "" : " · key missing"}`
+    : "Demo mode · simulated results";
   return (
     <html lang="en" className={`${inter.variable} ${display.variable} ${mono.variable}`}>
       <body className="font-sans">

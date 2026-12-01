@@ -34,16 +34,20 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
+      <Field label="AI provider" htmlFor="providerMode" hint="Auto uses Gemini if GEMINI_API_KEY is set, then OpenAI-compatible if OPENAI_API_KEY is set, otherwise Demo mode.">
+        <Select id="providerMode" name="providerMode" defaultValue={settings.providerMode}>
+          <option value="auto">Auto (recommended)</option>
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI-compatible vision model</option>
+          <option value="mock">Demo mode (simulated, no AI)</option>
+        </Select>
+      </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="AI provider" htmlFor="providerMode" hint="Auto uses Gemini when GEMINI_API_KEY is set, Demo AI otherwise.">
-          <Select id="providerMode" name="providerMode" defaultValue={settings.providerMode}>
-            <option value="auto">Auto</option>
-            <option value="gemini">Gemini only</option>
-            <option value="mock">Demo AI only</option>
-          </Select>
-        </Field>
-        <Field label="Gemini model" htmlFor="model" hint="Any Gemini model that accepts video input.">
+        <Field label="Gemini model" htmlFor="model" hint="Any Gemini model with image input.">
           <Input id="model" name="model" defaultValue={settings.model} required maxLength={80} />
+        </Field>
+        <Field label="OpenAI-compatible model" htmlFor="openaiModel" hint="A vision model at OPENAI_BASE_URL, e.g. gpt-4o-mini.">
+          <Input id="openaiModel" name="openaiModel" defaultValue={settings.openaiModel} required maxLength={80} />
         </Field>
       </div>
       <Field label={`Confidence threshold: ${Math.round(threshold * 100)}%`} htmlFor="confidenceThreshold" hint="Findings and verdicts below this are held for your review.">

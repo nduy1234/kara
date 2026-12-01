@@ -12,6 +12,8 @@ import { listDefects } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
 import { first, parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
 import { cn, formatTimestamp, humanize } from "@/lib/utils";
+import { evidencePath } from "@/lib/media";
+import { CATEGORY_LABEL } from "@/lib/domain/types";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Defects & Evidence" };
@@ -60,7 +62,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
               >
                 <div className={cn("relative aspect-video bg-gradient-to-br to-ink-900", GLOW[d.severity])}>
                   {d.evidenceImage ? (
-                    <img src={`/api/media/${d.evidenceImage}`} alt={`Evidence frame for ${d.title}`} loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                    <img src={evidencePath(d.evidenceImage)} alt={`Evidence frame for ${d.title}`} loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                   ) : (
                     <span className="absolute inset-0 grid grid-cols-1 place-items-center text-xs text-slate-400">{d.inspection?.video ? "Frame pending" : "No footage"}</span>
                   )}
@@ -76,7 +78,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                   <p className="mt-3 truncate text-xs text-slate-500">{d.project?.name} · {d.location || "No location"}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={d.status} />
-                    <Badge>{humanize(d.category)}</Badge>
+                    <Badge>{CATEGORY_LABEL[d.category]}</Badge>
                   </div>
                   <ConfidenceMeter value={d.confidence} threshold={settings.confidenceThreshold} compact className="mt-3" />
                 </div>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d3c7"/><stop offset="1" stop-color="#bdb6a8"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<rect x="200" y="60" width="240" height="180" fill="#9ec5e8" stroke="#e5e7eb" stroke-width="14"/><path d="M200 60 L440 240" stroke="#cfe3f5" stroke-width="2"/><ellipse cx="205" cy="120" rx="26" ry="40" fill="#efe9dd" opacity="0.85"/><ellipse cx="440" cy="190" rx="22" ry="30" fill="#efe9dd" opacity="0.8"/>
+<rect x="12" y="12" width="196" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#fbbf24" letter-spacing="1">SAMPLE ILLUSTRATION</text>
+<rect x="12" y="322" width="253.4" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Paint overspray on window frame</text>
+</svg>
