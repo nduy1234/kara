@@ -1,0 +1,46 @@
+import {
+  ClipboardList,
+  History,
+  LayoutDashboard,
+  ScanSearch,
+  Settings,
+  ShieldCheck,
+  TriangleAlert,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavCountKey = "openDefects" | "awaitingVerification";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  count?: NavCountKey;
+}
+
+export const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
+  { title: "Overview", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Inspect",
+    items: [
+      { href: "/inspections", label: "Inspections", icon: ScanSearch },
+      { href: "/defects", label: "Defects & evidence", icon: TriangleAlert },
+    ],
+  },
+  {
+    title: "Repair",
+    items: [
+      { href: "/punch-list", label: "Punch list", icon: ClipboardList, count: "openDefects" },
+      { href: "/contractors", label: "Contractors", icon: Users },
+      { href: "/verification", label: "Verification", icon: ShieldCheck, count: "awaitingVerification" },
+    ],
+  },
+  {
+    title: "Records",
+    items: [
+      { href: "/audit", label: "Audit journal", icon: History },
+      { href: "/settings", label: "Settings & AI", icon: Settings },
+    ],
+  },
+];

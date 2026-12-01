@@ -1,0 +1,234 @@
+/**
+ * Phantom, the ghost inspector. Pure functions that turn app state into short,
+ * friendly, professional guidance. No I/O, safe to import from client components.
+ */
+import type { DefectCategory, DefectStatus, Inspection, Severity, Verdict } from "@/lib/domain/types";
+
+export type PhantomMood = "idle" | "scanning" | "alert" | "happy" | "concerned";
+
+export interface PhantomStep {
+  label: string;
+  href: string;
+}
+
+export interface PhantomMessage {
+  mood: PhantomMood;
+  title: string;
+  body: string;
+  steps: PhantomStep[];
+}
+
+const WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+
+export function numberWord(n: number): string {
+  return n >= 0 && n <= 10 ? WORDS[n]! : String(n);
+}
+
+/** "Two problems" for small counts, "14 problems" otherwise. */
+export function countWord(n: number, singular: string, plural = `${singular}s`): string {
+  return `${numberWord(n)} ${n === 1 ? singular : plural}`;
+}
+
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/* ---------- Dashboard ---------- */
+
+export function dashboardMessage(d: {
+  openDefects: number;
+  verified: number;
+  awaitingVerification: number;
+  criticalOpen: number;
+  overdue: number;
+  inspections: number;
+  topCritical: { id: string; title: string; location: string } | null;
+}): PhantomMessage {
+  if (d.inspections === 0) {
+    return {
+      mood: "idle",
+      title: "Quiet in here. Too quiet.",
+      body: "Upload a walkthrough video and I will look for anything hiding in the walls.",
+      steps: [{ label: "Start an inspection", href: "/inspections" }],
+    };
+  }
+  if (d.openDefects === 0) {
+    return {
+      mood: "happy",
+      title: "Nothing left haunting your sites.",
+      body: `${countWord(d.verified, "repair")} verified and no open items. Time for the next walkthrough.`,
+      steps: [{ label: "Start an inspection", href: "/inspections" }],
+    };
+  }
+  const steps: PhantomStep[] = [];
+  if (d.awaitingVerification > 0) steps.push({ label: `Verify ${d.awaitingVerification} repair${d.awaitingVerification === 1 ? "" : "s"}`, href: "/verification" });
+  if (d.topCritical) steps.push({ label: "Review the top critical item", href: `/defects/${d.topCritical.id}` });
+  if (d.overdue > 0) steps.push({ label: `Chase ${d.overdue} overdue item${d.overdue === 1 ? "" : "s"}`, href: "/punch-list?sort=due" });
+  steps.push({ label: "Open the punch list", href: "/punch-list" });
+
+  // e.g. "Two problems resolved. One still haunting this project."
+  const title =
+    d.verified > 0
+      ? `${countWord(d.verified, "problem")} resolved. ${numberWord(d.openDefects)} still haunting this project.`
+      : `${countWord(d.openDefects, "open defect")} on the board.`;
+  const body = d.criticalOpen
+    ? `${countWord(d.criticalOpen, "critical item")} need${d.criticalOpen === 1 ? "s" : ""} attention first${d.topCritical ? `, starting with ${lower(d.topCritical.title)}` : ""}.`
+    : d.awaitingVerification
+      ? "Repair detected. Verification required."
+      : "No critical items. Keep contractors moving on the rest.";
+  return { mood: d.criticalOpen ? "alert" : "idle", title, body, steps: steps.slice(0, 3) };
+}
+
+/* ---------- Inspection ---------- */
+
+export function inspectionMessage(
+  inspection: Pick<Inspection, "id" | "status" | "error" | "isSample"> & { video: unknown },
+  findings: Array<{ severity: Severity; category: DefectCategory; location: string; belowThreshold?: boolean }>,
+): PhantomMessage {
+  switch (inspection.status) {
+    case "uploaded":
+      return { mood: "idle", title: "Footage received.", body: "Run the analysis and I will go frame by frame looking for defects.", steps: [] };
+    case "analyzing":
+      return { mood: "scanning", title: "Scanning every frame…", body: "Checking walls, ceilings, openings, and finishes. Nothing escapes a ghost.", steps: [] };
+    case "failed":
+      return {
+        mood: "concerned",
+        title: "My vision went blurry.",
+        body: `The analysis did not finish${inspection.error ? `: ${inspection.error}` : "."} Retry, or check the AI settings.`,
+        steps: [{ label: "Check AI settings", href: "/settings" }],
+      };
+  }
+  const actionable = findings.filter((f) => !f.belowThreshold);
+  if (actionable.length === 0) {
+    return { mood: "happy", title: "Clean walkthrough.", body: "I did not find anything above the confidence threshold.", steps: [] };
+  }
+  const critical = actionable.filter((f) => f.severity === "critical").length;
+  const inWall = actionable.some((f) => /wall|partition|drywall/i.test(f.location) || f.category === "fire_safety" || f.category === "finishes");
+  const held = findings.length - actionable.length;
+  return {
+    mood: critical ? "alert" : "idle",
+    title: inWall ? "I spotted something hiding in this wall." : `I found ${countWord(actionable.length, "item").toLowerCase()} worth a closer look.`,
+    body: [
+      `${countWord(actionable.length, "finding")} made the punch list${critical ? `, ${critical} critical` : ""}.`,
+      held ? `${countWord(held, "low-confidence finding")} held for your review.` : "",
+      "Click a timestamp to see exactly what I saw.",
+    ].filter(Boolean).join(" "),
+    steps: [
+      { label: "Assign on the punch list", href: "/punch-list" },
+      { label: "Browse all evidence", href: "/defects" },
+    ],
+  };
+}
+
+/* ---------- Defect ---------- */
+
+const WHY_IT_MATTERS: Record<DefectCategory, string> = {
+  fire_safety: "Fire-rated assemblies only work when every opening is sealed. Gaps let smoke and fire move between compartments.",
+  electrical: "Exposed or incomplete electrical work is a shock and fire risk and will fail final inspection.",
+  plumbing: "Water damage spreads out of sight. Find and fix the source before closing up finishes.",
+  structural: "Structural issues affect load paths. Have the engineer of record review before covering.",
+  envelope: "Envelope gaps let air and water in, which leads to leaks, mold, and energy loss.",
+  mechanical: "Poorly supported or sealed mechanical work causes noise, leaks, and comfort complaints.",
+  safety: "This is a life-safety hazard on an active site. Fix or barricade it immediately.",
+  finishes: "Finish defects are what owners notice first at walkthrough. Cheap to fix now, costly after turnover.",
+  other: "Worth documenting so it does not get lost before turnover.",
+};
+
+const SEVERITY_ADVICE: Record<Severity, string> = {
+  critical: "Treat as priority one.",
+  major: "Fix before turnover.",
+  minor: "Batch with other finish work.",
+};
+
+export function defectMessage(d: {
+  id: string;
+  status: DefectStatus;
+  category: DefectCategory;
+  severity: Severity;
+  location: string;
+  contractorName: string | null;
+  lastVerdict: Verdict | null;
+  belowThreshold: boolean;
+}): PhantomMessage {
+  const why = `${WHY_IT_MATTERS[d.category]} ${SEVERITY_ADVICE[d.severity]}`;
+  switch (d.status) {
+    case "open":
+      return {
+        mood: d.severity === "critical" ? "alert" : "idle",
+        title: d.belowThreshold ? "I am not fully sure about this one." : "Here is what I found.",
+        body: d.belowThreshold
+          ? `My confidence is below your threshold. Check the evidence, then assign or dismiss it. ${why}`
+          : `${why} Next step: assign a contractor and a due date.`,
+        steps: [],
+      };
+    case "assigned":
+    case "in_progress":
+      if (d.lastVerdict === "not_fixed") {
+        return {
+          mood: "concerned",
+          title: "This defect hasn't ghosted us. It is still here.",
+          body: `The follow-up video still shows the problem. ${d.contractorName ? `Send it back to ${d.contractorName} with the evidence.` : "Reassign it."}`,
+          steps: [],
+        };
+      }
+      return {
+        mood: "idle",
+        title: d.status === "assigned" ? "Assigned and waiting." : "Repair in progress.",
+        body: `${d.contractorName ?? "The contractor"} owns this. When they report it fixed, mark it ready and record a short follow-up clip.`,
+        steps: [],
+      };
+    case "ready_for_verification":
+      return {
+        mood: "scanning",
+        title: "Repair detected. Verification required.",
+        body: `Record 10–20 seconds of the ${d.location || "repaired area"} from the same angle as the original and upload it. I will compare before and after.`,
+        steps: [{ label: "Open verification workspace", href: `/verification?defect=${d.id}` }],
+      };
+    case "verified":
+      return { mood: "happy", title: "Exorcised. This one is fixed.", body: "The repair is verified and recorded in the audit journal.", steps: [] };
+    case "dismissed":
+      return { mood: "idle", title: "Dismissed as a false positive.", body: "Just a shadow, then. Reopen it if you change your mind.", steps: [] };
+  }
+}
+
+/* ---------- Verification ---------- */
+
+export function verdictMessage(verdict: Verdict | null, location: string): PhantomMessage {
+  switch (verdict) {
+    case "verified":
+      return { mood: "happy", title: "Repair confirmed.", body: "The before and after match the required fix. One less ghost on site.", steps: [] };
+    case "not_fixed":
+      return { mood: "concerned", title: "This defect hasn't ghosted us. It is still here.", body: "I can still see the problem in the follow-up footage, so it went back to the contractor.", steps: [] };
+    case "inconclusive":
+      return {
+        mood: "concerned",
+        title: "I could not get a clear look.",
+        body: `Try a steadier clip that shows the ${location || "repaired area"} up close, in good light. Or decide it yourself with an override.`,
+        steps: [],
+      };
+    default:
+      return {
+        mood: "scanning",
+        title: "Repair detected. Verification required.",
+        body: "Upload a follow-up clip of the same spot. I will compare it with the original evidence.",
+        steps: [],
+      };
+  }
+}
+
+/* ---------- Route guides for the Phantom dock ---------- */
+
+export const ROUTE_GUIDES: Array<{ match: RegExp; title: string; tips: string[] }> = [
+  { match: /^\/$/, title: "Executive dashboard", tips: ["Severity and progress only count findings above your confidence threshold.", "Click any project, inspection, or activity row to drill in."] },
+  { match: /^\/inspections\/[^/]+/, title: "Inspection workspace", tips: ["Click a timestamp or a marker on the timeline to jump to the evidence.", "Dimmed findings are below the confidence threshold. Open one to assign or dismiss it."] },
+  { match: /^\/inspections/, title: "New inspection", tips: ["Drag a walkthrough video onto the drop zone. MP4, MOV, or WebM.", "Walk slowly and keep the camera level. Clips under 2 minutes analyze fastest."] },
+  { match: /^\/defects\/[^/]+/, title: "Defect details", tips: ["Use the frame strip to step around the evidence moment.", "Assigning a contractor moves the item to Assigned automatically."] },
+  { match: /^\/defects/, title: "Defects and evidence", tips: ["Tick Include low confidence to see everything I flagged.", "Every card links to the exact video moment."] },
+  { match: /^\/punch-list/, title: "Punch list", tips: ["Click a column header to sort. Click it again to reverse.", "Export CSV for contractors who do not use PhantomInspect."] },
+  { match: /^\/contractors/, title: "Contractors", tips: ["Overdue counts use each item's due date.", "Add every trade you work with so assignments are one click."] },
+  { match: /^\/verification/, title: "Verification workspace", tips: ["Pick an item from the queue to compare before and after side by side.", "Overrides are final and recorded with your reason."] },
+  { match: /^\/audit/, title: "Audit journal", tips: ["The journal is append-only. Nothing here can be edited or deleted.", "Filter by record type to follow one thread of work."] },
+  { match: /^\/settings/, title: "Settings", tips: ["Raise the confidence threshold to see fewer, surer findings.", "Without a Gemini key I run in Demo mode, which is great for rehearsals."] },
+];
+
+export function routeGuide(pathname: string) {
+  return ROUTE_GUIDES.find((g) => g.match.test(pathname)) ?? ROUTE_GUIDES[0]!;
+}

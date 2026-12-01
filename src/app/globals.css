@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Night: dark navy to charcoal surfaces */
+  --color-ink-950: #05080f;
+  --color-ink-900: #090e1a;
+  --color-ink-850: #0d1424;
+  --color-ink-800: #121a2e;
+  --color-ink-750: #18223a;
+  --color-ink-700: #212c47;
+  --color-ink-600: #2e3b5a;
+  --color-line: #1a2440;
+  --color-line-strong: #26324f;
+
+  /* Volt: electric-blue accent */
+  --color-volt-100: #e0f1ff;
+  --color-volt-200: #b8e0ff;
+  --color-volt-300: #7cc6ff;
+  --color-volt-400: #3eabff;
+  --color-volt-500: #168fff;
+  --color-volt-600: #0b72e0;
+  --color-volt-700: #0a59b0;
+
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-blink: blink 5s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-scan: scan 2.4s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes blink {
+    0%, 92%, 100% { transform: scaleY(1); }
+    95% { transform: scaleY(0.1); }
+  }
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+  @keyframes scan {
+    0%, 100% { transform: translateY(0); opacity: 0; }
+    10%, 90% { opacity: 1; }
+    50% { transform: translateY(calc(var(--scan-h, 100px) - 2px)); }
+  }
+  @keyframes pulse-ring {
+    0% { transform: scale(0.9); opacity: 0.7; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-ink-950 text-slate-100;
+    /* Faint blueprint grid with an electric glow at the top right. */
+    background-image:
+      radial-gradient(1100px 520px at 85% -10%, rgb(22 143 255 / 0.10), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgb(22 143 255 / 0.05), transparent 60%),
+      linear-gradient(rgb(148 163 184 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(148 163 184 / 0.035) 1px, transparent 1px);
+    background-size: auto, auto, 40px 40px, 40px 40px;
+    background-attachment: fixed;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-volt-400;
+  }
+  ::selection {
+    @apply bg-volt-500/40 text-white;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.8);
+  }
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.03) 0%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.03) 100%);
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
