@@ -82,12 +82,18 @@ export function dashboardMessage(d: {
 export function inspectionMessage(
   inspection: Pick<Inspection, "id" | "status" | "error" | "isSample"> & { video: unknown },
   findings: Array<{ severity: Severity; category: DefectCategory; location: string; belowThreshold?: boolean }>,
+  isDemo = false,
 ): PhantomMessage {
   switch (inspection.status) {
     case "uploaded":
       return { mood: "idle", title: "Footage received.", body: "Run the analysis and I will go frame by frame looking for defects.", steps: [] };
     case "analyzing":
-      return { mood: "scanning", title: "Scanning every frame…", body: "Checking walls, ceilings, openings, and finishes. Nothing escapes a ghost.", steps: [] };
+      return {
+        mood: "scanning",
+        title: isDemo ? "Preparing demo findings…" : "Scanning every frame…",
+        body: isDemo ? "Demo mode does not analyze images. It attaches sample findings to your frames." : "Checking walls, ceilings, openings, and finishes. Nothing escapes a ghost.",
+        steps: [],
+      };
     case "failed":
       return {
         mood: "concerned",
@@ -97,11 +103,21 @@ export function inspectionMessage(
       };
   }
   const actionable = findings.filter((f) => !f.belowThreshold);
+  if (isDemo) {
+    return {
+      mood: "idle",
+      title: inspection.isSample ? "This is sample data, not a real inspection." : "Demo mode: these findings are simulated.",
+      body: inspection.isSample
+        ? "The findings and images were loaded to show how PhantomInspect works. Upload a walkthrough to try the full workflow."
+        : `I attached ${countWord(actionable.length, "sample finding").toLowerCase()} to real frames from your video so you can try the workflow. I did not analyze the images. Add an AI provider in Settings for a real inspection.`,
+      steps: [{ label: "Configure an AI provider", href: "/settings" }, { label: "Open the punch list", href: "/punch-list" }],
+    };
+  }
   if (actionable.length === 0) {
     return { mood: "happy", title: "Clean walkthrough.", body: "I did not find anything above the confidence threshold.", steps: [] };
   }
   const critical = actionable.filter((f) => f.severity === "critical").length;
-  const inWall = actionable.some((f) => /wall|partition|drywall/i.test(f.location) || f.category === "fire_safety" || f.category === "finishes");
+  const inWall = actionable.some((f) => f.category === "wall_crack" || f.category === "water_damage" || /wall|partition|drywall/i.test(f.location));
   const held = findings.length - actionable.length;
   return {
     mood: critical ? "alert" : "idle",
@@ -121,15 +137,13 @@ export function inspectionMessage(
 /* ---------- Defect ---------- */
 
 const WHY_IT_MATTERS: Record<DefectCategory, string> = {
-  fire_safety: "Fire-rated assemblies only work when every opening is sealed. Gaps let smoke and fire move between compartments.",
-  electrical: "Exposed or incomplete electrical work is a shock and fire risk and will fail final inspection.",
-  plumbing: "Water damage spreads out of sight. Find and fix the source before closing up finishes.",
-  structural: "Structural issues affect load paths. Have the engineer of record review before covering.",
-  envelope: "Envelope gaps let air and water in, which leads to leaks, mold, and energy loss.",
-  mechanical: "Poorly supported or sealed mechanical work causes noise, leaks, and comfort complaints.",
-  safety: "This is a life-safety hazard on an active site. Fix or barricade it immediately.",
-  finishes: "Finish defects are what owners notice first at walkthrough. Cheap to fix now, costly after turnover.",
-  other: "Worth documenting so it does not get lost before turnover.",
+  wall_crack: "Cracks can point to framing movement, settlement, or missing reinforcement. Wide or diagonal cracks deserve an engineer's look.",
+  water_damage: "Moisture spreads out of sight and leads to mold and rot. Find and fix the source before repairing finishes.",
+  exposed_wiring: "Exposed or unprotected conductors are a shock and fire risk and will fail electrical inspection.",
+  missing_materials: "Something specified is not installed. If it is protective, like a guardrail or cover, it is a safety gap right now.",
+  installation_issue: "Incorrect installation tends to fail early or fail inspection. Fixing it now is cheaper than after close-up.",
+  damaged_surface: "Owners notice damage first at walkthrough. Repair before the area is turned over.",
+  incomplete_finishing: "Unfinished work will be on the owner's punch list if it is not on yours. Cheap to fix now.",
 };
 
 const SEVERITY_ADVICE: Record<Severity, string> = {
@@ -191,7 +205,10 @@ export function defectMessage(d: {
 
 /* ---------- Verification ---------- */
 
-export function verdictMessage(verdict: Verdict | null, location: string): PhantomMessage {
+export function verdictMessage(verdict: Verdict | null, location: string, isDemo = false): PhantomMessage {
+  if (verdict && isDemo) {
+    return { mood: "idle", title: `Demo verdict: ${verdict.replace("_", " ")}.`, body: "This verdict is simulated so you can try the workflow. No AI compared the images.", steps: [] };
+  }
   switch (verdict) {
     case "verified":
       return { mood: "happy", title: "Repair confirmed.", body: "The before and after match the required fix. One less ghost on site.", steps: [] };
@@ -219,14 +236,14 @@ export function verdictMessage(verdict: Verdict | null, location: string): Phant
 export const ROUTE_GUIDES: Array<{ match: RegExp; title: string; tips: string[] }> = [
   { match: /^\/$/, title: "Executive dashboard", tips: ["Severity and progress only count findings above your confidence threshold.", "Click any project, inspection, or activity row to drill in."] },
   { match: /^\/inspections\/[^/]+/, title: "Inspection workspace", tips: ["Click a timestamp or a marker on the timeline to jump to the evidence.", "Dimmed findings are below the confidence threshold. Open one to assign or dismiss it."] },
-  { match: /^\/inspections/, title: "New inspection", tips: ["Drag a walkthrough video onto the drop zone. MP4, MOV, or WebM.", "Walk slowly and keep the camera level. Clips under 2 minutes analyze fastest."] },
+  { match: /^\/inspections/, title: "New inspection", tips: ["Drag a walkthrough video onto the drop zone. MP4, MOV, or WebM. Frames are extracted in your browser before upload.", "Walk slowly and pause on problem areas. Pauses make sharper evidence frames."] },
   { match: /^\/defects\/[^/]+/, title: "Defect details", tips: ["Use the frame strip to step around the evidence moment.", "Assigning a contractor moves the item to Assigned automatically."] },
   { match: /^\/defects/, title: "Defects and evidence", tips: ["Tick Include low confidence to see everything I flagged.", "Every card links to the exact video moment."] },
   { match: /^\/punch-list/, title: "Punch list", tips: ["Click a column header to sort. Click it again to reverse.", "Export CSV for contractors who do not use PhantomInspect."] },
   { match: /^\/contractors/, title: "Contractors", tips: ["Overdue counts use each item's due date.", "Add every trade you work with so assignments are one click."] },
   { match: /^\/verification/, title: "Verification workspace", tips: ["Pick an item from the queue to compare before and after side by side.", "Overrides are final and recorded with your reason."] },
   { match: /^\/audit/, title: "Audit journal", tips: ["The journal is append-only. Nothing here can be edited or deleted.", "Filter by record type to follow one thread of work."] },
-  { match: /^\/settings/, title: "Settings", tips: ["Raise the confidence threshold to see fewer, surer findings.", "Without a Gemini key I run in Demo mode, which is great for rehearsals."] },
+  { match: /^\/settings/, title: "Settings", tips: ["Raise the confidence threshold to see fewer, surer findings.", "Without GEMINI_API_KEY or OPENAI_API_KEY I run in Demo mode. Demo results are simulated, never AI analysis."] },
 ];
 
 export function routeGuide(pathname: string) {

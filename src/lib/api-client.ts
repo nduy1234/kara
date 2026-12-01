@@ -33,9 +33,19 @@ export function readVideoDuration(file: File): Promise<number | null> {
 }
 
 /** Multipart POST with upload progress (0–1). Resolves with `data` like `api()`. */
-export function uploadWithProgress<T>(url: string, body: FormData, onProgress: (fraction: number) => void): Promise<T> {
+export function uploadWithProgress<T>(
+  url: string,
+  body: FormData,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    if (signal) {
+      if (signal.aborted) return reject(new DOMException("Upload cancelled", "AbortError"));
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+    xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
     xhr.open("POST", url);
     xhr.responseType = "json";
     xhr.upload.onprogress = (e) => {
@@ -47,60 +57,12 @@ export function uploadWithProgress<T>(url: string, body: FormData, onProgress: (
         onProgress(1);
         resolve(res.data as T);
       } else {
-        reject(new Error(res?.error?.message ?? `Upload failed with status ${xhr.status}`));
+        const fallback =
+          xhr.status === 413 ? "The upload is larger than the server accepts." : `Upload failed with status ${xhr.status}.`;
+        reject(new Error(res?.error?.message ?? fallback));
       }
     };
-    xhr.onerror = () => reject(new Error("Network error during upload."));
+    xhr.onerror = () => reject(new Error("Network error during upload. Check your connection and try again."));
     xhr.send(body);
-  });
-}
-
-/** Seek a video element and wait until the frame is ready. Rejects after `timeoutMs`. */
-export function seekTo(video: HTMLVideoElement, time: number, timeoutMs = 4000): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      video.removeEventListener("seeked", done);
-      reject(new Error("Seek timed out"));
-    }, timeoutMs);
-    function done() {
-      clearTimeout(timer);
-      video.removeEventListener("seeked", done);
-      resolve();
-    }
-    video.addEventListener("seeked", done);
-    video.currentTime = Math.max(0, Math.min(time, Number.isFinite(video.duration) ? video.duration - 0.05 : time));
-  });
-}
-
-/** Draw the current video frame to a JPEG blob (max 640 px wide). */
-export function captureFrame(video: HTMLVideoElement, maxWidth = 640): Promise<Blob | null> {
-  const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round((video.videoWidth || maxWidth) * scale);
-  canvas.height = Math.round((video.videoHeight || maxWidth * 0.5625) * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx || !video.videoWidth) return Promise.resolve(null);
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/jpeg", 0.82));
-}
-
-/** Load a video URL in a detached element and resolve once metadata is available. */
-export function loadVideo(src: string, timeoutMs = 8000): Promise<HTMLVideoElement> {
-  return new Promise((resolve, reject) => {
-    const v = document.createElement("video");
-    v.muted = true;
-    v.preload = "auto";
-    v.playsInline = true;
-    v.crossOrigin = "anonymous";
-    const timer = setTimeout(() => reject(new Error("Video load timed out")), timeoutMs);
-    v.onloadeddata = () => {
-      clearTimeout(timer);
-      resolve(v);
-    };
-    v.onerror = () => {
-      clearTimeout(timer);
-      reject(new Error("Video could not be decoded"));
-    };
-    v.src = src;
   });
 }

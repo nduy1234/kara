@@ -2,7 +2,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { DEFECT_STATUS_LABEL } from "@/lib/domain/status";
-import { DEFECT_STATUSES, SEVERITIES, type Project } from "@/lib/domain/types";
+import { CATEGORY_LABEL, DEFECT_CATEGORIES, DEFECT_STATUSES, SEVERITIES, type Project } from "@/lib/domain/types";
 import { humanize } from "@/lib/utils";
 
 /** Plain GET form so filters live in the URL and work without client JS. */
@@ -15,7 +15,7 @@ export function FilterBar({
 }: {
   action: string;
   projects: Project[];
-  values: { status?: string; severity?: string; projectId?: string; all?: string; sort?: string };
+  values: { status?: string; severity?: string; category?: string; projectId?: string; all?: string; sort?: string };
   showAll?: boolean;
   extra?: Record<string, string | undefined>;
 }) {
@@ -32,6 +32,12 @@ export function FilterBar({
         <option value="">All severities</option>
         {SEVERITIES.map((s) => (
           <option key={s} value={s}>{humanize(s)}</option>
+        ))}
+      </Select>
+      <Select name="category" defaultValue={values.category ?? ""} aria-label="Category" className="sm:w-52">
+        <option value="">All categories</option>
+        {DEFECT_CATEGORIES.map((c) => (
+          <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
         ))}
       </Select>
       <Select name="projectId" defaultValue={values.projectId ?? ""} aria-label="Project" className="sm:w-56">

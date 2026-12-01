@@ -12,7 +12,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 
 #### Acceptance Criteria
 
-1. THE SYSTEM SHALL read `GEMINI_API_KEY` only from the server environment, only in `src/lib/env.ts`, which imports `server-only`.
+1. THE SYSTEM SHALL read `GEMINI_API_KEY` and `OPENAI_API_KEY` only from the server environment, only in `src/lib/env.ts`, which imports `server-only`.
 2. THE SYSTEM SHALL NOT return, render, or log the API key; settings SHALL expose only `apiKeyConfigured: boolean`.
 3. THE repository SHALL ignore `.env` and `.env.*` except `.env.example`, which SHALL contain only empty placeholders.
 4. THE SYSTEM SHALL NOT store the API key in `db.json` or settings.
@@ -37,7 +37,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 
 1. THE SYSTEM SHALL store uploads under server-generated `<uuid>.<ext>` names.
 2. WHEN a media request's file name does not match `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$` THE SYSTEM SHALL respond 404.
-4. WHEN an evidence image is uploaded THE SYSTEM SHALL require the JPEG signature `FF D8 FF` and a size of at most 1.5 MB.
+4. WHEN frames are uploaded THE SYSTEM SHALL require the JPEG signature `FF D8 FF` and a size of at most 1.5 MB per frame.
 3. THE SYSTEM SHALL serve media with its stored MIME type and `X-Content-Type-Options: nosniff`.
 
 ### Requirement 4: HTTP hardening
@@ -58,8 +58,8 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 
 #### Acceptance Criteria
 
-1. THE SYSTEM SHALL keep videos and records on the server's disk under `DATA_DIR` and nowhere else, except while a video is being analyzed by Gemini.
-2. WHEN a Gemini call finishes, successfully or not, THE SYSTEM SHALL delete the video from the Gemini Files API.
+1. THE SYSTEM SHALL keep videos, frames, and records on the server's disk under `DATA_DIR`.
+2. THE SYSTEM SHALL send only extracted frames, never the full video, to an AI provider, and only from the server.
 3. WHEN Demo AI is active THE SYSTEM SHALL send no data to any external service.
 4. THE README SHALL tell operators to review Google's Gemini API data-use terms and use a paid tier for client footage.
 5. THE inspection prompt SHALL ask only about construction defects and SHALL NOT ask the model to identify people.

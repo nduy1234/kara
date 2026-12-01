@@ -5,9 +5,10 @@ import { useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Play } from "lucide-react";
 import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { ConfidenceMeter } from "@/components/ui/confidence";
-import type { DefectStatus, Severity } from "@/lib/domain/types";
+import { CATEGORY_LABEL, type DefectCategory, type DefectStatus, type Severity } from "@/lib/domain/types";
 import { cn, formatTimestamp, humanize } from "@/lib/utils";
 import { NoFootage } from "./no-footage";
+import { evidencePath } from "@/lib/media";
 
 export interface WorkspaceFinding {
   id: string;
@@ -15,7 +16,8 @@ export interface WorkspaceFinding {
   description: string;
   severity: Severity;
   status: DefectStatus;
-  category: string;
+  category: DefectCategory;
+  detectedAt: string;
   location: string;
   timestampSec: number;
   confidence: number;
@@ -32,11 +34,13 @@ export function InspectionWorkspace({
   durationSec,
   findings,
   threshold,
+  frames,
 }: {
   src: string | null;
   durationSec: number | null;
   findings: WorkspaceFinding[];
   threshold: number;
+  frames: Array<{ fileName: string; timestampSec: number }>;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -57,13 +61,20 @@ export function InspectionWorkspace({
   );
   const shown = findings.filter((f) => (filter === "all" ? true : filter === "review" ? f.belowThreshold : f.severity === filter));
 
-  function seek(f: WorkspaceFinding) {
-    setActive(f.id);
+  function seekTo(t: number, play = true) {
     const v = video.current;
     if (!v) return;
-    v.currentTime = f.timestampSec;
-    void v.play().catch(() => undefined);
+    v.currentTime = t;
+    if (play) void v.play().catch(() => undefined);
+    else v.pause();
   }
+
+  function seek(f: WorkspaceFinding) {
+    setActive(f.id);
+    seekTo(f.timestampSec);
+  }
+
+  const evidenceFrames = new Set(findings.map((f) => f.evidenceImage));
 
   const tabs: Array<{ key: Filter; label: string }> = [
     { key: "all", label: "All" },
@@ -120,6 +131,37 @@ export function InspectionWorkspace({
             ))}
           </div>
         </div>
+
+        {frames.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-2 flex items-center justify-between text-xs text-slate-400">
+              <span>Analyzed frames</span>
+              <span>{frames.length} frames · highlighted frames are evidence</span>
+            </p>
+            <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
+              {frames.map((fr) => {
+                const isEvidence = evidenceFrames.has(fr.fileName);
+                return (
+                  <li key={fr.fileName}>
+                    <button
+                      type="button"
+                      onClick={() => seekTo(fr.timestampSec, false)}
+                      disabled={!src}
+                      aria-label={`Show frame at ${formatTimestamp(fr.timestampSec)}${isEvidence ? ", evidence frame" : ""}`}
+                      className={cn(
+                        "relative block aspect-video w-full overflow-hidden rounded-md bg-ink-800 ring-1 transition disabled:cursor-default",
+                        isEvidence ? "ring-2 ring-volt-400" : "opacity-70 ring-line hover:opacity-100",
+                      )}
+                    >
+                      <img src={evidencePath(fr.fileName)} alt="" loading="lazy" className="size-full object-cover" />
+                      <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{formatTimestamp(fr.timestampSec)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
 
       <div className="xl:col-span-5">
@@ -161,7 +203,7 @@ export function InspectionWorkspace({
                     aria-label={`Play evidence at ${formatTimestamp(f.timestampSec)}`}
                   >
                     {f.evidenceImage ? (
-                      <img src={`/api/media/${f.evidenceImage}`} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                      <img src={evidencePath(f.evidenceImage)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
                     ) : (
                       <span className={cn("absolute inset-0 opacity-20", MARKER[f.severity])} aria-hidden />
                     )}
@@ -185,6 +227,7 @@ export function InspectionWorkspace({
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       <SeverityBadge severity={f.severity} />
                       <StatusBadge status={f.status} />
+                      <span className="text-[11px] text-slate-400">{CATEGORY_LABEL[f.category]}</span>
                       {f.belowThreshold && <span className="text-[11px] text-amber-300">Below threshold</span>}
                     </div>
                     <ConfidenceMeter value={f.confidence} threshold={threshold} compact className="mt-2 max-w-44" />

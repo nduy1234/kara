@@ -6,6 +6,7 @@ import { DefectActions } from "@/components/defects/defect-actions";
 import { DefectEvidence } from "@/components/defects/defect-evidence";
 import { OverrideForm } from "@/components/defects/override-form";
 import { VerifyForm } from "@/components/defects/verify-form";
+import { DemoNotice } from "@/components/phantom/demo-notice";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { Badge, SeverityBadge, StatusBadge, VerdictBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -20,6 +21,8 @@ import { listContractors } from "@/lib/services/contractors";
 import { getDefect } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
 import { formatDate, formatDateTime, formatTimestamp, humanize, isOverdue, percent } from "@/lib/utils";
+import { evidencePath } from "@/lib/media";
+import { CATEGORY_LABEL } from "@/lib/domain/types";
 
 export const dynamic = "force-dynamic";
 
@@ -34,14 +37,15 @@ function toSteps(text: string): string[] {
 
 export default async function DefectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, contractors, { settings }] = await Promise.all([getDefect(id), listContractors(), getSettings()]);
+  const [result, contractors, { settings, provider }] = await Promise.all([getDefect(id), listContractors(), getSettings()]);
   if (!result) notFound();
   const { defect, verifications } = result;
   const audit = await listAudit({ entityIds: [id, ...verifications.map((v) => v.id)] });
   const video = defect.inspection?.video;
   const src = video ? `/api/media/${video.fileName}` : null;
-  const poster = defect.evidenceImage ? `/api/media/${defect.evidenceImage}` : null;
+  const poster = defect.evidenceImage ? evidencePath(defect.evidenceImage) : null;
   const latest = verifications[0] ?? null;
+  const isDemo = defect.inspection?.provider === "demo";
   const message = defectMessage({
     id: defect.id,
     status: defect.status,
@@ -58,7 +62,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
   return (
     <>
       <PageHeader
-        eyebrow={`${defect.project?.name ?? "Defect"} · ${humanize(defect.category)}`}
+        eyebrow={`${defect.project?.name ?? "Defect"} · ${CATEGORY_LABEL[defect.category]}`}
         title={defect.title}
         description={
           defect.inspection ? (
@@ -86,19 +90,26 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <SeverityBadge severity={defect.severity} withPriority />
         <StatusBadge status={defect.status} />
-        <Badge>{humanize(defect.category)}</Badge>
+        <Badge>{CATEGORY_LABEL[defect.category]}</Badge>
         {defect.belowThreshold && <Badge tone="amber">Below confidence threshold</Badge>}
         {overdue && <Badge tone="rose" dot>Overdue</Badge>}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
+          {isDemo && <DemoNotice what="finding" sample={defect.inspection?.isSample} />}
           <PhantomCallout message={message} />
 
           <Card>
-            <CardHeader title="Evidence" description="Source video at the moment Phantom saw the defect" />
+            <CardHeader title="Evidence" description={isDemo ? "A real frame from your video. The finding attached to it is simulated." : "The analyzed frame where the defect is visible, and the source video at that moment"} />
             <CardBody>
-              <DefectEvidence src={src} timestampSec={defect.timestampSec} poster={poster} />
+              <DefectEvidence
+                src={src}
+                timestampSec={defect.timestampSec}
+                evidenceImage={defect.evidenceImage}
+                frames={defect.inspection?.frames ?? []}
+                title={defect.title}
+              />
             </CardBody>
           </Card>
 
@@ -118,18 +129,24 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
                   </div>
                   <div className="rounded-lg bg-white/[0.03] p-3">
                     <dt className="flex items-center gap-1.5 text-slate-400"><Tag className="size-3.5" aria-hidden />Category</dt>
-                    <dd className="mt-1 text-sm text-white">{humanize(defect.category)}</dd>
+                    <dd className="mt-1 text-sm text-white">{CATEGORY_LABEL[defect.category]}</dd>
                   </div>
                   <div className="rounded-lg bg-white/[0.03] p-3">
-                    <dt className="text-slate-400">Severity</dt>
-                    <dd className="mt-1"><SeverityBadge severity={defect.severity} withPriority /></dd>
+                    <dt className="text-slate-400">Severity · status</dt>
+                    <dd className="mt-1 flex flex-wrap gap-1"><SeverityBadge severity={defect.severity} withPriority /><StatusBadge status={defect.status} /></dd>
                   </div>
                 </dl>
                 <ConfidenceMeter value={defect.confidence} threshold={settings.confidenceThreshold} />
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 border-t border-line pt-3 text-xs sm:grid-cols-2">
+                  <div className="flex justify-between gap-2 sm:block"><dt className="text-slate-500">Defect ID</dt><dd className="truncate font-mono text-slate-300" title={defect.id}>{defect.id.slice(0, 8)}</dd></div>
+                  <div className="flex justify-between gap-2 sm:block"><dt className="text-slate-500">Detected</dt><dd className="text-slate-300">{formatDateTime(defect.detectedAt)}</dd></div>
+                  <div className="flex justify-between gap-2 sm:block"><dt className="text-slate-500">Inspection ID</dt><dd className="truncate font-mono text-slate-300" title={defect.inspectionId}>{defect.inspectionId.slice(0, 8)}</dd></div>
+                  <div className="flex justify-between gap-2 sm:block"><dt className="text-slate-500">Project ID</dt><dd className="truncate font-mono text-slate-300" title={defect.projectId}>{defect.projectId.slice(0, 8)}</dd></div>
+                </dl>
               </CardBody>
             </Card>
             <Card>
-              <CardHeader title="Recommended corrective action" icon={<Wrench className="size-4" aria-hidden />} />
+              <CardHeader title="Suggested corrective action" icon={<Wrench className="size-4" aria-hidden />} />
               <CardBody>
                 <ol className="space-y-3">
                   {steps.map((s, i) => (
@@ -167,7 +184,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
                       <VerdictBadge verdict={effectiveVerdict(v)} />
                       {v.override && <Badge tone="violet">Overridden</Badge>}
                       <span className="text-xs text-slate-400">
-                        {formatDateTime(v.createdAt)} · {v.provider === "demo" ? "Demo AI" : v.model} · {percent(v.confidence)} confidence
+                        {formatDateTime(v.createdAt)} · {v.provider === "demo" ? "Demo mode (simulated)" : v.model} · {percent(v.confidence)} confidence
                       </span>
                     </div>
                     <p className="text-sm text-slate-300">{v.reasoning}</p>
@@ -196,7 +213,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
             <Card glow>
               <CardHeader title="Verify repair" description="Upload a short follow-up clip of the repaired area" icon={<ShieldCheck className="size-4" aria-hidden />} />
               <CardBody>
-                <VerifyForm defectId={defect.id} location={defect.location} />
+                <VerifyForm defectId={defect.id} location={defect.location} isRealAI={provider.isRealAI} />
               </CardBody>
             </Card>
           )}

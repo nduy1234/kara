@@ -12,6 +12,7 @@ export const GET = route(async (req: NextRequest) => {
   const filter = DefectFilterSchema.parse({
     status: sp.get("status") || undefined,
     severity: sp.get("severity") || undefined,
+    category: sp.get("category") || undefined,
     projectId: sp.get("projectId") || undefined,
   });
   const csv = defectsToCsv(await listDefects(filter));

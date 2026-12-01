@@ -2,7 +2,7 @@
 
 ## Overview
 
-Upload and analysis are two API calls made back to back by the upload form. Keeping them separate lets the detail page retry analysis without re-uploading.
+Frames are extracted in the browser (no server video tooling needed), uploaded with the video, and analyzed by the provider chosen in Settings. Upload and analysis are two API calls, so the detail page can retry analysis without re-uploading.
 
 ## Sequence
 
@@ -13,15 +13,16 @@ sequenceDiagram
   participant AN as /api/inspections/:id/analyze
   participant S as inspections service
   participant P as AIProvider
-  UI->>UI: readVideoDuration(file), size check
-  UI->>API: POST multipart (video, title, projectId, location, durationSec)
+  UI->>UI: validate type and size, show preview
+  UI->>UI: extractFrames(file): seek, draw to canvas, JPEG, skip near-duplicates
+  UI->>API: POST multipart (video, frame:<ms> × N, title, projectId, location, durationSec) with progress
   API->>S: createInspection
-  S->>S: saveVideo → .data/uploads/<uuid>.<ext>
-  S-->>UI: 201 Inspection {status: uploaded}
+  S->>S: saveFrames (validate JPEG, size, timestamps), saveVideo
+  S-->>UI: 201 Inspection {status: uploaded, frames}
   UI->>AN: POST
   AN->>S: analyzeInspection
   S->>S: mutate: status = analyzing
-  S->>P: analyzeInspection(video, title, location, focus)
+  S->>P: analyzeInspection(frames, title, location, focus)
   alt success
     P-->>S: {summary, findings[]}
     S->>S: mutate: replace open defects, status = completed, audit
@@ -49,26 +50,45 @@ stateDiagram-v2
 
 | Endpoint | Input | Output |
 |----------|-------|--------|
-| `POST /api/inspections` | multipart: `video` (File), `title`, `projectId` (uuid), `location?`, `inspector?`, `durationSec?` | `201 { data: Inspection }` |
+| `POST /api/inspections` | multipart: `video` (File), `frame:<ms>` JPEG fields (1–24), `title`, `projectId` (uuid), `location?`, `inspector?`, `durationSec?` | `201 { data: Inspection }` |
 | `POST /api/inspections/:id/analyze` | none | `200 { data: Inspection }` or `4xx/502 { error }` |
 | `GET /api/inspections` | none | `{ data: Inspection & { defectCount, projectName }[] }` |
 | `GET /api/inspections/:id` | none | `{ data: { inspection, defects, project } }` |
 
 Route config: `runtime = "nodejs"`, `maxDuration = 300` on analyze.
 
-## Gemini Call (inside `GeminiProvider`)
+## Provider-Independent AI Layer
 
-1. `files.upload({ file: absolutePath, config: { mimeType } })`.
-2. Poll `files.get` every 3 s while state is `PROCESSING`, up to 4 minutes.
-3. Require state `ACTIVE`, then `models.generateContent` with the file part and `inspectionPrompt(...)`, `responseMimeType: "application/json"`, `temperature: 0.2`.
-4. Strip code fences, `JSON.parse`, validate with `AnalysisResultSchema`.
-5. Always delete the uploaded Gemini file in `finally`.
+```ts
+interface AIProvider {
+  name: "gemini" | "openai" | "demo"; model: string; isRealAI: boolean;
+  analyzeInspection({ frames, title, location, focus, durationSec }): Promise<AnalysisResult>;
+  verifyRepair({ defect, before, after }): Promise<VerificationResult>;
+}
+```
+
+| Provider | Transport | Images |
+|----------|-----------|--------|
+| `GeminiProvider` | `@google/genai` `models.generateContent`, JSON response mode | inline base64 parts, each preceded by `Frame <i> at <t>s` |
+| `OpenAICompatibleProvider` | `fetch` to `${OPENAI_BASE_URL}/chat/completions`, `response_format: json_object`, 180 s timeout | `image_url` data URLs |
+| `DemoProvider` | none (no network) | does not read image content; seeded sample findings assigned to real frame indices |
+
+All providers share `inspectionPrompt` / `verificationPrompt` and `validateAnalysis` / `validateVerification`. Adding a provider means implementing the interface and adding one case to `resolveProvider`.
+
+## Frame Extraction (`src/lib/frames.ts`)
+
+- Candidates: `min(2 × maxFrames, duration / 1.5 s)` evenly spaced times.
+- For each: seek, compute a 16×9 grayscale fingerprint, skip if mean difference from the last kept frame < 6/255, else draw at ≤ 960 px and encode JPEG q 0.8.
+- If more than `maxFrames` remain, keep an even spread.
+- Form fields: `frame:<milliseconds>` so the server reads timestamps without trusting file names.
 
 ## Error Handling
 
 | Case | Status | Inspection state |
 |------|--------|------------------|
 | Bad type / empty | 400 | not created |
+| Missing, non-JPEG, oversized, too many, or out-of-range frames | 400 | not created |
+| Malformed multipart body | 400 | not created |
 | Too large | 413 | not created |
 | Unknown project | 400 | not created |
 | Already analyzing | 409 | unchanged |

@@ -9,26 +9,28 @@ One multimodal call per video returns all findings. Each finding carries a times
 ```ts
 // src/lib/domain/schemas.ts
 FindingSchema = z.object({
-  title: z.string().trim().min(1).max(120),
-  description: z.string().trim().min(1).max(1000),
-  category: z.enum(DEFECT_CATEGORIES).catch("other"),
+  title, description,
+  category: z.preprocess(normalizeCategory, z.enum(DEFECT_CATEGORIES)), // keyword mapping for off-list labels
   severity: z.enum(SEVERITIES),
-  location: z.string().trim().max(200).default(""),
-  timestampSec: z.coerce.number().min(0),
-  confidence: z.coerce.number().min(0).max(1),
-  recommendation: z.string().trim().max(1000).default(""),
+  location, confidence: 0..1, recommendation,
+  frameIndex: z.coerce.number().int().min(0),   // must be < frames sent (validateAnalysis)
 });
-AnalysisResultSchema = z.object({ summary: z.string().max(2000).default(""), findings: z.array(FindingSchema).max(100) });
+AnalysisResultSchema = z.object({ summary, findings: z.array(FindingSchema).max(100) });
 ```
 
-Both providers return data that must pass this schema. A failure rejects the whole result (Requirement 1.5), so partial or corrupt data is never stored.
+All providers' output must pass this schema. A failure rejects the whole result, so partial or corrupt data is never stored.
+
+## From Finding to Defect
+
+```
+finding.frameIndex ──▶ inspection.frames[i] ──▶ defect.evidenceImage = frame.fileName
+                                             └─▶ defect.timestampSec = frame.timestampSec
+defect.id = uuid, projectId/inspectionId from the inspection, status = "open", detectedAt = now
+```
 
 ## Providers
 
-| Provider | Behavior |
-|----------|----------|
-| `GeminiProvider` | Uploads video via Files API, runs `inspectionPrompt`, JSON response mode, temperature 0.2 |
-| `DemoProvider` | Seeded PRNG keyed by stored file name. Picks 3–6 items from an 11-item catalog. Spreads timestamps across `durationSec` (120 s if unknown). Confidence 0.55–0.98. 1.2 s artificial delay |
+See `video-inspection-workflow/design.md` for the provider layer. Demo mode does not read image content: it selects 3–6 items from a 14-item catalog covering all seven categories (seeded by the frames) and assigns them to distinct real frames, and its summary states that no AI analysis was performed.
 
 ## Confidence Handling
 
@@ -42,22 +44,12 @@ flowchart LR
 
 `belowThreshold` is computed at read time in `listDefects` / `getDefect` (`toView`), not stored, so threshold changes apply immediately.
 
-## Evidence Playback
+## Evidence Display
 
-- `EvidencePlayer` (client): `<video>` plus an ordered list of findings. Clicking a timestamp sets `video.currentTime = timestampSec` and calls `play()`.
-- Defect detail: `<video src="/api/media/<file>#t=<seconds>">` uses the W3C media fragment to start at the timestamp.
-- `/api/media/[fileName]`: validates `^[0-9a-f-]{36}\.(mp4|mov|webm)$`, streams with `Range` support (200 full, 206 partial, 416 unsatisfiable).
-
-## Planned: Evidence Thumbnails (Phase 2)
-
-1. After analysis completes, the inspection page loads the video in a hidden `<video>`.
-2. For each defect, seek to `timestampSec`, draw the frame to a `<canvas>`, export JPEG (quality 0.8, max width 640).
-3. `POST /api/defects/:id/evidence` with the JPEG; server stores `<uuid>.jpg` and sets `defect.evidenceImage`.
-4. Cards and the punch list show the thumbnail. CSV includes the image URL.
-
-## Planned: Timeline Markers (Phase 2)
-
-A bar under the player, width = duration, with a colored tick per defect (severity color) positioned at `timestampSec / durationSec`. Ticks are buttons with the defect title as accessible name.
+- `InspectionWorkspace`: video, severity-colored timeline markers, an "Analyzed frames" strip (evidence frames highlighted), and findings with thumbnails.
+- `DefectEvidence`: tabs for "Evidence image" (the analyzed frame) and "Source video" (`#t=<seconds>` media fragment), plus the neighbouring analyzed frames.
+- `evidencePath(name)`: `/api/media/<uuid>.jpg` for frames, `/samples/<name>.svg` for seeded sample illustrations.
+- `/api/media/[fileName]`: validates `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$`, streams with `Range` support.
 
 ## Error Handling
 
@@ -66,6 +58,7 @@ A bar under the player, width = duration, with a colored tick per defect (severi
 
 ## Testing Strategy
 
-- Unit: `FindingSchema` accepts valid output, maps unknown category to `other`, rejects confidence 1.5 and severity "high".
-- Unit: Demo provider returns the same findings for the same file name.
+- Unit: `FindingSchema` accepts valid output, maps "moisture stain" to `water_damage` and unknown labels to `installation_issue`, rejects confidence 1.5, severity "high", and a frameIndex ≥ frame count.
+- Unit: Demo provider returns the same findings for the same frames.
+- Smoke: every finding has all required fields, an evidence image that is one of the uploaded frames, and that frame's timestamp.
 - Smoke: range request returns 206 with correct `Content-Range`; path traversal returns 404.

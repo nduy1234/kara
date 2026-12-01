@@ -24,5 +24,8 @@
   - [x] 7.2 Use evidence thumbnail as poster (depends on defect-detection-evidence task 8)
     - _Requirements: 6.2_
 
-- [ ] 8. Unit tests for `statusAfterVerdict`
+- [x] 8. Frame-based before/after verification (BEFORE evidence frame + AFTER follow-up frames) and Demo-mode labeling
+  - _Requirements: 1.3, 2.1, 2.4, 2.6_
+
+- [ ] 9. Unit tests for `statusAfterVerdict`
   - _Requirements: 3.1, 3.2, 3.3, 3.4_

@@ -1,0 +1,139 @@
+/**
+ * Browser-side frame extraction [video-inspection-workflow 6]. Decodes the video locally,
+ * samples evenly spaced candidate frames, drops near-duplicates (camera standing still),
+ * and returns JPEG frames with their timestamps. Runs only in the browser.
+ */
+import { FRAME_LIMITS } from "@/lib/domain/types";
+
+export interface ExtractedFrame {
+  timestampSec: number;
+  blob: Blob;
+  url: string; // object URL for previews; revoke when done
+}
+
+export interface ExtractOptions {
+  maxFrames: number;
+  /** Seconds between candidate frames before de-duplication. */
+  minSpacingSec?: number;
+  maxWidth?: number;
+  onFrame?: (frame: ExtractedFrame, done: number, total: number) => void;
+  signal?: AbortSignal;
+}
+
+export class FrameExtractionError extends Error {}
+
+function load(src: string): Promise<HTMLVideoElement> {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "auto";
+    v.playsInline = true;
+    const timer = setTimeout(() => reject(new FrameExtractionError("Timed out reading the video.")), 15000);
+    v.onloadeddata = () => {
+      clearTimeout(timer);
+      resolve(v);
+    };
+    v.onerror = () => {
+      clearTimeout(timer);
+      reject(
+        new FrameExtractionError(
+          "This browser cannot decode the video, so frames cannot be extracted. MOV files recorded in HEVC often only play in Safari. Export as H.264 MP4 or try Safari.",
+        ),
+      );
+    };
+    v.src = src;
+  });
+}
+
+function seek(v: HTMLVideoElement, t: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      v.removeEventListener("seeked", done);
+      reject(new FrameExtractionError("Timed out seeking in the video."));
+    }, 6000);
+    function done() {
+      clearTimeout(timer);
+      v.removeEventListener("seeked", done);
+      resolve();
+    }
+    v.addEventListener("seeked", done);
+    v.currentTime = t;
+  });
+}
+
+/** 16×9 grayscale fingerprint for duplicate detection. */
+function fingerprint(v: HTMLVideoElement, canvas: HTMLCanvasElement): Uint8ClampedArray {
+  canvas.width = 16;
+  canvas.height = 9;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(v, 0, 0, 16, 9);
+  const px = ctx.getImageData(0, 0, 16, 9).data;
+  const out = new Uint8ClampedArray(16 * 9);
+  for (let i = 0; i < out.length; i++) out[i] = (px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114) | 0;
+  return out;
+}
+
+function difference(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i]! - b[i]!);
+  return sum / a.length;
+}
+
+export async function extractFrames(file: File, opts: ExtractOptions): Promise<{ frames: ExtractedFrame[]; durationSec: number; width: number; height: number }> {
+  const src = URL.createObjectURL(file);
+  try {
+    const v = await load(src);
+    const duration = v.duration;
+    if (!Number.isFinite(duration) || duration <= 0) throw new FrameExtractionError("Could not read the video length.");
+    if (!v.videoWidth) throw new FrameExtractionError("The video has no visible picture track.");
+
+    const spacing = opts.minSpacingSec ?? 1.5;
+    // Oversample candidates so de-duplication still leaves enough frames.
+    const candidates = Math.max(1, Math.min(opts.maxFrames * 2, Math.floor(duration / spacing) || 1));
+    const times = Array.from({ length: candidates }, (_, i) => Math.min(duration - 0.05, ((i + 0.5) * duration) / candidates));
+
+    const maxWidth = opts.maxWidth ?? FRAME_LIMITS.maxWidth;
+    const scale = Math.min(1, maxWidth / v.videoWidth);
+    const canvas = document.createElement("canvas");
+    const small = document.createElement("canvas");
+    canvas.width = Math.round(v.videoWidth * scale);
+    canvas.height = Math.round(v.videoHeight * scale);
+    const ctx = canvas.getContext("2d")!;
+
+    const kept: Array<{ t: number; fp: Uint8ClampedArray; blob: Blob }> = [];
+    for (let i = 0; i < times.length; i++) {
+      if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      await seek(v, times[i]!);
+      const fp = fingerprint(v, small);
+      const prev = kept.at(-1);
+      // Skip frames nearly identical to the last kept one (threshold on 0–255 luma).
+      if (prev && difference(prev.fp, fp) < 6 && candidates > opts.maxFrames) continue;
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8));
+      if (!blob) continue;
+      kept.push({ t: times[i]!, fp, blob });
+      opts.onFrame?.({ timestampSec: times[i]!, blob, url: URL.createObjectURL(blob) }, i + 1, times.length);
+    }
+
+    // Too many distinct frames: keep an even spread across the video.
+    let chosen = kept;
+    if (kept.length > opts.maxFrames) {
+      const step = kept.length / opts.maxFrames;
+      chosen = Array.from({ length: opts.maxFrames }, (_, i) => kept[Math.floor(i * step)]!);
+    }
+    if (chosen.length === 0) throw new FrameExtractionError("No frames could be extracted from this video.");
+    return {
+      frames: chosen.map((k) => ({ timestampSec: Math.round(k.t * 100) / 100, blob: k.blob, url: URL.createObjectURL(k.blob) })),
+      durationSec: duration,
+      width: v.videoWidth,
+      height: v.videoHeight,
+    };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+/** Append frames to a FormData as `frame:<milliseconds>` JPEG fields. */
+export function appendFrames(form: FormData, frames: ExtractedFrame[]): void {
+  for (const f of frames) form.append(`frame:${Math.round(f.timestampSec * 1000)}`, f.blob, `frame-${Math.round(f.timestampSec * 1000)}.jpg`);
+}

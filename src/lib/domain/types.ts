@@ -1,18 +1,38 @@
 export const SEVERITIES = ["critical", "major", "minor"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
+/** Defect categories supported by the inspection engine [defect-detection-evidence 1.2]. */
 export const DEFECT_CATEGORIES = [
-  "structural",
-  "electrical",
-  "plumbing",
-  "finishes",
-  "fire_safety",
-  "envelope",
-  "mechanical",
-  "safety",
-  "other",
+  "wall_crack",
+  "water_damage",
+  "exposed_wiring",
+  "missing_materials",
+  "installation_issue",
+  "damaged_surface",
+  "incomplete_finishing",
 ] as const;
 export type DefectCategory = (typeof DEFECT_CATEGORIES)[number];
+
+export const CATEGORY_LABEL: Record<DefectCategory, string> = {
+  wall_crack: "Wall crack",
+  water_damage: "Water damage / moisture",
+  exposed_wiring: "Exposed electrical wiring",
+  missing_materials: "Missing materials",
+  installation_issue: "Installation problem",
+  damaged_surface: "Damaged surface",
+  incomplete_finishing: "Incomplete finishing",
+};
+
+/** What the model is told each category means. */
+export const CATEGORY_DEFINITION: Record<DefectCategory, string> = {
+  wall_crack: "cracks in walls, ceilings, drywall joints, plaster, masonry, or concrete",
+  water_damage: "water stains, moisture marks, discoloration from leaks, mold, efflorescence, standing water",
+  exposed_wiring: "exposed conductors, open junction boxes, missing cover plates, unsecured cables",
+  missing_materials: "components that should be installed but are absent: cover plates, trim, insulation, guardrails, hardware, fixtures",
+  installation_issue: "visibly incorrect installation: misaligned, unsupported, unsealed penetrations, wrong orientation, poor fastening",
+  damaged_surface: "dents, gouges, scratches, chips, holes, or broken surfaces on walls, floors, doors, or fixtures",
+  incomplete_finishing: "unfinished or poor finish work: missing paint, overspray, unsanded patches, missing caulk, uneven tile",
+};
 
 export const INSPECTION_STATUSES = ["uploaded", "analyzing", "completed", "failed"] as const;
 export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
@@ -30,16 +50,29 @@ export type DefectStatus = (typeof DEFECT_STATUSES)[number];
 export const VERDICTS = ["verified", "not_fixed", "inconclusive"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-export const PROVIDER_MODES = ["auto", "gemini", "mock"] as const;
+/** `mock` is the stored value for Demo mode (kept for compatibility with existing data). */
+export const PROVIDER_MODES = ["auto", "gemini", "openai", "mock"] as const;
 export type ProviderMode = (typeof PROVIDER_MODES)[number];
 
-export type ProviderName = "gemini" | "demo";
+export type ProviderName = "gemini" | "openai" | "demo";
+
+export const PROVIDER_LABEL: Record<ProviderName, string> = {
+  gemini: "Google Gemini",
+  openai: "OpenAI-compatible",
+  demo: "Demo mode (simulated)",
+};
 
 export interface VideoRef {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
   durationSec: number | null;
+}
+
+/** A still frame extracted from a video, stored as `<uuid>.jpg`. */
+export interface FrameRef {
+  fileName: string;
+  timestampSec: number;
 }
 
 export interface Project {
@@ -65,6 +98,8 @@ export interface Inspection {
   location: string;
   inspector: string;
   video: VideoRef | null;
+  /** Representative frames extracted from the video, in time order. These are what the AI analyzes. */
+  frames: FrameRef[];
   status: InspectionStatus;
   provider: ProviderName | null;
   model: string | null;
@@ -84,14 +119,18 @@ export interface Defect {
   category: DefectCategory;
   severity: Severity;
   location: string;
+  /** Original video timestamp of the evidence frame. */
   timestampSec: number;
   confidence: number;
+  /** Suggested corrective action. */
   recommendation: string;
+  /** Current repair status. */
   status: DefectStatus;
   contractorId: string | null;
   dueDate: string | null;
-  /** Still frame captured from the source video at `timestampSec` (`<uuid>.jpg`). */
-  evidenceImage?: string | null;
+  /** Evidence image: a frame file name in uploads, or `samples/<name>.svg` for seeded sample data. */
+  evidenceImage: string | null;
+  detectedAt: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -106,6 +145,7 @@ export interface Verification {
   id: string;
   defectId: string;
   video: VideoRef;
+  frames: FrameRef[];
   verdict: Verdict;
   confidence: number;
   reasoning: string;
@@ -135,14 +175,17 @@ export interface AuditEvent {
 
 export interface Settings {
   providerMode: ProviderMode;
+  /** Gemini model name. */
   model: string;
+  /** Model name for the OpenAI-compatible provider. */
+  openaiModel: string;
   confidenceThreshold: number;
   inspectionFocus: string;
   maxUploadMb: number;
 }
 
 export interface Database {
-  version: 1;
+  version: 2;
   projects: Project[];
   contractors: Contractor[];
   inspections: Inspection[];
@@ -156,3 +199,11 @@ export interface Database {
 export function effectiveVerdict(v: Verification): Verdict {
   return v.override?.verdict ?? v.verdict;
 }
+
+/** Frame limits shared by the browser extractor and server validation. */
+export const FRAME_LIMITS = {
+  inspection: { min: 1, max: 24 },
+  verification: { min: 1, max: 8 },
+  maxBytes: 1.5 * 1024 * 1024,
+  maxWidth: 960,
+} as const;

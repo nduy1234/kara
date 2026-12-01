@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createReadStream, promises as fs, type ReadStream } from "node:fs";
 import path from "node:path";
 import { uploadsDir } from "@/lib/env";
-import type { VideoRef } from "@/lib/domain/types";
+import { FRAME_LIMITS, type FrameRef, type VideoRef } from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
 
 const ALLOWED: Record<string, string> = {
@@ -13,13 +13,7 @@ const ALLOWED: Record<string, string> = {
 };
 const EXT_TO_MIME: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const MEDIA_MIME: Record<string, string> = { ...EXT_TO_MIME, jpg: "image/jpeg" };
-const FILE_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm)$/;
 const MEDIA_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$/;
-const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
-
-export interface StoredVideo extends VideoRef {
-  absolutePath: string;
-}
 
 function extFromName(name: string): string | null {
   const ext = name.split(".").pop()?.toLowerCase();
@@ -47,24 +41,71 @@ export async function saveVideo(
   return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec };
 }
 
-/** Validate and persist a JPEG evidence frame. Checks the JPEG signature, not just the MIME type. */
-export async function saveEvidenceImage(file: File): Promise<string> {
-  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
-    throw new HttpError(400, "Evidence images must be JPEG files under 1.5 MB.");
-  }
-  const buffer = Buffer.from(await file.arrayBuffer());
-  if (buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
-    throw new HttpError(400, "Evidence images must be JPEG files.");
-  }
-  await fs.mkdir(uploadsDir, { recursive: true });
-  const fileName = `${randomUUID()}.jpg`;
-  await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffer);
-  return fileName;
+/** A frame upload from the browser: JPEG bytes plus the video time it was taken at. */
+export interface FrameUpload {
+  timestampSec: number;
+  file: File;
 }
 
-export function resolveVideo(video: VideoRef): StoredVideo {
-  if (!FILE_NAME_RE.test(video.fileName)) throw new HttpError(400, "Invalid media file name.");
-  return { ...video, absolutePath: path.join(uploadsDir, video.fileName) };
+/**
+ * Validate and persist extracted frames [video-inspection-workflow 6]. Checks count, the JPEG
+ * signature, size, and timestamps. Returns frames sorted by time.
+ */
+export async function saveFrames(
+  frames: FrameUpload[],
+  limits: { min: number; max: number },
+  durationSec: number | null,
+): Promise<FrameRef[]> {
+  if (frames.length < limits.min) throw new HttpError(400, "Attach the frames extracted from the video. Your browser may not be able to decode this file.");
+  if (frames.length > limits.max) throw new HttpError(400, `Attach at most ${limits.max} frames.`);
+  const sorted = [...frames].sort((a, b) => a.timestampSec - b.timestampSec);
+  const buffers: Buffer[] = [];
+  for (const f of sorted) {
+    if (!Number.isFinite(f.timestampSec) || f.timestampSec < 0) throw new HttpError(400, "Frame timestamps must be non-negative numbers.");
+    if (durationSec !== null && f.timestampSec > durationSec + 1) throw new HttpError(400, "A frame timestamp is past the end of the video.");
+    if (f.file.size === 0 || f.file.size > FRAME_LIMITS.maxBytes) throw new HttpError(400, "Each frame must be a JPEG under 1.5 MB.");
+    const buf = Buffer.from(await f.file.arrayBuffer());
+    if (buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new HttpError(400, "Frames must be JPEG images.");
+    buffers.push(buf);
+  }
+  await fs.mkdir(uploadsDir, { recursive: true });
+  const out: FrameRef[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const fileName = `${randomUUID()}.jpg`;
+    await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffers[i]!);
+    out.push({ fileName, timestampSec: Math.round(sorted[i]!.timestampSec * 100) / 100 });
+  }
+  return out;
+}
+
+/** A stored frame loaded for an AI provider. */
+export interface FrameData {
+  index: number;
+  timestampSec: number;
+  mimeType: "image/jpeg";
+  data: Buffer;
+}
+
+export async function loadFrames(frames: FrameRef[]): Promise<FrameData[]> {
+  return Promise.all(
+    frames.map(async (f, index) => {
+      if (!/^[0-9a-f-]{36}\.jpg$/.test(f.fileName)) throw new HttpError(400, "Invalid frame file name.");
+      const data = await fs.readFile(path.join(/* turbopackIgnore: true */ uploadsDir, f.fileName));
+      return { index, timestampSec: f.timestampSec, mimeType: "image/jpeg" as const, data };
+    }),
+  );
+}
+
+/** Parse `frame:<milliseconds>` multipart fields into frame uploads. */
+export function framesFromForm(form: FormData): FrameUpload[] {
+  const out: FrameUpload[] = [];
+  for (const [key, value] of form.entries()) {
+    if (!key.startsWith("frame:") || !(value instanceof File)) continue;
+    const ms = Number(key.slice(6));
+    if (!Number.isInteger(ms)) throw new HttpError(400, "Frame fields must be named frame:<milliseconds>.");
+    out.push({ timestampSec: ms / 1000, file: value });
+  }
+  return out;
 }
 
 /**

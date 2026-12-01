@@ -2,20 +2,20 @@
 
 **From Construction Video to Verified Repairs.**
 
-PhantomInspect turns a construction walkthrough video into an evidence-backed punch list, then uses a follow-up video to verify each repair. Every finding links to the exact moment in the video where the defect is visible, and every decision is written to an append-only audit journal.
+PhantomInspect turns a construction walkthrough video into an evidence-backed punch list, then uses a follow-up video to verify each repair. Every finding carries an evidence frame and the video timestamp where the defect is visible, and every decision is written to an append-only audit journal.
 
 ## Modules
 
 | Module | Route | What it does |
 |--------|-------|--------------|
-| Executive Dashboard | `/` | Open risk by severity, verification pass rate, contractor workload, latest activity |
-| AI Video Inspection | `/inspections` | Upload a walkthrough, run multimodal AI, review findings against the video |
-| Defects & Evidence | `/defects` | Filterable gallery of findings with confidence, category, and timestamped evidence |
-| Punch List | `/punch-list` | Actionable list above the confidence threshold, CSV export |
+| Executive Dashboard | `/` | Open risk by severity, repair progress, contractor workload, latest activity |
+| AI Video Inspection | `/inspections` | Upload a walkthrough, extract frames, run multimodal AI, review findings against the video |
+| Defects & Evidence | `/defects` | Filterable gallery of findings with evidence frames, category, and confidence |
+| Punch List | `/punch-list` | Sortable repair tasks above the confidence threshold, CSV export |
 | Contractors | `/contractors` | Contractor directory, assignments, overdue items |
-| Repair Verification | `/verification` | Upload follow-up clips. AI returns verified / not fixed / inconclusive |
+| Repair Verification | `/verification` | Before/after comparison of the evidence frame and follow-up footage |
 | History & Audit | `/audit` | Inspection history and the full event journal |
-| Settings & AI | `/settings` | Provider mode, model, confidence threshold, inspection focus |
+| Settings & AI | `/settings` | AI provider, models, confidence threshold, inspection focus |
 
 ## Quick start
 
@@ -23,35 +23,56 @@ Requires Node.js 20.9 or later.
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: add GEMINI_API_KEY for real AI
+cp .env.example .env.local   # optional: add GEMINI_API_KEY or OPENAI_API_KEY
 npm run dev
 ```
 
-Open http://localhost:3000. Sample data loads on first run.
+Open http://localhost:3000. Sample data with illustrated, clearly labeled sample images loads on first run.
 
-Without `GEMINI_API_KEY`, the app uses a built-in **Demo AI** provider that returns realistic, repeatable findings so the full workflow can be shown offline. The active engine is shown in the sidebar and on the Settings page.
+## How the inspection engine works
+
+1. **Upload.** The browser validates the file (MP4, MOV, or WebM; the size limit from Settings; up to 30 minutes) and shows a preview with playback controls.
+2. **Extract frames.** The browser decodes the video locally and extracts up to 24 representative JPEG frames with timestamps, skipping near-duplicates where the camera stood still.
+3. **Upload video and frames.** The server checks each frame's JPEG signature, size, and timestamp, then stores the video and frames.
+4. **Analyze.** The server sends the frames to the configured multimodal provider. The model must return strict JSON, and each finding names the frame where the defect is clearest.
+5. **Structure.** Each finding becomes a defect with an ID, project and inspection IDs, category, description, severity, confidence, video timestamp, evidence image (that frame), suggested corrective action, repair status, and detection date.
+
+Supported categories: wall cracks, water damage and moisture stains, exposed electrical wiring, missing materials, installation problems, damaged surfaces, and incomplete finishing.
+
+**MOV files:** frame extraction needs a browser that can decode the file. H.264 MOV works in current Chrome, Edge, Firefox, and Safari. HEVC (H.265) MOV from iPhones usually decodes only in Safari. If extraction fails, PhantomInspect says so and suggests exporting as H.264 MP4 or using Safari.
+
+### AI providers
+
+| Provider | Configure | Notes |
+|----------|-----------|-------|
+| Google Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL` | Frames sent as inline images |
+| OpenAI-compatible | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | Any Chat Completions endpoint with image input (OpenAI, OpenRouter, vLLM, Ollama) |
+| Demo mode | No keys | Attaches seeded sample findings to your real frames. Labeled as simulated everywhere and never presented as AI analysis |
+
+Settings → AI provider selects one explicitly, or `Auto` (Gemini, then OpenAI-compatible, then Demo mode). All provider calls run on the server. Keys stay in environment variables and are never returned by the API or sent to the browser.
 
 ## Demo flow
 
-1. **AI Video Inspection:** upload a short walkthrough clip and click *Upload and analyze*.
-2. Click a timestamp next to a finding to jump to that frame. Dismiss false positives or adjust severity.
-3. **Defect detail:** assign a contractor and due date. The item moves to *Assigned*.
+1. **Inspections:** drop a short walkthrough clip, watch the frames being extracted, then click *Upload and inspect*.
+2. Click a finding, a timeline marker, or a frame to jump to the evidence.
+3. **Defect details:** assign a contractor and due date. The item moves to *Assigned*.
 4. Mark it *In progress*, then *Contractor reports fixed*.
-5. **Repair Verification:** upload a follow-up clip. A *verified* verdict above the threshold closes the item. *Not fixed* sends it back to the contractor.
-6. **History & Audit:** the journal shows the complete chain from upload to verified repair.
+5. **Verification:** upload a follow-up clip. Its frames are compared with the original evidence frame. A *verified* verdict above the threshold closes the item; *not fixed* sends it back.
+6. **Audit journal:** the full chain from upload to verified repair.
 
 ## Architecture
 
-Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · zod · Gemini (`@google/genai`)
+Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · zod
 
 ```
 src/
   app/            Pages (Server Components) and API routes (app/api/*)
-  components/     UI primitives, layout, and feature components
+  components/     UI primitives, layout, Phantom assistant, feature components
   lib/domain/     Types, zod schemas, defect status state machine (pure)
+  lib/frames.ts   Browser frame extraction
   lib/services/   Use cases. Every mutation records an audit event
-  lib/store/      JSON-file repository (.data/db.json) with atomic writes
-  lib/ai/         AIProvider interface, Gemini and Demo implementations, prompts
+  lib/store/      JSON-file repository (.data/db.json) with atomic writes and migrations
+  lib/ai/         AIProvider interface; Gemini, OpenAI-compatible, and Demo implementations; prompts
 ```
 
 Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live in [`.kiro/specs/`](.kiro/specs/), one folder per feature. Steering documents for product, architecture, design system, AI, security, and testing live in [`.kiro/steering/`](.kiro/steering/).
@@ -60,15 +81,20 @@ Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live 
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `GEMINI_API_KEY` | _(empty)_ | Enables Gemini analysis. Server-side only, never sent to the browser |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Default model. Can be changed in Settings |
-| `DATA_DIR` | `.data` | Location of `db.json` and uploaded videos (gitignored) |
+| `GEMINI_API_KEY` | _(empty)_ | Enables Gemini. Server-side only |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Default Gemini model (editable in Settings) |
+| `OPENAI_API_KEY` | _(empty)_ | Enables the OpenAI-compatible provider. Server-side only |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Endpoint: https, or http://localhost for local servers |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Default vision model (editable in Settings) |
+| `DATA_DIR` | `.data` | `db.json`, videos, and frames (gitignored) |
 
 ## Limitations
 
 - No authentication. All actions are attributed to "Lead Inspector".
 - Local file storage. Run with `npm run build && npm start` on a machine with a persistent disk. Serverless hosts with ephemeral file systems will lose uploads.
+- The AI analyzes sampled frames, not every moment of the video. Defects visible only between frames can be missed, so walk slowly and pause on problem areas.
 - AI findings are assistive. An inspector should review every item before it goes to a contractor.
+- Check your AI provider's data-use terms before sending client footage.
 
 ## License
 
