@@ -63,7 +63,7 @@ export default async function CoordinatorPage() {
             : counts.overdue
               ? `${countWord(counts.overdue, "repair")} overdue. Start there.`
               : `${countWord(counts.open, "open task")}. Here is the order I would tackle them in.`,
-          body: top ? `Top of the list: ${top.action.label.toLowerCase()} for "${top.title}". ${top.action.reason}` : "Upload a walkthrough to generate repair tasks.",
+          body: top ? `Top of the list: ${top.action.label.charAt(0).toLowerCase()}${top.action.label.slice(1)} for "${top.title}". ${top.action.reason}` : "Upload a walkthrough to generate repair tasks.",
           steps: top ? [{ label: "Open top task", href: top.action.href }] : [{ label: "Start an inspection", href: "/inspections" }],
         }}
       />

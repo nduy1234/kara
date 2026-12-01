@@ -24,7 +24,7 @@ const ACTION_LABEL: Partial<Record<DefectStatus, string>> = {
 };
 
 /** Edit an approved task and move it through the workflow [repair-coordination 3]. */
-export function TaskControls({ task, contractors }: { task: Defect; contractors: Contractor[] }) {
+export function TaskControls({ task, contractors, reviewMode = false }: { task: Defect; contractors: Contractor[]; reviewMode?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [contractorId, setContractorId] = useState(task.contractorId ?? "");
@@ -54,11 +54,14 @@ export function TaskControls({ task, contractors }: { task: Defect; contractors:
   }
 
   const locked = task.status === "visually_verified";
-  const transitions = nextStatuses(task.status).filter((s) => s !== "verification_pending" && !(s === "assigned" && !task.contractorId));
+  // In review mode, assignment happens through the approval form.
+  const transitions = nextStatuses(task.status).filter((s) => (s !== "verification_pending" && s !== "assigned") || (s === "assigned" && !!task.contractorId && !reviewMode));
   const assignmentUnchanged = contractorId === (task.contractorId ?? "") && dueDate === (task.dueDate ?? "");
 
   return (
     <div className="space-y-5">
+      {!reviewMode && (
+      <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Field label="Assigned contractor" htmlFor="contractor">
           <Select id="contractor" value={contractorId} onChange={(e) => setContractorId(e.target.value)} disabled={locked}>
@@ -82,6 +85,8 @@ export function TaskControls({ task, contractors }: { task: Defect; contractors:
         {busy === "assign" && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
         Save assignment and deadline
       </Button>
+      </>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Field label="Priority" htmlFor="priority">
@@ -100,6 +105,8 @@ export function TaskControls({ task, contractors }: { task: Defect; contractors:
         </Field>
       </div>
 
+      {!reviewMode && (
+      <>
       <Field label="Corrective action" htmlFor="recommendation">
         <Textarea id="recommendation" rows={3} maxLength={1000} value={recommendation} onChange={(e) => setRecommendation(e.target.value)} disabled={locked} />
       </Field>
@@ -107,6 +114,8 @@ export function TaskControls({ task, contractors }: { task: Defect; contractors:
         <Button size="sm" variant="secondary" disabled={busy !== null || !recommendation.trim()} onClick={() => patch("rec", { recommendation: recommendation.trim() }, "Corrective action updated")}>
           Save corrective action
         </Button>
+      )}
+      </>
       )}
 
       {transitions.length > 0 && (

@@ -176,10 +176,12 @@ export function defectMessage(d: {
     case "requires_human_review":
       return {
         mood: "concerned",
-        title: d.lastVerdict ? "I could not decide this one." : "I am not fully sure about this one.",
-        body: d.lastVerdict
-          ? "The follow-up was inconclusive or below the confidence threshold. Compare before and after and make the call."
-          : `My confidence is below your threshold. Check the evidence, then approve or dismiss. ${why}`,
+        title: d.isDemo ? "Needs your review (Demo mode)." : d.lastVerdict ? "I could not decide this one." : "I am not fully sure about this one.",
+        body: d.isDemo
+          ? `This sample result is below your confidence threshold, so it needs a human decision. Check the evidence, then approve or dismiss. ${why}`
+          : d.lastVerdict
+            ? "The follow-up was inconclusive or below the confidence threshold. Compare before and after and make the call."
+            : `My confidence is below your threshold. Check the evidence, then approve or dismiss. ${why}`,
         steps: d.lastVerdict ? [{ label: "Open verification workspace", href: `/verification?defect=${d.id}` }] : [],
       };
     case "assigned":

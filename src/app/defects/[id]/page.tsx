@@ -71,6 +71,8 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
   });
   const inReview = REVIEW_STATUSES.includes(task.status) && !(task.status === "requires_human_review" && latest);
   const steps = toSteps(task.recommendation || "No corrective action specified.");
+  // Low-confidence detections are reviewed, not verified; human-review tasks are verifiable only after a repair check.
+  const canVerify = VERIFIABLE_STATUSES.includes(task.status) && !(task.status === "requires_human_review" && verifications.length === 0);
 
   return (
     <>
@@ -91,7 +93,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
         actions={
           <>
             <ButtonLink href="/coordinator" variant="secondary"><Sparkles className="size-4" aria-hidden /> Coordinator</ButtonLink>
-            {(VERIFIABLE_STATUSES.includes(task.status) || verifications.length > 0) && (
+            {(canVerify || verifications.length > 0) && (
               <ButtonLink href={`/verification?defect=${task.id}`}>
                 <ShieldCheck className="size-4" aria-hidden /> Verification workspace
               </ButtonLink>
@@ -246,15 +248,15 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
 
           <Card>
             <CardHeader
-              title={inReview ? "Other actions" : "Repair coordination"}
+              title={inReview ? "Priority, severity, and status" : "Repair coordination"}
               description={task.contractor ? `${task.contractor.company} · due ${formatDate(task.dueDate)}` : "Not assigned"}
             />
             <CardBody>
-              <TaskControls task={task} contractors={contractors} />
+              <TaskControls task={task} contractors={contractors} reviewMode={inReview} />
             </CardBody>
           </Card>
 
-          {VERIFIABLE_STATUSES.includes(task.status) && (
+          {canVerify && (
             <Card glow>
               <CardHeader title="Verify repair" description="Upload a short follow-up clip of the repaired area" icon={<ShieldCheck className="size-4" aria-hidden />} />
               <CardBody>

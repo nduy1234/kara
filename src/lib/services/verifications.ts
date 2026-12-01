@@ -21,7 +21,8 @@ export async function verifyRepair(
   const db = await readDb();
   const defect = db.defects.find((d) => d.id === defectId);
   if (!defect) throw new HttpError(404, "Defect not found.");
-  if (!VERIFIABLE_STATUSES.includes(defect.status)) {
+  const hadVerification = db.verifications.some((v) => v.defectId === defectId);
+  if (!VERIFIABLE_STATUSES.includes(defect.status) || (defect.status === "requires_human_review" && !hadVerification)) {
     throw new HttpError(409, `Only submitted repairs can be verified. This task is "${DEFECT_STATUS_LABEL[defect.status]}".`);
   }
   const settings = db.settings;
