@@ -18,11 +18,14 @@ export function HumanDecision({
   aiVerdict,
   safetyCritical,
   pending,
+  current = null,
 }: {
   verificationId: string;
   aiVerdict: Verdict;
   safetyCritical: boolean;
   pending: boolean;
+  /** Current task outcome; the matching button is hidden. */
+  current?: "visually_verified" | "unresolved" | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -58,21 +61,25 @@ export function HumanDecision({
       <Field label="Reason" htmlFor={`reason-${verificationId}`} hint="Required. Saved as a task note and in the audit journal.">
         <Textarea id={`reason-${verificationId}`} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What you checked and how" />
       </Field>
-      {safetyCritical && (
+      {safetyCritical && current !== "visually_verified" && (
         <label className="flex items-start gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 size-4 shrink-0 rounded border-line-strong accent-volt-500" />
           I understand PhantomInspect does not certify code compliance or safety, and that marking this safety-critical repair visually verified is my decision, based on my own or a qualified professional&apos;s review.
         </label>
       )}
       <div className="flex flex-wrap gap-2">
+        {current !== "visually_verified" && (
         <Button size="sm" onClick={() => decide("verified")} disabled={busy !== null || !reason.trim() || (safetyCritical && !ack)}>
           {busy === "verified" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <CircleCheck className="size-3.5" aria-hidden />}
           Approve as visually verified
         </Button>
+        )}
+        {current !== "unresolved" && (
         <Button size="sm" variant="secondary" onClick={() => decide("not_fixed")} disabled={busy !== null || !reason.trim()}>
           {busy === "not_fixed" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <CircleAlert className="size-3.5" aria-hidden />}
           Mark unresolved
         </Button>
+        )}
       </div>
       <FormError message={error} />
     </div>

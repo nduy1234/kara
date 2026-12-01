@@ -162,7 +162,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     <Card glow={d.status === "requires_human_review"}>
                       <CardHeader title={d.status === "requires_human_review" ? "Human decision required" : "Change the outcome"} icon={<ShieldCheck className="size-4" aria-hidden />} />
                       <CardBody>
-                        <HumanDecision verificationId={v.id} aiVerdict={v.verdict} safetyCritical={v.safetyCritical} pending={d.status === "requires_human_review"} />
+                        <HumanDecision verificationId={v.id} aiVerdict={v.verdict} safetyCritical={v.safetyCritical} pending={d.status === "requires_human_review"} current={d.status === "visually_verified" || d.status === "unresolved" ? d.status : null} />
                       </CardBody>
                     </Card>
                   )}

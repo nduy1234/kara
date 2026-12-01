@@ -40,10 +40,10 @@ export function VerificationResult({ v, threshold }: { v: Verification; threshol
           <div className="min-w-0 flex-1">
             <p className={cn("font-display text-xl font-semibold tracking-wide uppercase", style.tone)}>
               {OUTCOME_LABEL[v.outcome]}
-              {isDemo && <span className="ml-2 align-middle text-xs font-medium tracking-normal text-amber-200 normal-case">Demo result</span>}
             </p>
             <p className="mt-0.5 text-sm text-slate-300">{style.blurb}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
+              {isDemo && <Badge tone="amber">Demo result · simulated</Badge>}
               {v.override && <Badge tone="violet">{v.override.verdict === v.verdict ? "Approved by inspector" : "Overridden by inspector"}</Badge>}
               {v.safetyCritical && <Badge tone="rose" dot>Safety-critical</Badge>}
               {v.requiresHumanApproval && <Badge tone="orange">Awaiting human approval</Badge>}
@@ -52,7 +52,7 @@ export function VerificationResult({ v, threshold }: { v: Verification; threshol
             </div>
           </div>
         </div>
-        <ConfidenceMeter value={v.confidence} threshold={threshold} className="mt-4" />
+        <ConfidenceMeter value={v.confidence} threshold={threshold} className="mt-4" label={isDemo ? "Confidence (simulated)" : "AI confidence"} />
       </div>
 
       <section>
