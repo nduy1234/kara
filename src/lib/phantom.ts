@@ -109,7 +109,7 @@ export function inspectionMessage(
       title: inspection.isSample ? "This is sample data, not a real inspection." : "Demo mode: these findings are simulated.",
       body: inspection.isSample
         ? "The findings and images were loaded to show how PhantomInspect works. Upload a walkthrough to try the full workflow."
-        : `I attached ${countWord(actionable.length, "sample finding").toLowerCase()} to real frames from your video so you can try the workflow. I did not analyze the images. Add an AI provider in Settings for a real inspection.`,
+        : `I attached ${countWord(findings.length, "sample finding").toLowerCase()} to real frames from your video so you can try the workflow. I did not analyze the images. Add an AI provider in Settings for a real inspection.`,
       steps: [{ label: "Configure an AI provider", href: "/settings" }, { label: "Open the punch list", href: "/punch-list" }],
     };
   }
@@ -161,13 +161,14 @@ export function defectMessage(d: {
   contractorName: string | null;
   lastVerdict: Verdict | null;
   belowThreshold: boolean;
+  isDemo?: boolean;
 }): PhantomMessage {
   const why = `${WHY_IT_MATTERS[d.category]} ${SEVERITY_ADVICE[d.severity]}`;
   switch (d.status) {
     case "open":
       return {
         mood: d.severity === "critical" ? "alert" : "idle",
-        title: d.belowThreshold ? "I am not fully sure about this one." : "Here is what I found.",
+        title: d.isDemo ? "Sample finding (Demo mode)." : d.belowThreshold ? "I am not fully sure about this one." : "Here is what I found.",
         body: d.belowThreshold
           ? `My confidence is below your threshold. Check the evidence, then assign or dismiss it. ${why}`
           : `${why} Next step: assign a contractor and a due date.`,
@@ -175,6 +176,14 @@ export function defectMessage(d: {
       };
     case "assigned":
     case "in_progress":
+      if (d.lastVerdict === "not_fixed" && d.isDemo) {
+        return {
+          mood: "idle",
+          title: "Demo verdict: not fixed.",
+          body: `This verdict is simulated, not an AI comparison. In a real inspection it would send the item back to ${d.contractorName ?? "the contractor"}.`,
+          steps: [],
+        };
+      }
       if (d.lastVerdict === "not_fixed") {
         return {
           mood: "concerned",
@@ -197,7 +206,9 @@ export function defectMessage(d: {
         steps: [{ label: "Open verification workspace", href: `/verification?defect=${d.id}` }],
       };
     case "verified":
-      return { mood: "happy", title: "Exorcised. This one is fixed.", body: "The repair is verified and recorded in the audit journal.", steps: [] };
+      return d.isDemo
+        ? { mood: "happy", title: "Marked verified.", body: "The verdict behind this came from Demo mode or your override. It is recorded in the audit journal.", steps: [] }
+        : { mood: "happy", title: "Exorcised. This one is fixed.", body: "The repair is verified and recorded in the audit journal.", steps: [] };
     case "dismissed":
       return { mood: "idle", title: "Dismissed as a false positive.", body: "Just a shadow, then. Reopen it if you change your mind.", steps: [] };
   }

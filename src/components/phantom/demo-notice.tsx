@@ -11,7 +11,7 @@ export function DemoNotice({ what = "findings", className, sample = false }: { w
         <span className="font-semibold text-amber-200">{sample ? "Sample data." : "Demo mode."}</span>{" "}
         {sample
           ? `These ${what} and images are illustrations loaded for demonstration. They were not produced by AI analysis.`
-          : `These ${what} are simulated sample results${what === "findings" ? " attached to real frames from your video" : ""}. No AI analysis was performed.`}{" "}
+          : `These ${what} are simulated${what === "findings" ? " sample results attached to real frames from your video" : ""}. No AI analysis was performed.`}{" "}
         <Link href="/settings" className="font-medium text-amber-200 underline decoration-amber-300/40 underline-offset-2 hover:text-white">
           Configure an AI provider
         </Link>

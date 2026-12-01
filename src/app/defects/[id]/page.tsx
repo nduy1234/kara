@@ -55,6 +55,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
     contractorName: defect.contractor?.company ?? null,
     lastVerdict: latest ? effectiveVerdict(latest) : null,
     belowThreshold: defect.belowThreshold,
+    isDemo: isDemo || latest?.provider === "demo",
   });
   const overdue = defect.status !== "verified" && defect.status !== "dismissed" && isOverdue(defect.dueDate);
   const steps = toSteps(defect.recommendation || "No corrective action specified.");
@@ -97,7 +98,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          {isDemo && <DemoNotice what="finding" sample={defect.inspection?.isSample} />}
+          {(isDemo || latest?.provider === "demo") && <DemoNotice what="results" sample={defect.inspection?.isSample} />}
           <PhantomCallout message={message} />
 
           <Card>
