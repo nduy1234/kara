@@ -1,9 +1,11 @@
 import "server-only";
 import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { FrameData } from "@/lib/files";
-import { inspectionPrompt, parseModelJson, verificationPrompt } from "./prompts";
+import { inspectionPrompt } from "./inspection-prompt";
+import { parseModelJson } from "./json";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 import { validateAnalysis, validateVerification } from "./validate";
+import { verificationPrompt } from "./verification-prompt";
 
 type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail: "auto" } };
 

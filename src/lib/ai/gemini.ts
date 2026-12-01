@@ -2,9 +2,11 @@ import "server-only";
 import { GoogleGenAI } from "@google/genai";
 import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { FrameData } from "@/lib/files";
-import { inspectionPrompt, parseModelJson, verificationPrompt } from "./prompts";
+import { inspectionPrompt } from "./inspection-prompt";
+import { parseModelJson } from "./json";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 import { validateAnalysis, validateVerification } from "./validate";
+import { verificationPrompt } from "./verification-prompt";
 
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 
