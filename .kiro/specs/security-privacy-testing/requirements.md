@@ -16,6 +16,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 2. THE SYSTEM SHALL NOT return, render, or log the API key; settings SHALL expose only `apiKeyConfigured: boolean`.
 3. THE repository SHALL ignore `.env` and `.env.*` except `.env.example`, which SHALL contain only empty placeholders.
 4. THE SYSTEM SHALL NOT store the API key in `db.json` or settings.
+5. THE SYSTEM SHALL remove the configured API key and key-shaped tokens from provider error text before storing or showing it.
 
 ### Requirement 2: Input validation
 
@@ -26,8 +27,10 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 1. EVERY API route SHALL validate its JSON body, query string, and multipart fields with a zod schema before calling a service.
 2. IF validation fails THEN THE SYSTEM SHALL respond 400 with a message and a list of `{ path, message }` issues.
 3. THE SYSTEM SHALL validate all record IDs as UUIDs.
-4. THE SYSTEM SHALL restrict the Gemini model setting to letters, digits, `.`, `-`, `_` (max 80 chars).
+4. THE SYSTEM SHALL restrict model settings to letters, digits, `.`, `-`, `_`, `:`, and `/` (max 80 chars), and SHALL reject names that are paths (`..` or `.` segments, a leading or trailing `/`, or `//`).
 5. WHEN an upload is accepted THE SYSTEM SHALL check the file's leading bytes match MP4/MOV (`ftyp`) or WebM (`1A 45 DF A3`) signatures. **(Phase 4)**
+6. IF a state-changing request comes from another site (`Sec-Fetch-Site` other than same-origin or none, or an `Origin` that does not match the host) THEN THE SYSTEM SHALL respond 403 and change nothing.
+7. THE SYSTEM SHALL respond 415 to a JSON endpoint called without a JSON content type, and 400 to a body that is not valid JSON.
 
 ### Requirement 3: File and media safety
 
@@ -85,3 +88,5 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 3. THE smoke test SHALL cover: upload validation, analysis, illegal transition, assignment, full status flow, verification, override, audit events, key non-exposure, range requests, path traversal, CSV export, and a 200 response from every page.
 4. THE project SHALL have unit tests (Node's built-in `node:test`) for domain rules, schemas, CSV escaping, and the Demo provider, run in CI.
 5. A pull request SHALL NOT be merged while CI is failing.
+6. CI SHALL also run integration tests (real services and store in a temporary `DATA_DIR`, with a local fake AI provider) with a coverage report, and browser end-to-end tests with Playwright against the production build that fail on any page error or unexpected console error.
+7. THE repository SHALL provide Kiro hooks that run the tests related to a change: on file save (IDE and CLI) and before the agent finishes a turn.

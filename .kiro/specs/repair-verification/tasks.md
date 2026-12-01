@@ -33,5 +33,8 @@
 - [x] 11. Unit tests for `decideOutcome`, `isSafetyCritical`, `complianceLanguageWarning`, and `validateVerification` (`tests/unit/verification.test.ts`, `validate.test.ts`)
   - _Requirements: 2.3, 2.5, 3.2, 4.3_
 
+- [x] 13. Conflicting results go to human review; one verification per task at a time (`tests/unit/verification.test.ts`, `tests/integration/verification.test.ts`)
+  - _Requirements: 1.8, 1.9, 3.6_
+
 - [ ] 12. Validate the prompt on real before/after pairs with Gemini and an OpenAI-compatible model; tune the threshold
   - _Requirements: 2.1, 2.4_

@@ -34,3 +34,6 @@
 
 - [x] 10. Unit tests for `FindingSchema`, `normalizeCategory`, and Demo provider determinism (`tests/unit/validate.test.ts`, `demo-inspection.test.ts`)
   - _Requirements: 1.3, 1.5, 1.7_
+
+- [x] 11. Skip duplicate findings within a response and against live tasks (`src/lib/domain/findings.ts`, `tests/unit/findings.test.ts`, `tests/integration/analysis.test.ts`)
+  - _Requirements: 1.8_

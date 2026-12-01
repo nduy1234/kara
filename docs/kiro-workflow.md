@@ -16,7 +16,7 @@ The app was built in **Kiro Web** (browser, cloud sandbox). That environment mat
 | Steering | 7 files in [`.kiro/steering/`](../.kiro/steering/): `product`, `tech`, `security-privacy` (always); `ai-integration`, `design-system`, `testing-quality` (fileMatch); `agent-roles` (auto) | **Used** as written project rules, read and followed during the build. Whether Kiro Web auto-included them from the repo subfolder was not verified | `npm run check:kiro` validates front matter and `#[[file:...]]` references (CI) |
 | Custom agents | 4 agents in [`.kiro/agents/`](../.kiro/agents/), prompts in [`.kiro/agent-prompts/`](../.kiro/agent-prompts/) | **Configured, not run as Kiro agents.** Invoking `quality-assurance` as a sub-agent in the authoring session returned `Agent 'quality-assurance' not found in registry`. The QA prompt itself was exercised: a general-purpose sub-agent ran a QA pass following the committed prompt word for word | [`qa/reports/2026-12-01-qa-pass.md`](../qa/reports/2026-12-01-qa-pass.md); `npm run check:kiro` checks every agent and that no file is writable by two agents (CI) |
 | Agent permissions | `permissions.rules` per agent (write ownership, allowed and denied shell commands, secrets) | **Configured.** Enforced by Kiro IDE and CLI per the docs. The Kiro docs do not say whether Kiro Web enforces an agent's `permissions`; Web approves sandbox actions unless "Approve for me" is on | Ownership overlap check in `scripts/check-kiro-config.mjs` |
-| Hooks | 5 hooks in [`.kiro/hooks/`](../.kiro/hooks/), scripts in [`scripts/hooks/`](../scripts/hooks/) | **Configured, not triggered live.** They were added mid-session. The scripts were tested by feeding them the JSON Kiro sends on stdin | 48 tests in `tests/hooks/` (`npm run test:hooks`, CI) cover the guard rules, exit codes, `ask` decisions, and the validate and format hooks |
+| Hooks | 6 hooks in [`.kiro/hooks/`](../.kiro/hooks/), scripts in [`scripts/hooks/`](../scripts/hooks/) | **Configured, not triggered live.** They were added mid-session. The scripts were tested by feeding them the JSON Kiro sends on stdin | 48 tests in `tests/hooks/` (`npm run test:hooks`, CI) cover the guard rules, exit codes, `ask` decisions, and the validate and format hooks |
 | MCP | Playwright MCP (`@playwright/mcp@0.0.86`, pinned) in the `quality-assurance` agent only | **Configured, not exercised.** The sandbox cannot download npm packages or run a browser. Browser coverage came from plain Playwright in CI (`scripts/screenshots.mjs`), which is not MCP | CI `screenshots` artifact |
 | Sub-agents (built-in) | none (session feature) | **Used** in the authoring session: `introspect` to confirm agent, hook, and MCP formats against kiro.dev docs; `general-task-execution` to run the QA pass | This page; the QA report |
 | Powers, knowledge bases, spec "Run all tasks", Autonomous mode | none | **Not used** | |
@@ -32,7 +32,7 @@ Each agent owns one part of the product and writes only its own files. The main 
 | `phantom-inspection` | Analyzing video evidence and generating structured defect findings | Frame extraction, inspection prompt, Demo inspection rules, inspection service, UI, and API | read, write, shell |
 | `repair-coordination` | Prioritizing defects, generating punch lists, and recommending repair assignments | Coordinator rules, status machine, task, contractor, and punch-list code and API | read, write, shell |
 | `verification` | Comparing original and follow-up evidence and reporting visual verification outcomes | Verification rules, verification prompt, Demo verification rules, verification service, UI, and API | read, write, shell |
-| `quality-assurance` | Checking application behavior, testing important workflows, and identifying defects | `qa/**`, `tests/e2e/**`, smoke and browser scripts, cross-cutting unit tests. Never application code | read, write, shell, Playwright MCP |
+| `quality-assurance` | Checking application behavior, testing important workflows, and identifying defects | `qa/**`, integration and end-to-end tests, test fixtures, smoke and browser scripts, cross-cutting unit tests. Never application code | read, write, shell, Playwright MCP |
 
 How the separation is kept:
 
@@ -54,9 +54,10 @@ To use an agent:
 |---|---|---|---|---|
 | `guard-protected-files.json` | PreToolUse (file and shell tools) | `scripts/hooks/guard.mjs` | Blocks `.env` reads and writes (except `.env.example`), writes to `.data/`, force pushes, `reset --hard`, `clean -f`, recursive deletes of the repo, and git config changes. Asks before edits to hooks, Kiro settings, the lockfile, or the license, and before `git push` | Web, IDE, CLI |
 | `format-on-edit.json` | PostToolUse (write tools) | `scripts/hooks/format-changed.mjs` | Runs Prettier on the edited file. Never fails the tool call | Web, IDE, CLI |
-| `validate-on-stop.json` | Stop | `scripts/hooks/validate.mjs` | Checks what the uncommitted changes touch (Prettier, TypeScript, unit tests, hook tests, spec traceability, Kiro config). On failure the agent gets the summary and keeps working, once per turn. Unchanged work is skipped | Web, IDE, CLI |
+| `validate-on-stop.json` | Stop | `scripts/hooks/validate.mjs` | Checks what the uncommitted changes touch (Prettier, TypeScript, the unit and integration tests whose imports include the changed files, hook tests, spec traceability, Kiro config). On failure the agent gets the summary and keeps working, once per turn. Unchanged work is skipped | Web, IDE, CLI |
 | `validate-after-task.json` | PostTaskExec | `scripts/hooks/validate.mjs --full` | All checks over the whole repo after a spec task | IDE, CLI |
 | `spec-sync.json` | PostFileSave (`src/lib/{domain,ai,services}/*.ts`) | agent prompt | Reminds the agent to update the matching spec and unit tests, or hand off if another agent owns the file | IDE, CLI |
+| `test-on-save.json` | PostFileSave (`src`, `tests`, `scripts` code files) | `scripts/test-related.mjs --from-hook` | Runs only the unit and integration tests whose import graph includes the saved file, plus hook-script tests for hook scripts. UI files covered only by the browser suite are listed as a reminder | IDE, CLI |
 
 Limits:
 
@@ -67,11 +68,12 @@ Limits:
 ## Checks
 
 ```bash
-npm run check          # format:check, typecheck, test:unit, test:hooks, check:specs, check:kiro
-npm run test:unit -- coordinator status   # a subset, by file name prefix
+npm run check          # format:check, typecheck, test:unit, test:integration, test:hooks, check:specs, check:kiro
+npm run test:related -- src/lib/domain/status.ts   # only the tests that depend on a file
+npm run build && npm run test:e2e                  # Playwright browser tests
 ```
 
-CI runs the same checks, then a production build, the 140+ check API smoke test, independent journal verification (including edit and truncation tampering), and a Playwright browser walkthrough that produces screenshots and a PDF report.
+CI runs the same checks, then a production build, the Playwright end-to-end tests, the API smoke test, independent journal verification (including edit and truncation tampering), and a Playwright browser walkthrough that produces screenshots and a PDF report. The full testing strategy is in [`docs/testing-strategy.md`](testing-strategy.md).
 
 ## What the agent workflow produced
 

@@ -36,5 +36,8 @@
 - [x] 12. Unit tests for `assertAppendOnly`, `recordStatus`, `kindFor`, and `pdfSafe` (`tests/unit/integrity.test.ts`, `journal.test.ts`, `pdf.test.ts`)
   - _Requirements: 2.2, 5.1, 1.6_
 
+- [x] 14. Refuse a corrupt database file instead of reseeding over it (`tests/integration/journal-report.test.ts`)
+  - _Requirements: 2.7_
+
 - [ ] 13. Anchor the head hash outside the database (for example, a signed daily digest) so a full rewrite of the file is also detectable
   - _Requirements: 2.3_
