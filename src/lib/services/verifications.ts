@@ -10,7 +10,7 @@ import { mutateDb, readDb } from "@/lib/store/json-store";
 import { humanize } from "@/lib/utils";
 import { recordAudit } from "./audit";
 
-/** Upload a follow-up video and let AI judge the repair (R6.1–R6.3). */
+/** Upload a follow-up video and let AI judge the repair [repair-verification 1–3]. */
 export async function verifyRepair(defectId: string, file: File, durationSec: number | null): Promise<Verification> {
   const db = await readDb();
   const defect = db.defects.find((d) => d.id === defectId);
@@ -76,7 +76,7 @@ export async function verifyRepair(defectId: string, file: File, durationSec: nu
   });
 }
 
-/** Manual override of an AI verdict (R6.4). */
+/** Manual override of an AI verdict [repair-verification 4]. */
 export async function overrideVerification(id: string, verdict: Verdict, reason: string): Promise<Verification> {
   return mutateDb((db) => {
     const v = db.verifications.find((x) => x.id === id);

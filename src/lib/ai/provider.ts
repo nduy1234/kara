@@ -32,7 +32,7 @@ export interface ProviderStatus {
   reason: string;
 }
 
-/** Decide which provider to use (requirements R8.3). */
+/** Decide which provider to use [video-inspection-workflow 5.1–5.3]. */
 export function providerStatus(settings: Settings): ProviderStatus {
   const apiKeyConfigured = Boolean(env.geminiApiKey);
   if (settings.providerMode === "mock") {

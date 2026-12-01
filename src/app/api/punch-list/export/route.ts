@@ -6,7 +6,7 @@ import { defectsToCsv, listDefects } from "@/lib/services/defects";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** CSV export of the filtered punch list (R4.3). */
+/** CSV export of the filtered punch list [punch-list-coordination 2]. */
 export const GET = route(async (req: NextRequest) => {
   const sp = req.nextUrl.searchParams;
   const filter = DefectFilterSchema.parse({

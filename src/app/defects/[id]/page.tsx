@@ -21,7 +21,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
   const { defect, verifications } = result;
   const audit = await listAudit({ entityIds: [id, ...verifications.map((v) => v.id)] });
   const video = defect.inspection?.video;
-  // Media fragment starts playback at the evidence timestamp (R3.2).
+  // Media fragment starts playback at the evidence timestamp [defect-detection-evidence 4.2].
   const src = video ? `/api/media/${video.fileName}#t=${Math.max(0, defect.timestampSec)}` : null;
 
   return (

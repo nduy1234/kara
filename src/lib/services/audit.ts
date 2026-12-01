@@ -6,7 +6,7 @@ import { readDb } from "@/lib/store/json-store";
 /** Demo has no auth, so every user action is attributed to the inspector. */
 export const DEMO_ACTOR = "Lead Inspector";
 
-/** Append an audit event inside an existing mutation (R7.1, R7.3: append-only). */
+/** Append an audit event inside an existing mutation [audit-journal-history 1.2, 2.2: append-only]. */
 export function recordAudit(
   db: Database,
   event: { action: string; entityType: AuditEntityType; entityId: string; message: string; actor?: string },

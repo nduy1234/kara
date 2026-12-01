@@ -7,7 +7,7 @@ import type { Defect } from "@/lib/domain/types";
 import { cn, formatTimestamp, percent } from "@/lib/utils";
 import Link from "next/link";
 
-/** Video player with a clickable list of defects that seeks to each evidence timestamp (R3.2). */
+/** Video player with a clickable list of defects that seeks to each evidence timestamp [defect-detection-evidence 4.1]. */
 export function EvidencePlayer({
   src,
   defects,

@@ -9,7 +9,7 @@ import { api, readVideoDuration } from "@/lib/api-client";
 import type { Verification } from "@/lib/domain/types";
 import { humanize, percent } from "@/lib/utils";
 
-/** Upload a follow-up video for AI repair verification (R6.1). */
+/** Upload a follow-up video for AI repair verification [repair-verification 1]. */
 export function VerifyForm({ defectId, compact = false }: { defectId: string; compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

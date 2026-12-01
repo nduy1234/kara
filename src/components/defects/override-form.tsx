@@ -8,7 +8,7 @@ import { api, jsonInit } from "@/lib/api-client";
 import { VERDICTS } from "@/lib/domain/types";
 import { humanize } from "@/lib/utils";
 
-/** Inspector override of an AI verdict (R6.4). */
+/** Inspector override of an AI verdict [repair-verification 4]. */
 export function OverrideForm({ verificationId }: { verificationId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

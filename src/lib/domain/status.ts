@@ -1,6 +1,6 @@
 import type { DefectStatus, Verdict } from "./types";
 
-/** Allowed defect status transitions (requirements R4.2). */
+/** Allowed defect status transitions [punch-list-coordination 3.1]. */
 const TRANSITIONS: Record<DefectStatus, readonly DefectStatus[]> = {
   open: ["assigned", "dismissed"],
   assigned: ["in_progress", "ready_for_verification", "dismissed", "open"],
@@ -19,7 +19,7 @@ export function nextStatuses(from: DefectStatus): readonly DefectStatus[] {
 }
 
 /**
- * Status a defect moves to after an AI verification (R6.3).
+ * Status a defect moves to after an AI verification [repair-verification 3.1–3.4].
  * Returns null when the defect should stay in ready_for_verification for manual review.
  */
 export function statusAfterVerdict(

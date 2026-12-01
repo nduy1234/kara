@@ -18,7 +18,7 @@ const ACTION_LABEL: Partial<Record<DefectStatus, string>> = {
   assigned: "Back to assigned",
 };
 
-/** Assignment, severity, and status controls for one defect (R3.4, R4.2, R5.2). */
+/** Assignment, severity, and status controls for one defect [defect-detection-evidence 5; punch-list-coordination 3, 5]. */
 export function DefectActions({ defect, contractors }: { defect: Defect; contractors: Contractor[] }) {
   const router = useRouter();
   const [contractorId, setContractorId] = useState(defect.contractorId ?? "");

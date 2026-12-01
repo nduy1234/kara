@@ -52,7 +52,7 @@ export async function getDefect(id: string): Promise<{ defect: DefectView; verif
   return { defect: toView(db, d), verifications };
 }
 
-/** Apply status, severity, and assignment changes (R3.4, R4.2, R5.2). */
+/** Apply status, severity, and assignment changes [defect-detection-evidence 5; punch-list-coordination 3, 5]. */
 export async function updateDefect(id: string, input: UpdateDefectInput): Promise<Defect> {
   return mutateDb((db) => {
     const d = db.defects.find((x) => x.id === id);

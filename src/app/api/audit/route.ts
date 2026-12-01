@@ -6,7 +6,7 @@ import { listAudit } from "@/lib/services/audit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Read-only audit journal (R7.3: no write endpoints exist). */
+/** Read-only audit journal [audit-journal-history 2.1: no write endpoints exist]. */
 export const GET = route(async (req: NextRequest) => {
   const sp = req.nextUrl.searchParams;
   const entityId = z.string().uuid().optional().parse(sp.get("entityId") || undefined);

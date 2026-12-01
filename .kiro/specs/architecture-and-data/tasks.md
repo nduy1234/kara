@@ -1,0 +1,42 @@
+# Implementation Plan: Application Architecture and Database Design
+
+- [x] 1. Project setup
+  - Next.js 16, React 19, TypeScript strict, Tailwind v4, zod, lucide-react, committed `package-lock.json`
+  - _Requirements: 1.1_
+
+- [x] 2. Domain layer
+  - [x] 2.1 Entity types and enums in `lib/domain/types.ts`
+    - _Requirements: 3.1, 3.2_
+  - [x] 2.2 zod schemas for API input and AI output in `lib/domain/schemas.ts`
+    - _Requirements: 1.1_
+  - [x] 2.3 Status rules in `lib/domain/status.ts`
+    - _Requirements: 1.1_
+
+- [x] 3. JSON store
+  - [x] 3.1 `readDb` / `mutateDb` with serialized queue and atomic rename
+    - _Requirements: 2.1, 2.4, 2.5, 2.6, 5.1_
+  - [x] 3.2 Seed data on first run, `.data/` in `.gitignore`, uploads in `${DATA_DIR}/uploads/`
+    - _Requirements: 2.2, 2.3, 2.7_
+
+- [x] 4. Services and API routes for every resource, with `route()` error mapping
+  - _Requirements: 1.2, 1.3, 1.4, 3.3, 3.4, 3.5_
+
+- [x] 5. `AIProvider` interface with Gemini and Demo implementations in `lib/ai`
+  - _Requirements: 1.5_
+
+- [x] 6. Document the relational schema the JSON collections map to (design.md)
+  - _Requirements: 5.2_
+
+- [x] 7. Release the write lock during AI calls (two-phase mutation in analyze and verify)
+  - _Requirements: 4.1, 4.2_
+
+- [ ] 8. Store tests
+  - [ ] 8.1 Concurrent mutations both persist
+    - _Requirements: 2.4_
+  - [ ] 8.2 Throwing mutator leaves `db.json` unchanged
+    - _Requirements: 2.5_
+
+- [ ] 9. Recover inspections stuck in `analyzing` after a server restart
+  - Add `analysisStartedAt` to `Inspection`, set it when analysis starts
+  - On store load, set `analyzing` inspections started more than 10 minutes ago to `failed` with "Analysis interrupted"
+  - _Requirements: 4.2_

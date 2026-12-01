@@ -54,7 +54,7 @@ src/
   lib/ai/         AIProvider interface, Gemini and Demo implementations, prompts
 ```
 
-The full spec (requirements, design, API endpoints, data model, risks, testing plan, and task list) lives in [`.kiro/specs/phantominspect/`](.kiro/specs/phantominspect/).
+Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live in [`.kiro/specs/`](.kiro/specs/), one folder per feature. Steering documents for product, architecture, design system, AI, security, and testing live in [`.kiro/steering/`](.kiro/steering/).
 
 ## Configuration
 

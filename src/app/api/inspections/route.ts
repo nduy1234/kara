@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = route(async () => ok(await listInspections()));
 
-/** Multipart upload of a walkthrough video (R2.1, R2.5). */
+/** Multipart upload of a walkthrough video [video-inspection-workflow 1]. */
 export const POST = route(async (req: NextRequest) => {
   const form = await req.formData();
   const file = form.get("video");

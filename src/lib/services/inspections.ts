@@ -71,7 +71,7 @@ export async function createInspection(input: {
 }
 
 /**
- * Run AI analysis (R2.2–R2.4). The long AI call happens outside the write queue,
+ * Run AI analysis [video-inspection-workflow 2, 3]. The long AI call happens outside the write queue,
  * with one mutation before (status → analyzing) and one after (results or failure).
  */
 export async function analyzeInspection(id: string): Promise<Inspection> {

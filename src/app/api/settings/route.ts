@@ -6,7 +6,7 @@ import { getSettings, updateSettings } from "@/lib/services/settings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Never returns the API key, only whether one is configured (R8.1). */
+/** Never returns the API key, only whether one is configured [security-privacy-testing 1.2]. */
 export const GET = route(async () => ok(await getSettings()));
 
 export const PUT = route(async (req: NextRequest) => {
