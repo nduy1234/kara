@@ -23,10 +23,18 @@ export function validateAnalysis(raw: unknown, frameCount: number): AnalysisResu
   return result;
 }
 
-export function validateVerification(raw: unknown): VerificationResult {
+/** Validate a comparison and keep frame references inside the follow-up evidence that was sent. */
+export function validateVerification(raw: unknown, afterCount: number): VerificationResult {
+  let result: VerificationResult;
   try {
-    return VerificationResultSchema.parse(raw);
+    result = VerificationResultSchema.parse(raw);
   } catch (err) {
     readable(err);
   }
+  const max = Math.max(0, afterCount - 1);
+  return {
+    ...result,
+    bestAfterFrameIndex: Math.min(result.bestAfterFrameIndex, max),
+    observations: result.observations.filter((o) => o.afterFrameIndex <= max),
+  };
 }

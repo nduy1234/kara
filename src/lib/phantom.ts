@@ -2,7 +2,7 @@
  * Phantom, the ghost inspector. Pure functions that turn app state into short,
  * friendly, professional guidance. No I/O, safe to import from client components.
  */
-import type { DefectCategory, DefectStatus, Inspection, Severity, Verdict } from "@/lib/domain/types";
+import type { DefectCategory, DefectStatus, Inspection, Severity, Verdict, VerificationOutcome } from "@/lib/domain/types";
 
 export type PhantomMood = "idle" | "scanning" | "alert" | "happy" | "concerned";
 
@@ -221,29 +221,23 @@ export function defectMessage(d: {
 
 /* ---------- Verification ---------- */
 
-export function verdictMessage(verdict: Verdict | null, location: string, isDemo = false): PhantomMessage {
-  if (verdict && isDemo) {
-    return { mood: "idle", title: `Demo verdict: ${verdict.replace("_", " ")}.`, body: "This verdict is simulated so you can try the workflow. No AI compared the images.", steps: [] };
-  }
-  switch (verdict) {
-    case "verified":
-      return { mood: "happy", title: "Repair confirmed.", body: "The before and after match the required fix. One less ghost on site.", steps: [] };
-    case "not_fixed":
-      return { mood: "concerned", title: "This defect hasn't ghosted us. It is still here.", body: "I can still see the problem in the follow-up footage, so it went back to the contractor.", steps: [] };
-    case "inconclusive":
-      return {
-        mood: "concerned",
-        title: "I could not get a clear look.",
-        body: `Try a steadier clip that shows the ${location || "repaired area"} up close, in good light. Or decide it yourself with an override.`,
-        steps: [],
-      };
+export function outcomeMessage(
+  outcome: VerificationOutcome | null,
+  opts: { isDemo?: boolean; safetyCritical?: boolean; pendingApproval?: boolean; location?: string } = {},
+): PhantomMessage {
+  const demo = opts.isDemo ? " This is a Demo mode result: simulated, not AI analysis." : "";
+  switch (outcome) {
+    case "visually_verified":
+      return { mood: "happy", title: opts.isDemo ? "Demo result: visually verified." : "Repair visually verified.", body: `The original defect no longer appears in the follow-up evidence. One less ghost on site.${demo} This is a visual check, not a code or safety certification.`, steps: [] };
+    case "unresolved":
+      return { mood: "concerned", title: opts.isDemo ? "Demo result: unresolved." : "This defect hasn't ghosted us. It is still here.", body: `The original defect still appears in the follow-up, so it goes back to the contractor.${demo}`, steps: [] };
+    case "human_review_required":
+      if (opts.pendingApproval && opts.safetyCritical) {
+        return { mood: "alert", title: "Looks fixed, but a person has to sign off.", body: `This is a safety-critical repair. I will not mark it verified on my own. Review the comparison and approve it, or mark it unresolved.${demo}`, steps: [] };
+      }
+      return { mood: "concerned", title: "I could not get a clear enough look.", body: `The evidence is insufficient, ambiguous, or inconsistent. Compare the images and decide, or upload a steadier clip of the ${opts.location || "repaired area"}.${demo}`, steps: [] };
     default:
-      return {
-        mood: "scanning",
-        title: "Repair detected. Verification required.",
-        body: "Upload a follow-up clip of the same spot. I will compare it with the original evidence.",
-        steps: [],
-      };
+      return { mood: "scanning", title: "Repair detected. Verification required.", body: "Upload a follow-up video or photos of the same spot. I will compare them with the original evidence.", steps: [] };
   }
 }
 
@@ -258,7 +252,7 @@ export const ROUTE_GUIDES: Array<{ match: RegExp; title: string; tips: string[] 
   { match: /^\/punch-list/, title: "Punch list", tips: ["Click a column header to sort. Click it again to reverse.", "Export CSV for contractors who do not use PhantomInspect."] },
   { match: /^\/coordinator/, title: "Repair coordinator", tips: ["I only recommend. Nothing is assigned or sent until you approve it.", "Select suggestions and confirm to apply them in one step. Each change is journaled."] },
   { match: /^\/contractors/, title: "Contractors", tips: ["Overdue counts use each item's due date.", "Add every trade you work with so assignments are one click."] },
-  { match: /^\/verification/, title: "Verification workspace", tips: ["Pick an item from the queue to compare before and after side by side.", "Overrides are final and recorded with your reason."] },
+  { match: /^\/verification/, title: "Verification workspace", tips: ["Pick a task, then upload a follow-up video or photos of the same spot.", "Use Highlight changes to see where the images differ. Camera movement shows up too.", "Safety-critical repairs always need a person's approval. This is a visual check, never a certification."] },
   { match: /^\/audit/, title: "Audit journal", tips: ["The journal is append-only. Nothing here can be edited or deleted.", "Filter by record type to follow one thread of work."] },
   { match: /^\/settings/, title: "Settings", tips: ["Raise the confidence threshold to see fewer, surer findings.", "Without GEMINI_API_KEY or OPENAI_API_KEY I run in Demo mode. Demo results are simulated, never AI analysis."] },
 ];

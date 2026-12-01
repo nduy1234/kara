@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { suggestDueDate } from "@/lib/domain/coordinator";
-import type { AuditEvent, Database, Defect, DefectCategory, DefectStatus, Priority, Severity } from "@/lib/domain/types";
+import type { AuditEvent, Database, Defect, DefectCategory, DefectStatus, Priority, Severity, Verification } from "@/lib/domain/types";
 import { DEFAULT_SETTINGS } from "./defaults";
-import { SAMPLE_ILLUSTRATION } from "./migrate";
+import { AFTER_ILLUSTRATION, SAMPLE_ILLUSTRATION } from "./migrate";
 
 export { DEFAULT_SETTINGS };
 
@@ -90,7 +90,7 @@ export function createSeedDatabase(): Database {
       category: "wall_crack", severity: "minor", priority: 3,
       location: "Unit 304, primary bedroom", timestampSec: 131, confidence: 0.74,
       recommendation: "Re-tape, mud, sand, and repaint the joint.",
-      status: "in_progress", suggestedTrade: "Drywall / Plaster", suggestedContractorId: drywall,
+      status: "repair_submitted", suggestedTrade: "Drywall / Plaster", suggestedContractorId: drywall,
       contractorId: drywall, dueDate: dateOffset(4), approved: true, updatedDaysAgo: 2,
     }),
     make({
@@ -128,6 +128,36 @@ export function createSeedDatabase(): Database {
     }),
   ];
 
+  // One seeded, clearly labeled demo verification so the comparison view has content on first run.
+  const overspray = defects.find((d) => d.category === "incomplete_finishing")!;
+  const verifications: Verification[] = [
+    {
+      id: randomUUID(),
+      defectId: overspray.id,
+      video: null,
+      sourceType: "sample",
+      frames: [{ fileName: AFTER_ILLUSTRATION.incomplete_finishing, timestampSec: 0 }],
+      before: { fileName: SAMPLE_ILLUSTRATION.incomplete_finishing, timestampSec: overspray.timestampSec },
+      verdict: "verified",
+      confidence: 0.9,
+      reasoning: "Demo mode (simulated, not AI analysis): sample result showing the overspray cleaned from the window frame.",
+      sameLocation: "yes",
+      evidenceQuality: "good",
+      bestAfterIndex: 0,
+      observations: [{ afterFrameIndex: 0, finding: "Sample observation: the frame and gasket appear clean.", kind: "resolved" }],
+      remainingDamage: [],
+      limitations: ["Demo mode did not look at the images. This is seeded sample evidence."],
+      outcome: "visually_verified",
+      outcomeReasons: ["The original defect no longer appears visible (90% confidence)."],
+      requiresHumanApproval: false,
+      safetyCritical: false,
+      provider: "demo",
+      model: "demo-v2",
+      override: null,
+      createdAt: daysAgo(2),
+    },
+  ];
+
   const audit: AuditEvent[] = [
     {
       id: randomUUID(),
@@ -141,7 +171,7 @@ export function createSeedDatabase(): Database {
   ];
 
   return {
-    version: 3,
+    version: 4,
     projects: [
       { id: projectA, name: "Harbor View Residences", address: "1200 Harbor Blvd, Oakland, CA", createdAt: daysAgo(30) },
       { id: projectB, name: "Mission Bay Medical Office", address: "455 Channel St, San Francisco, CA", createdAt: daysAgo(20) },
@@ -173,7 +203,7 @@ export function createSeedDatabase(): Database {
       },
     ],
     defects,
-    verifications: [],
+    verifications,
     audit,
     settings: DEFAULT_SETTINGS,
   };

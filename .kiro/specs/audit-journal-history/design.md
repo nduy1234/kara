@@ -22,6 +22,7 @@
 | `defect.updated` | defect | Lead Inspector | `updateDefect` |
 | `verification.completed` | verification | Demo AI / AI (model) | `verifyRepair` |
 | `verification.failed` | defect | System | `verifyRepair` |
+| `verification.approved` | verification | Lead Inspector | `overrideVerification` (decision matches provider verdict) |
 | `verification.overridden` | verification | Lead Inspector | `overrideVerification` |
 | `contractor.created` | contractor | Lead Inspector | `createContractor` |
 | `settings.updated` | settings | Lead Inspector | `updateSettings` |

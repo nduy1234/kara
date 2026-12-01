@@ -50,10 +50,28 @@ export const AnalysisResultSchema = z.object({
 });
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
+const lower = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+
+/** Structured before/after comparison from a provider [repair-verification 2]. */
 export const VerificationResultSchema = z.object({
-  verdict: z.enum(VERDICTS),
+  verdict: z.preprocess(lower, z.enum(VERDICTS)),
   confidence: z.coerce.number().min(0).max(1),
   reasoning: shortText(2000),
+  sameLocation: z.preprocess(lower, z.enum(["yes", "no", "unclear"])).catch("unclear"),
+  evidenceQuality: z.preprocess(lower, z.enum(["good", "partial", "poor"])).catch("partial"),
+  bestAfterFrameIndex: z.coerce.number().int().min(0).catch(0),
+  observations: z
+    .array(
+      z.object({
+        afterFrameIndex: z.coerce.number().int().min(0),
+        finding: shortText(300),
+        kind: z.preprocess(lower, z.enum(["resolved", "remaining_damage", "new_issue", "unclear"])).catch("unclear"),
+      }),
+    )
+    .max(12)
+    .catch([]),
+  remainingDamage: z.array(z.string().trim().min(1).max(300)).max(10).catch([]),
+  limitations: z.array(z.string().trim().min(1).max(300)).max(10).catch([]),
 });
 export type VerificationResult = z.infer<typeof VerificationResultSchema>;
 
@@ -80,8 +98,9 @@ export const UpdateDefectSchema = z
     dueDate: dueDate.nullable().optional(),
     /** Required for human-judgment transitions (see requiresReason). Saved as a task note. */
     reason: z.string().trim().min(1).max(500).optional(),
+    acknowledgeSafety: z.boolean().optional(),
   })
-  .refine((v) => Object.keys(v).filter((k) => k !== "reason").length > 0, "No changes provided");
+  .refine((v) => Object.keys(v).filter((k) => k !== "reason" && k !== "acknowledgeSafety").length > 0, "No changes provided");
 export type UpdateDefectInput = z.infer<typeof UpdateDefectSchema>;
 
 /** Inspector approval of an AI-generated task [repair-coordination 3.1]. Contractor optional. */
@@ -111,6 +130,8 @@ export const CreateContractorSchema = z.object({
 export const OverrideVerificationSchema = z.object({
   verdict: z.enum(VERDICTS),
   reason: shortText(500),
+  /** Required to mark a safety-critical repair visually verified [repair-verification 4.4]. */
+  acknowledgeSafety: z.boolean().optional(),
 });
 
 const modelName = z

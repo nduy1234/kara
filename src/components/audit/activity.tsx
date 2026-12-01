@@ -34,6 +34,7 @@ const ACTION_STYLE: Record<string, { icon: LucideIcon; tone: string; label: stri
   "defect.updated": { icon: Wrench, tone: "text-violet-300 bg-violet-400/10 ring-violet-400/25", label: "Task update" },
   "verification.completed": { icon: ShieldCheck, tone: "text-emerald-300 bg-emerald-400/10 ring-emerald-400/25", label: "Verification" },
   "verification.failed": { icon: CircleAlert, tone: "text-rose-300 bg-rose-500/10 ring-rose-400/25", label: "Verification failure" },
+  "verification.approved": { icon: UserCheck, tone: "text-emerald-300 bg-emerald-400/10 ring-emerald-400/25", label: "Human approval" },
   "verification.overridden": { icon: Gavel, tone: "text-amber-300 bg-amber-400/10 ring-amber-400/25", label: "Override" },
   "contractor.created": { icon: UserPlus, tone: "text-slate-300 bg-slate-400/10 ring-slate-400/20", label: "Contractor" },
   "settings.updated": { icon: Settings, tone: "text-slate-300 bg-slate-400/10 ring-slate-400/20", label: "Settings" },

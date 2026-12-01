@@ -40,8 +40,8 @@ export class OpenAICompatibleProvider implements AIProvider {
   async verifyRepair(input: VerifyInput): Promise<VerificationResult> {
     const content: ContentPart[] = [{ type: "text", text: verificationPrompt(input.defect, Boolean(input.before), input.after.length) }];
     if (input.before) content.push({ type: "text", text: "BEFORE" }, image(input.before));
-    input.after.forEach((f, i) => content.push({ type: "text", text: `AFTER ${i + 1} at ${f.timestampSec.toFixed(1)}s` }, image(f)));
-    return validateVerification(await this.complete(content));
+    input.after.forEach((f, i) => content.push({ type: "text", text: `AFTER ${i}` }, image(f)));
+    return validateVerification(await this.complete(content), input.after.length);
   }
 
   private async complete(content: ContentPart[]): Promise<unknown> {

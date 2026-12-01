@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ddd7cb"/><stop offset="1" stop-color="#c2bbad"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<rect width="640" height="70" fill="#d6cfc1"/><path d="M0 70 H640" stroke="#a9a293" stroke-width="3"/><rect x="200" y="20" width="240" height="50" fill="#dcd6c9" stroke="#c9c2b3" stroke-width="2"/>
+<rect x="12" y="12" width="262" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#34d399" letter-spacing="1">SAMPLE ILLUSTRATION · AFTER</text>
+<rect x="12" y="322" width="275.6" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Ceiling board replaced and painted</text>
+</svg>

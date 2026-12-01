@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PRIORITY_LABEL, recommendPriority, suggestDueDate } from "@/lib/domain/coordinator";
 import type { ApproveTaskInput, DefectFilter, UpdateDefectInput } from "@/lib/domain/schemas";
 import { canTransition, DEFECT_STATUS_LABEL, requiresReason } from "@/lib/domain/status";
+import { isSafetyCritical } from "@/lib/domain/verification";
 import type { Contractor, Database, Defect, Inspection, Project, TaskNote, Verification } from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
 import { evidencePath } from "@/lib/media";
@@ -135,6 +136,9 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
       }
       if (input.status === "visually_verified" && d.status !== "requires_human_review") {
         throw new HttpError(409, "Repairs are verified through a follow-up video, or by an inspector decision on a task that requires human review.");
+      }
+      if (input.status === "visually_verified" && isSafetyCritical(d) && !input.acknowledgeSafety) {
+        throw new HttpError(400, "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.");
       }
       if (input.status === "assigned" && !d.contractorId) {
         throw new HttpError(400, "Assign a contractor before moving to Assigned.");

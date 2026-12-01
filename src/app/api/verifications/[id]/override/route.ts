@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 
 export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;
-  const { verdict, reason } = OverrideVerificationSchema.parse(await req.json());
-  return ok(await overrideVerification(id, verdict, reason));
+  const { verdict, reason, acknowledgeSafety } = OverrideVerificationSchema.parse(await req.json());
+  return ok(await overrideVerification(id, verdict, reason, acknowledgeSafety === true));
 });

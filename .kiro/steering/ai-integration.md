@@ -50,10 +50,7 @@ Confidence is the model's 0–1 estimate that the finding is real (inspection) o
 Rules:
 - `belowThreshold` is computed at read time from the current setting. Do not store it.
 - Below-threshold findings: shown in inspection review (dimmed), excluded from punch list, CSV, and dashboard counts unless the user opts in.
-- Verdicts (`statusAfterVerdict` in `domain/status.ts`):
-  - `verified` with confidence ≥ threshold → defect `verified`.
-  - `not_fixed` at any confidence → defect `assigned`. A wrong rejection costs one re-check; a wrong verification closes a real defect.
-  - Anything else → stays `ready_for_verification` for the inspector.
+- Verification outcomes (`decideOutcome` in `domain/verification.ts`): different or unconfirmed location, poor evidence, inconclusive, or confidence below threshold → Human review required; not_fixed → Unresolved; verified → Visually verified, except safety-critical repairs, which always go to Human review required for approval.
 - Inspector overrides are final and bypass the threshold. Keep the original AI verdict alongside the override.
 - Never round confidence before storing. Round only for display.
 
@@ -64,6 +61,13 @@ Rules:
 - Use `provider.isRealAI` (from `providerStatus`) to switch copy. Phantom must not say "I spotted" or "I analyzed" for demo results.
 - Deterministic: the same frames give the same findings; the same follow-up frames and defect give the same verdict.
 - Seeded sample data uses `public/samples/*.svg` illustrations, each marked "SAMPLE ILLUSTRATION".
+
+## Verification honesty
+
+- Verification is a visual comparison. Never write prompts, copy, or code that claims code compliance, structural or electrical safety, passing inspection, or approval.
+- Show `VerificationDisclaimer` and `STANDARD_LIMITATIONS` with every result. Keep `complianceLanguageWarning` on provider text.
+- Safety-critical repairs (`isSafetyCritical`) are never marked Visually verified without a person's acknowledged decision.
+- Demo verification follows fixed rules and never reads image bytes.
 
 ## Attribution
 

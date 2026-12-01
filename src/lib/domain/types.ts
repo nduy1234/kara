@@ -166,14 +166,53 @@ export interface VerificationOverride {
   at: string;
 }
 
+/** The three verification outcomes [repair-verification 3]. */
+export const VERIFICATION_OUTCOMES = ["visually_verified", "unresolved", "human_review_required"] as const;
+export type VerificationOutcome = (typeof VERIFICATION_OUTCOMES)[number];
+
+export const OUTCOME_LABEL: Record<VerificationOutcome, string> = {
+  visually_verified: "Visually verified",
+  unresolved: "Unresolved",
+  human_review_required: "Human review required",
+};
+
+export type ObservationKind = "resolved" | "remaining_damage" | "new_issue" | "unclear";
+
+export interface VerificationObservation {
+  /** Index into `frames` (the follow-up evidence). */
+  afterFrameIndex: number;
+  finding: string;
+  kind: ObservationKind;
+}
+
 export interface Verification {
   id: string;
   defectId: string;
-  video: VideoRef;
+  /** Follow-up video, or null when the evidence was uploaded as images (or is seeded sample evidence). */
+  video: VideoRef | null;
+  sourceType: "video" | "images" | "sample";
+  /** Follow-up evidence frames, in order. */
   frames: FrameRef[];
+  /** The original evidence frame the follow-up was compared with. */
+  before: FrameRef | null;
+  /** Raw provider verdict. The task status follows `outcome`, not this. */
   verdict: Verdict;
   confidence: number;
+  /** Explanation of the verdict, grounded in what is visible. */
   reasoning: string;
+  sameLocation: "yes" | "no" | "unclear";
+  evidenceQuality: "good" | "partial" | "poor";
+  /** Follow-up frame that best shows the repaired area. */
+  bestAfterIndex: number;
+  observations: VerificationObservation[];
+  remainingDamage: string[];
+  limitations: string[];
+  outcome: VerificationOutcome;
+  /** Why the outcome was chosen, including any routing to human review. */
+  outcomeReasons: string[];
+  /** True when a person must approve before the task can be visually verified. */
+  requiresHumanApproval: boolean;
+  safetyCritical: boolean;
   provider: ProviderName;
   model: string;
   override: VerificationOverride | null;
@@ -210,7 +249,7 @@ export interface Settings {
 }
 
 export interface Database {
-  version: 3;
+  version: 4;
   projects: Project[];
   contractors: Contractor[];
   inspections: Inspection[];

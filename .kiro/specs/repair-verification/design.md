@@ -1,83 +1,98 @@
-# Design Document: Before-and-After Repair Verification
+# Design Document: AI Repair Verification Engine
 
 ## Overview
 
-Verification is a single request: upload a follow-up clip, run the AI, store the verdict, and apply the status rule. The rule lives in `statusAfterVerdict` so the service, override path, and tests share it.
-
-## Sequence
-
 ```mermaid
 sequenceDiagram
+  actor I as Inspector
   participant UI as VerifyForm
   participant API as POST /api/defects/:id/verifications
-  participant S as verifications service
+  participant S as verifyRepair
   participant P as AIProvider
-  UI->>API: multipart (video, durationSec)
-  API->>S: verifyRepair(defectId, file, durationSec)
-  S->>S: read defect, require ready_for_verification (else 409)
-  S->>S: saveVideo
-  S->>P: verifyRepair({ video, defect })
-  alt provider ok
-    P-->>S: { verdict, confidence, reasoning }
-    S->>S: mutate: add Verification, apply statusAfterVerdict, audit
-    S-->>UI: 201 Verification
-  else provider error
-    S->>S: mutate: audit verification.failed
-    S-->>UI: 502
-  end
+  participant D as decideOutcome
+  I->>UI: choose video or photos (or sample evidence in Demo mode)
+  UI->>UI: extractFrames / imagesToFrames → JPEG ≤ 960 px
+  UI->>API: multipart: source, frame:<ms>×n, video?
+  API->>S: verifyRepair(defectId, evidence)
+  S->>S: check status, store frames (+video), before = defect.evidenceImage
+  S->>S: mutate: Verification pending, audit verification.started
+  S->>P: verifyRepair({ defect, before, after, afterCount, attempt, sample })
+  P-->>S: VerificationResult (validated, indexes clamped)
+  S->>D: decideOutcome(result, { threshold, safetyCritical })
+  D-->>S: outcome, status, requiresHumanApproval, reasons
+  S->>S: mutate: store Verification, set status, audit verification.completed
+  S-->>UI: 201 Verification
 ```
 
-## Status Rule
-
-```ts
-// src/lib/domain/status.ts
-statusAfterVerdict(verdict, confidence, threshold):
-  verified && confidence >= threshold → "verified"
-  not_fixed                          → "assigned"
-  otherwise                          → null (stay for manual review)
-```
-
-Why `not_fixed` ignores confidence: a wrong rejection costs one extra check, while a wrong verification closes a real defect. The asymmetry is deliberate.
-
-Override calls `statusAfterVerdict(verdict, 1, 0)` and applies it when the defect is `ready_for_verification`, `assigned`, or `verified`.
-
-## Interfaces
-
-| Endpoint | Input | Output |
-|----------|-------|--------|
-| `POST /api/defects/:id/verifications` | multipart `video`, `durationSec?` | `201 { data: Verification }` |
-| `POST /api/verifications/:id/override` | `{ verdict, reason }` | `200 { data: Verification }` |
+## Data Model
 
 ```ts
 interface Verification {
-  id; defectId; video: VideoRef;
-  verdict: "verified" | "not_fixed" | "inconclusive";
-  confidence: number; reasoning: string;
-  provider: "gemini" | "demo"; model: string;
-  override: { verdict; reason; at } | null;
-  createdAt: string;
+  id; defectId; createdAt;
+  video: VideoRef | null; sourceType: "video" | "images" | "sample";
+  frames: FrameRef[];            // follow-up evidence
+  before: FrameRef | null;       // original evidence used for the comparison
+  verdict; confidence; reasoning;                       // raw provider result
+  sameLocation: "yes" | "no" | "unclear"; evidenceQuality: "good" | "partial" | "poor";
+  bestAfterIndex; observations: { afterFrameIndex; finding; kind }[];
+  remainingDamage: string[]; limitations: string[];
+  outcome: "visually_verified" | "unresolved" | "human_review_required";
+  outcomeReasons: string[]; requiresHumanApproval: boolean; safetyCritical: boolean;
+  provider; model; override: { verdict; reason; at } | null;
 }
-effectiveVerdict(v) = v.override?.verdict ?? v.verdict
 ```
 
-## Demo Provider
+v3 records are migrated with safe defaults and an outcome derived from the effective verdict.
 
-Deterministic per (file name + defect ID): 70% `verified` (confidence 0.80–1.0), 18% `not_fixed` (0.78), 12% `inconclusive` (0.45).
+## Outcome Rules (`src/lib/domain/verification.ts`)
 
-## Phase 3: Before / After Component
+```
+decideOutcome(r, { threshold, safetyCritical }):
+  sameLocation = no          → human review
+  evidenceQuality = poor     → human review
+  verdict = inconclusive     → human review
+  sameLocation = unclear     → human review
+  confidence < threshold     → human review
+  verdict = not_fixed        → unresolved
+  safetyCritical             → human review, requiresHumanApproval
+  otherwise                  → visually verified
+```
 
-`<BeforeAfter defect verification />` (client): two `<video>` elements in a `grid lg:grid-cols-2`. "Before" uses `/api/media/<original>#t=<timestampSec>` with `poster` = evidence thumbnail when present. "After" uses the latest verification's video. Each pane has a caption with the capture date. Placed at the top of the defect detail page when verifications exist.
+Low-confidence "not fixed" now goes to human review (previously always Unresolved): an ambiguous result should be decided by a person whichever way it leans.
+
+Human decision: `overrideVerification(id, verdict, reason, acknowledgeSafety)`; latest verification only; safety-critical "verified" requires `acknowledgeSafety`. The same acknowledgment is required for a manual `PATCH` to Visually verified on a safety-critical task.
+
+## Providers
+
+- Gemini and OpenAI-compatible: BEFORE image, then `AFTER 0…n`, with `verificationPrompt` (forbids compliance claims, asks for limitations). Output validated by `validateVerification(raw, afterCount)`.
+- Demo: fixed rules (Requirement 6.2). Never reads image bytes. Seeded sample evidence uses `public/samples/after-<category>.svg`.
+
+## Comparison Interface
+
+| Component | Role |
+|-----------|------|
+| `ComparisonViewer` (client) | Side by side, wipe slider, change heatmap (320×180 grayscale, 3×3 blur, brightness-normalized absolute difference, threshold 18/255), follow-up strip, observation list |
+| `VerificationResult` | Outcome hero, confidence meter, reasons, reasoning, judgments, remaining damage, limitations, disclaimer |
+| `HumanDecision` (client) | Approve / mark unresolved with reason and safety acknowledgment |
+| `VerifyForm` (client) | Video or photos, previews, sample evidence button in Demo mode |
+| `DefectPicker` (client) | Choose any task |
+| `VerificationDisclaimer` | Fixed no-certification text |
+
+The heatmap is computed in the browser from same-origin images and is display-only. It never affects the outcome.
 
 ## Error Handling
 
-| Case | Status | Side effects |
-|------|--------|--------------|
-| Defect missing | 404 | none |
-| Wrong status | 409 | none |
-| Bad file | 400 / 413 | none |
-| Provider failure | 502 | follow-up video kept on disk, audit `verification.failed` |
+| Case | Status |
+|------|--------|
+| Task not verifiable | 409 |
+| Missing or invalid frames, too many photos | 400 |
+| Sample evidence with a real provider or a real inspection | 400 |
+| Decision on an earlier attempt | 409 |
+| Safety-critical approval without acknowledgment | 400 |
+| Provider failure | 502, status restored |
 
 ## Testing Strategy
 
-- Unit: `statusAfterVerdict` for all verdicts at, above, and below threshold.
-- Smoke: verify returns one of three verdicts; override to `verified` closes the defect; audit contains `verification.completed` and `verification.overridden`.
+- Smoke: video result shape and stored evidence; status follows outcome; safety-critical never auto-verified; Demo rules for minor (verified), major first attempt (unresolved), safety-critical second attempt (human approval); acknowledgment required; latest-only decisions; single photo → human review; sample evidence refused for real inspections; journal entries.
+- Browser: video verification through the UI with stored frames; slider and change heatmap render; photo verification with two images; seeded sample evidence.
+- Planned unit tests: `decideOutcome` table, `isSafetyCritical`, `complianceLanguageWarning`, `validateVerification` clamping.

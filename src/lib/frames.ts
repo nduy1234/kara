@@ -140,3 +140,40 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
 export function appendFrames(form: FormData, frames: ExtractedFrame[]): void {
   for (const f of frames) form.append(`frame:${Math.round(f.timestampSec * 1000)}`, f.blob, `frame-${Math.round(f.timestampSec * 1000)}.jpg`);
 }
+
+const IMAGE_TYPES = /^image\/(jpeg|png|webp|heic|heif)$/;
+
+/**
+ * Convert uploaded photos into JPEG frames (≤ 960 px) so they go through the same validation and
+ * provider path as video frames [repair-verification 1.2]. Timestamps are the photo's position (0, 1, 2…).
+ */
+export async function imagesToFrames(files: File[], maxFrames: number): Promise<ExtractedFrame[]> {
+  if (files.length === 0) throw new FrameExtractionError("Choose at least one photo.");
+  if (files.length > maxFrames) throw new FrameExtractionError(`Choose at most ${maxFrames} photos.`);
+  const out: ExtractedFrame[] = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i]!;
+    if (!IMAGE_TYPES.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) throw new FrameExtractionError(`"${f.name}" is not a supported photo. Use JPEG, PNG, or WebP.`);
+    if (f.size > 25 * 1024 * 1024) throw new FrameExtractionError(`"${f.name}" is larger than 25 MB.`);
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new FrameExtractionError(`"${f.name}" could not be decoded by this browser.`));
+        el.src = url;
+      });
+      const scale = Math.min(1, FRAME_LIMITS.maxWidth / img.naturalWidth);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.naturalWidth * scale);
+      canvas.height = Math.round(img.naturalHeight * scale);
+      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+      if (!blob) throw new FrameExtractionError(`"${f.name}" could not be converted.`);
+      out.push({ timestampSec: i, blob, url: URL.createObjectURL(blob) });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  return out;
+}

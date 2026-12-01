@@ -12,11 +12,13 @@ export function ConfidenceMeter({
   threshold,
   className,
   compact = false,
+  label = "AI confidence",
 }: {
   value: number;
   threshold: number;
   className?: string;
   compact?: boolean;
+  label?: string;
 }) {
   const band = confidenceBand(value, threshold);
   const pct = Math.round(value * 100);
@@ -24,7 +26,7 @@ export function ConfidenceMeter({
     <div className={cn("min-w-0", className)}>
       {!compact && (
         <div className="mb-1.5 flex items-baseline justify-between text-xs">
-          <span className="text-slate-400">AI confidence</span>
+          <span className="text-slate-400">{label}</span>
           <span className={cn("font-medium tabular-nums", band.tone)}>
             {pct}% · {band.label}
           </span>
@@ -36,7 +38,7 @@ export function ConfidenceMeter({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        aria-label={`AI confidence ${pct}%, ${band.label.toLowerCase()}`}
+        aria-label={`${label} ${pct}%, ${band.label.toLowerCase()}`}
       >
         <div className={cn("h-1.5 rounded-full", band.bar)} style={{ width: `${pct}%` }} />
         <span className="absolute -top-0.5 h-2.5 w-px bg-slate-300/70" style={{ left: `${threshold * 100}%` }} title={`Threshold ${Math.round(threshold * 100)}%`} aria-hidden />
