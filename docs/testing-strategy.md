@@ -103,6 +103,6 @@ UI files that no Node test imports are listed by `test-related.mjs` as covered o
 
 - **Real providers.** No test calls Gemini or an OpenAI model. The fake server checks both request and response formats as the providers document them, but not how well a model finds defects. AI quality still needs the manual checks on real clips listed in `.kiro/steering/testing-quality.md`.
 - **Browsers.** Only Chromium is tested. Safari-only HEVC MOV decoding, Firefox, and real phones are not.
-- **Coverage.** The report covers compiled JavaScript lines, about 90% across the files the Node tests load. The browser half of `src/lib/frames.ts` is covered only by the Playwright suite.
+- **Coverage.** The report covers compiled JavaScript: 91% of lines, 86% of branches, and 90% of functions across the files the Node tests load (CI run on this branch). The browser half of `src/lib/frames.ts` is covered only by the Playwright suite.
 - **Still to do.** The store write queue under concurrent load, axe-core accessibility rules, and load or performance tests.
 - **Cross-site check.** It assumes requests reach the app with their original `Host` header (or `X-Forwarded-Host` from a proxy).
