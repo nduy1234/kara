@@ -48,7 +48,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
   const [result, contractors, { settings, provider }] = await Promise.all([getDefect(id), listContractors(), getSettings()]);
   if (!result) notFound();
   const { defect: task, verifications } = result;
-  const audit = await listAudit({ entityIds: [id, ...verifications.map((v) => v.id)] });
+  const audit = await listAudit({ defectId: id });
   const today = new Date().toISOString().slice(0, 10);
   const video = task.inspection?.video;
   const src = video ? `/api/media/${video.fileName}` : null;
@@ -112,6 +112,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
         {late && <Badge tone="rose" dot>{late} day{late === 1 ? "" : "s"} overdue</Badge>}
         {task.approvedAt && <Badge tone="emerald">Approved {formatDate(task.approvedAt)}</Badge>}
         {safety && <Badge tone="rose" dot>Safety-critical: human sign-off required</Badge>}
+        {task.supersededAt && <Badge>Superseded by re-analysis {formatDate(task.supersededAt)}</Badge>}
       </div>
 
       <Card className="mb-6">
@@ -199,7 +200,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
           )}
 
           <Card>
-            <CardHeader title="Activity history" description="From the audit journal" />
+            <CardHeader title="Activity history" description="From the inspection journal" action={<Link href={`/audit?defectId=${task.id}&order=asc`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Open in journal</Link>} />
             <CardBody>{audit.length === 0 ? <p className="text-sm text-slate-400">No activity yet.</p> : <ActivityFeed events={audit} />}</CardBody>
           </Card>
         </div>

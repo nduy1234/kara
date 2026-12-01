@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, promises as fs, type ReadStream } from "node:fs";
 import path from "node:path";
 import { uploadsDir } from "@/lib/env";
@@ -38,7 +38,7 @@ export async function saveVideo(
   const buffer = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffer);
 
-  return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec };
+  return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec, sha256: createHash("sha256").update(buffer).digest("hex") };
 }
 
 /** A frame upload from the browser: JPEG bytes plus the video time it was taken at. */
@@ -73,7 +73,11 @@ export async function saveFrames(
   for (let i = 0; i < sorted.length; i++) {
     const fileName = `${randomUUID()}.jpg`;
     await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffers[i]!);
-    out.push({ fileName, timestampSec: Math.round(sorted[i]!.timestampSec * 100) / 100 });
+    out.push({
+      fileName,
+      timestampSec: Math.round(sorted[i]!.timestampSec * 100) / 100,
+      sha256: createHash("sha256").update(buffers[i]!).digest("hex"),
+    });
   }
   return out;
 }

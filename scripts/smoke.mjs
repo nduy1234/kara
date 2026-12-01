@@ -1,4 +1,5 @@
 // End-to-end smoke test against a running server in Demo mode (no AI credentials).
+import { createHash } from "node:crypto";
 // Usage: BASE_URL=http://localhost:3000 node scripts/smoke.mjs
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 let failures = 0;
@@ -215,9 +216,83 @@ if (human) {
   check((await patch(human.id, { status: "visually_verified", reason: "Checked in person", acknowledgeSafety: true })).status === 200, "inspector can visually verify a task that requires human review");
 }
 
+// ---------- Living inspection record [audit-journal-history] ----------
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+// Immutable verification history: decisions are appended, the original result stays.
+const vAfter = (await json(`/api/defects/${defectId}`)).body.data.verifications.find((x) => x.id === V.id);
+check(vAfter.outcome === V.outcome && vAfter.verdict === V.verdict && vAfter.decisions.length === 1 && vAfter.decisions[0].outcome === "visually_verified", "a decision is appended; the original verification result is not overwritten [audit-journal-history 3.1]");
+check((await json(`/api/verifications/${V.id}/override`, json2("POST", { verdict: "not_fixed", reason: "Second look: gap at the top edge" }))).status === 200, "a second decision can be recorded");
+check((await json(`/api/defects/${defectId}`)).body.data.defect.status === "unresolved", "deciding not fixed marks the task Unresolved");
+check((await json(`/api/verifications/${V.id}/override`, json2("POST", { verdict: "verified", reason: "Gap sealed, rechecked", acknowledgeSafety: true }))).status === 200, "and a third");
+const vHist = (await json(`/api/defects/${defectId}`)).body.data.verifications.find((x) => x.id === V.id);
+check(vHist.decisions.length === 3 && vHist.outcome === V.outcome && vHist.reasoning === V.reasoning && vHist.decisions.map((d) => d.verdict).join() === "verified,not_fixed,verified", "every decision is kept in order next to the original result");
+
+// Re-analysis supersedes instead of deleting.
+const insp2 = (await json("/api/inspections", { method: "POST", body: upload({ title: "Smoke re-analysis", projectId, location: "Level 2", durationSec: 60 }, { frames: [3, 9, 17, 26, 35, 44, 52] }) })).body.data;
+await json(`/api/inspections/${insp2.id}/analyze`, { method: "POST" });
+const firstRun = (await json(`/api/inspections/${insp2.id}`)).body.data.defects;
+const rerun = await json(`/api/inspections/${insp2.id}/analyze`, { method: "POST" });
+const afterRerun = (await json(`/api/inspections/${insp2.id}`)).body.data;
+check(rerun.status === 200 && afterRerun.inspection.analyses.length === 2, "each analysis run is kept on the inspection [audit-journal-history 4.2]");
+check(firstRun.every((d) => afterRerun.defects.some((x) => x.id === d.id && x.supersededAt && x.status === "dismissed")), "re-analysis keeps earlier findings and marks them superseded [audit-journal-history 4.3]");
+check((await json(`/api/audit?inspectionId=${insp2.id}&kind=processing`)).body.data.filter((e) => e.action === "task.superseded").length === firstRun.length, "each superseded task is journaled");
+
+// Final inspection status: close every current task, then reopen one.
+const current = afterRerun.defects.filter((d) => !d.supersededAt);
+for (const d of current) await patch(d.id, { status: "dismissed", reason: "Not a defect on review" });
+const closed = (await json(`/api/audit?inspectionId=${insp2.id}&kind=final_status`)).body.data;
+check(closed.some((e) => e.action === "inspection.closed" && /Final inspection status/.test(e.message)), "closing every task records the final inspection status [audit-journal-history 5.2]");
+await patch(current[0].id, { status: "awaiting_review" });
+check((await json(`/api/audit?inspectionId=${insp2.id}&kind=final_status`)).body.data.some((e) => e.action === "inspection.reopened"), "reopening a task records that the inspection reopened");
+
+// Hash chain, recomputed here independently of the server.
+const journal = (await json("/api/audit?order=asc&limit=5000")).body.data;
+const canonical = (e) => JSON.stringify([e.seq, e.id, e.at, e.actor, e.action, e.kind, e.entityType, e.entityId, e.projectId, e.inspectionId, e.defectId, e.contractorId, e.message, e.media.map((m) => [m.fileName, m.label, m.sha256 ?? null])]);
+let prevHash = "0".repeat(64);
+let chainOk = true;
+for (let i = 0; i < journal.length; i++) {
+  const e = journal[i];
+  if (e.seq !== i + 1 || e.prevHash !== prevHash || sha(prevHash + canonical(e)) !== e.hash) { chainOk = false; console.log(`  chain broken at #${i + 1} ${e.action}`); break; }
+  prevHash = e.hash;
+}
+check(chainOk && journal.length > 50, `journal hash chain verifies independently (${journal.length} events) [audit-journal-history 2.3]`);
+const integrity = (await json("/api/journal/integrity")).body.data;
+check(integrity.ok && integrity.count === journal.length && integrity.headHash === prevHash, "integrity endpoint agrees with the independent check [audit-journal-history 2.4]");
+
+// Every event is linked and categorized; the project record covers every requested event type.
+const projectEvents = (await json(`/api/audit?projectId=${projectId}&limit=5000`)).body.data;
+check(projectEvents.length > 0 && projectEvents.every((e) => e.projectId === projectId), "project filter returns only that project's events [audit-journal-history 3.2]");
+const kinds = new Set(projectEvents.map((e) => e.kind));
+const wanted = ["video_upload", "processing", "defect_detected", "evidence", "ai_recommendation", "human_approval", "assignment", "contractor_update", "follow_up_upload", "verification_result", "unresolved", "final_status"];
+check(wanted.every((k) => kinds.has(k)), `project record covers every event type (missing: ${wanted.filter((k) => !kinds.has(k)).join(", ") || "none"}) [audit-journal-history 1.1]`);
+const evidenceEvent = projectEvents.find((e) => e.kind === "evidence" && e.defectId === defects[0].id);
+const frameRef = created.body.data.frames.find((f) => f.fileName === defects[0].evidenceImage);
+check(evidenceEvent?.media[0]?.fileName === defects[0].evidenceImage && evidenceEvent.media[0].sha256 === frameRef.sha256 && frameRef.sha256 === sha(new Uint8Array(await (await fetch(`${BASE}/api/media/${frameRef.fileName}`)).arrayBuffer())), "original evidence is journaled with the frame's SHA-256, which matches the stored file [audit-journal-history 1.4]");
+check((await json(`/api/audit?defectId=${defectId}&limit=5000`)).body.data.every((e) => e.defectId === defectId), "defect filter");
+check((await json(`/api/audit?contractorId=${contractorId}&limit=5000`)).body.data.every((e) => e.contractorId === contractorId), "contractor filter");
+check((await json("/api/audit?kind=verification_result&limit=5000")).body.data.every((e) => e.kind === "verification_result"), "event type filter");
+check((await json(`/api/audit?status=visually_verified&limit=5000`)).body.data.every((e) => e.defectId), "status filter returns only task events");
+check((await json("/api/audit?from=2999-01-01")).body.data.length === 0 && (await json("/api/audit?from=2000-01-01&to=2999-12-31&limit=5000")).body.data.length === journal.length, "date range filter");
+check((await json("/api/audit?q=guardrail&limit=5000")).body.data.every((e) => /guardrail/i.test(e.message) || /guardrail/i.test(e.actor)), "text search");
+
+// PDF reports.
+const rep = await fetch(`${BASE}/api/projects/${projectId}/report`, { method: "POST" });
+const pdf = new Uint8Array(await rep.arrayBuffer());
+const pdfText = Buffer.from(pdf).toString("latin1");
+check(rep.status === 200 && rep.headers.get("content-type") === "application/pdf" && pdfText.startsWith("%PDF-") && pdfText.trimEnd().endsWith("%%EOF") && pdf.length > 5000, `project PDF report downloads (${Math.round(pdf.length / 1024)} KB) [audit-journal-history 6.1]`);
+check(rep.headers.get("x-report-sha256") === sha(pdf), "report SHA-256 header matches the file");
+const repEvent = (await json(`/api/audit?projectId=${projectId}&kind=report`)).body.data[0];
+check(repEvent?.action === "report.generated" && repEvent.message.includes(sha(pdf)) && repEvent.message.includes(rep.headers.get("x-report-id")), "report generation and its SHA-256 are journaled [audit-journal-history 6.4]");
+const irep = await fetch(`${BASE}/api/inspections/${inspectionId}/report`, { method: "POST" });
+check(irep.status === 200 && Buffer.from(await irep.arrayBuffer()).toString("latin1").startsWith("%PDF-"), "inspection PDF report downloads");
+check((await fetch(`${BASE}/api/projects/${projectId}/report`)).status === 405, "reports are not generated by GET");
+check((await fetch(`${BASE}/api/projects/00000000-0000-4000-8000-000000000000/report`, { method: "POST" })).status === 404, "unknown project report is 404");
+const csvJ = await fetch(`${BASE}/api/journal/export?projectId=${projectId}`);
+check(csvJ.status === 200 && (await csvJ.text()).startsWith("Seq,Time (UTC),Category,Action,Actor"), "journal CSV export with hashes");
+
 const audit = await json("/api/audit");
 const actions = new Set(audit.body.data.map((e) => e.action));
-for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.detected", "task.created", "task.approved", "task.note_added", "coordinator.suggestion_applied", "defect.updated", "verification.started", "verification.completed", "verification.approved"]) {
+for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.detected", "evidence.recorded", "task.created", "task.approved", "task.note_added", "coordinator.suggestion_applied", "defect.updated", "verification.started", "verification.completed", "verification.approved", "verification.overridden", "defect.unresolved", "task.superseded", "inspection.closed", "report.generated"]) {
   check(actions.has(a), `audit journal records ${a} [audit-journal-history 1.1]`);
 }
 
@@ -238,7 +313,7 @@ const csv = await fetch(`${BASE}/api/punch-list/export?category=${defects[0].cat
 const csvText = await csv.text();
 check(csv.status === 200 && csvText.startsWith("ID,Project ID,Project,Inspection ID,Title,Category") && csvText.includes("/api/media/"), "punch list CSV export with evidence and category filter [punch-list-coordination 2.1]");
 
-for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", "/defects?all=1", `/defects?category=${defects[0].category}`, `/defects/${defectId}`, "/punch-list", "/punch-list?sort=due", "/punch-list?status=requires_human_review", "/coordinator", "/contractors", "/verification", `/verification?defect=${defectId}`, "/audit", "/audit?type=defect", "/settings", "/does-not-exist"]) {
+for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", "/defects?all=1", `/defects?category=${defects[0].category}`, `/defects/${defectId}`, "/punch-list", "/punch-list?sort=due", "/punch-list?status=requires_human_review", "/coordinator", "/contractors", "/verification", `/verification?defect=${defectId}`, "/audit", "/audit?kind=human_approval", `/audit?projectId=${projectId}&order=asc`, "/audit?from=2000-01-01&to=2999-12-31&q=crack", `/audit?contractorId=${contractorId}`, "/projects", `/projects/${projectId}`, `/projects/${projectId}?kind=verification_result`, "/settings", "/does-not-exist"]) {
   const res = await fetch(BASE + page);
   const expected = page === "/does-not-exist" ? 404 : 200;
   check(res.status === expected, `page ${page} returns ${expected}`);

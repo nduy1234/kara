@@ -1,6 +1,9 @@
 import { normalizeCategory } from "@/lib/domain/schemas";
 import { openLoad, recommendPriority, suggestContractor, suggestTrade } from "@/lib/domain/coordinator";
-import type { Database, DefectCategory, DefectStatus } from "@/lib/domain/types";
+import { kindFor } from "@/lib/domain/journal";
+import type { AuditEvent, Database, DefectCategory, DefectStatus, VerificationDecision } from "@/lib/domain/types";
+import { decideOutcome, outcomeForVerdict } from "@/lib/domain/verification";
+import { appendEvent, linksFor, rechain } from "./journal-chain";
 import { DEFAULT_SETTINGS } from "./defaults";
 
 /** v2 statuses → repair task statuses. */
@@ -66,8 +69,8 @@ export function migrate(input: unknown): Database {
     v.limitations ??= [];
     v.safetyCritical ??= false;
     v.requiresHumanApproval ??= false;
-    const verdict = v.override?.verdict ?? v.verdict;
-    v.outcome ??= verdict === "verified" ? "visually_verified" : verdict === "not_fixed" ? "unresolved" : "human_review_required";
+    const legacyVerdict = (v as typeof v & { override?: { verdict: string } | null }).override?.verdict ?? v.verdict;
+    v.outcome ??= legacyVerdict === "verified" ? "visually_verified" : legacyVerdict === "not_fixed" ? "unresolved" : "human_review_required";
     v.outcomeReasons ??= ["Recorded before structured verification was introduced."];
   }
   const load = openLoad(db.defects);
@@ -90,6 +93,64 @@ export function migrate(input: unknown): Database {
   for (const e of db.audit) {
     if (e.actor === "Demo AI") e.actor = "Demo mode";
   }
-  db.version = 4;
+
+  // v5: append-only verification decisions, analysis history, journal links and hash chain.
+  const fromVersion = db.version ?? 1;
+  let convertedDecisions = 0;
+  for (const i of db.inspections) {
+    i.closedAt ??= null;
+    i.analyses ??=
+      i.analyzedAt && i.provider
+        ? [{ at: i.analyzedAt, provider: i.provider, model: i.model ?? "", summary: i.summary ?? "", findings: db.defects.filter((d) => d.inspectionId === i.id).length, frames: i.frames.length }]
+        : [];
+  }
+  for (const v of db.verifications) {
+    const legacy = (v as typeof v & { override?: { verdict: VerificationDecision["verdict"]; reason: string; at: string } | null }).override;
+    if (v.decisions === undefined) {
+      v.decisions = [];
+      if (legacy) {
+        // v4 overwrote the outcome on override; restore the original from the stored provider result.
+        const original = decideOutcome(v, { threshold: db.settings.confidenceThreshold, safetyCritical: v.safetyCritical });
+        v.outcome = original.outcome;
+        v.requiresHumanApproval = original.requiresHumanApproval;
+        v.decisions.push({
+          id: `migrated-${v.id}`,
+          at: legacy.at,
+          actor: "Lead Inspector",
+          verdict: legacy.verdict,
+          outcome: outcomeForVerdict(legacy.verdict),
+          reason: legacy.reason,
+          kind: legacy.verdict === v.verdict ? "approval" : "override",
+          acknowledgedSafety: v.safetyCritical && legacy.verdict === "verified",
+        });
+        convertedDecisions++;
+      }
+    }
+    delete (v as { override?: unknown }).override;
+  }
+  const firstUnchained = db.audit.findIndex((e) => !e.hash);
+  if (firstUnchained >= 0) {
+    for (const e of db.audit.slice(firstUnchained) as AuditEvent[]) {
+      e.kind ??= kindFor(e.action, e.message);
+      e.media ??= [];
+      const links = linksFor(db, e.entityType, e.entityId);
+      e.projectId ??= links.projectId;
+      e.inspectionId ??= links.inspectionId;
+      e.defectId ??= links.defectId;
+      e.contractorId ??= links.contractorId;
+    }
+    rechain(db.audit, firstUnchained);
+  }
+  if (fromVersion < 5 && db.audit.length > 0) {
+    appendEvent(db, {
+      action: "system.migrated",
+      entityType: "settings",
+      entityId: "settings",
+      actor: "System",
+      message: `Data migrated from v${fromVersion} to v5: journal hash-chained (${db.audit.length} events), ${convertedDecisions} verification override${convertedDecisions === 1 ? "" : "s"} converted to decision records.`,
+    });
+  }
+
+  db.version = 5;
   return db;
 }

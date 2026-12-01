@@ -17,7 +17,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      # Bootstrap run: resolves the new pdf-lib dependency into package-lock.json. Switch back to `npm ci` once the lockfile is committed.
+      - run: npm install --no-audit --no-fund && mkdir -p bootstrap && cp package-lock.json bootstrap/
       - run: npm run build
       - run: npm run typecheck
       - name: End-to-end smoke test (Demo AI)
@@ -27,23 +28,42 @@ jobs:
           npm start -- -p 3000 > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:3000/api/projects > /dev/null && break; sleep 1; done
           node scripts/smoke.mjs || (cat server.log; exit 1)
-      - name: Browser check and screenshots (real video)
+      - name: Independent journal verification (and tamper detection)
+        env:
+          DB: ${{ runner.temp }}/phantominspect-data/db.json
+        run: |
+          node scripts/verify-journal.mjs "$DB"
+          node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync(process.argv[1]));d.audit[4].message+=" (edited)";fs.writeFileSync("tampered.json",JSON.stringify(d))' "$DB"
+          if node scripts/verify-journal.mjs tampered.json; then echo "Tampering was not detected"; exit 1; else echo "Tampering detected as expected"; fi
+      - name: Browser check, screenshots, and PDF report (real video)
         env:
           DATA_DIR: ${{ runner.temp }}/phantominspect-ui
         run: |
-          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg poppler-utils > /dev/null
           ffmpeg -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=24:duration=45" -c:v libvpx -b:v 1M walk.webm
           ffmpeg -loglevel error -f lavfi -i "smptebars=size=1280x720:rate=24:duration=12" -c:v libvpx -b:v 1M follow.webm
           ffmpeg -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 photo1.png
           ffmpeg -loglevel error -f lavfi -i "smptehdbars=size=1280x720" -frames:v 1 photo2.png
           npm install --no-save --no-audit --no-fund playwright
           npx playwright install --with-deps chromium > /dev/null
+          node scripts/rasterize-samples.mjs && mkdir -p bootstrap/samples && cp public/samples/*.jpg bootstrap/samples/
           npm start -- -p 3001 > ui-server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:3001/api/projects > /dev/null && break; sleep 1; done
           BASE_URL=http://localhost:3001 node scripts/screenshots.mjs || (cat ui-server.log; exit 1)
+          pdfinfo screenshots/project-report.pdf
+          pdftotext -layout screenshots/project-report.pdf report.txt
+          for section in "Project inspection record" "FINAL INSPECTION STATUS" "Project information" "Inspection summary" "Detected defects and repairs" "Recommended repair" "Repair verification" "Outstanding issues" "Inspection journal" "Not a code, safety, or inspection certification"; do
+            grep -q "$section" report.txt || { echo "Report is missing: $section"; exit 1; }
+          done
+          images=$(pdfimages -list screenshots/project-report.pdf | tail -n +3 | wc -l)
+          echo "embedded images: $images"
+          [ "$images" -ge 3 ] || { echo "Expected evidence images in the report"; exit 1; }
+          pdftoppm -png -r 60 -f 1 -l 5 screenshots/project-report.pdf screenshots/report-page
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots
-          path: screenshots/
+          path: |
+            screenshots/
+            bootstrap/
           if-no-files-found: ignore

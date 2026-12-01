@@ -142,7 +142,7 @@ export default async function DashboardPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Projects" description="Open risk and progress by project" />
+          <CardHeader title="Projects" description="Open risk and progress by project" action={<CardLink href="/projects">Project records</CardLink>} />
           {d.projects.length === 0 ? (
             <EmptyState title="No projects yet" />
           ) : (
@@ -163,7 +163,7 @@ export default async function DashboardPage() {
                     return (
                       <tr key={p.id} className="transition-colors hover:bg-white/[0.03]">
                         <td className="px-5 py-3">
-                          <Link href={`/punch-list?projectId=${p.id}`} className="font-medium text-white hover:text-volt-200">{p.name}</Link>
+                          <Link href={`/projects/${p.id}`} className="font-medium text-white hover:text-volt-200">{p.name}</Link>
                           <p className="text-xs text-slate-400">{p.address} · last walk {formatDate(p.lastInspection)}</p>
                         </td>
                         <td className="px-3 py-3 text-slate-300 tabular-nums">{p.inspections}</td>
@@ -225,7 +225,7 @@ export default async function DashboardPage() {
           </ul>
         </Card>
         <Card>
-          <CardHeader title="Recent activity" action={<CardLink href="/audit">Audit journal</CardLink>} />
+          <CardHeader title="Recent activity" action={<CardLink href="/audit">Inspection journal</CardLink>} />
           <CardBody>
             <ActivityFeed events={d.recentAudit} />
           </CardBody>

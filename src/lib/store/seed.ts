@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { suggestDueDate } from "@/lib/domain/coordinator";
-import type { AuditEvent, Database, Defect, DefectCategory, DefectStatus, Priority, Severity, Verification } from "@/lib/domain/types";
+import type { Database, Defect, DefectCategory, DefectStatus, JournalMedia, Priority, Severity, Verification } from "@/lib/domain/types";
+import { appendEvent, rechain } from "./journal-chain";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { AFTER_ILLUSTRATION, SAMPLE_ILLUSTRATION } from "./migrate";
 
@@ -153,25 +154,13 @@ export function createSeedDatabase(): Database {
       safetyCritical: false,
       provider: "demo",
       model: "demo-v2",
-      override: null,
+      decisions: [],
       createdAt: daysAgo(2),
     },
   ];
 
-  const audit: AuditEvent[] = [
-    {
-      id: randomUUID(),
-      at: daysAgo(6),
-      actor: "System",
-      action: "seed.created",
-      entityType: "inspection",
-      entityId: inspection,
-      message: `Sample inspection and ${defects.length} sample repair tasks loaded for demonstration. Sample images are illustrations, not real footage.`,
-    },
-  ];
-
-  return {
-    version: 4,
+  const db: Database = {
+    version: 5,
     projects: [
       { id: projectA, name: "Harbor View Residences", address: "1200 Harbor Blvd, Oakland, CA", createdAt: daysAgo(30) },
       { id: projectB, name: "Mission Bay Medical Office", address: "455 Channel St, San Francisco, CA", createdAt: daysAgo(20) },
@@ -200,11 +189,57 @@ export function createSeedDatabase(): Database {
         createdAt: daysAgo(6),
         analyzedAt: daysAgo(6),
         isSample: true,
+        analyses: [{ at: daysAgo(6), provider: "demo", model: "demo-v2", summary: "Sample data with illustrated evidence. Not produced by AI analysis.", findings: defects.length, frames: 0 }],
+        closedAt: null,
       },
     ],
     defects,
     verifications,
-    audit,
+    audit: [],
     settings: DEFAULT_SETTINGS,
   };
+  seedJournal(db, inspection);
+  return db;
+}
+
+/**
+ * A chained, clearly labeled sample history so the journal and reports have content on first
+ * run. Every event's actor is "Sample data".
+ */
+function seedJournal(db: Database, inspectionId: string) {
+  const actor = "Sample data";
+  const at = (days: number) => daysAgo(days);
+  const ev = (days: number, action: string, entityType: "inspection" | "defect" | "verification", entityId: string, message: string, media: JournalMedia[] = []) =>
+    appendEvent(db, { at: at(days), actor, action, entityType, entityId, message: `Sample: ${message}`, media });
+  const contractor = (id: string | null) => db.contractors.find((c) => c.id === id);
+
+  ev(6.2, "inspection.uploaded", "inspection", inspectionId, "Level 3 walkthrough recorded. Sample data has no video; evidence images are illustrations.");
+  ev(6.1, "inspection.analyzed", "inspection", inspectionId, `${db.defects.length} sample findings loaded. Not produced by AI analysis.`);
+  for (const d of db.defects) {
+    ev(6, "defect.detected", "defect", d.id, `"${d.title}" (${d.severity}, ${Math.round(d.confidence * 100)}% confidence) at ${Math.round(d.timestampSec)}s.`);
+    ev(6, "evidence.recorded", "defect", d.id, `Original evidence for "${d.title}" (sample illustration).`, d.evidenceImage ? [{ fileName: d.evidenceImage, label: "Original evidence (sample)" }] : []);
+    ev(6, "task.created", "defect", d.id, `Recommended repair: ${d.recommendation} Suggested ${d.suggestedTrade}${contractor(d.suggestedContractorId) ? ` · ${contractor(d.suggestedContractorId)!.company}` : ""}.`);
+  }
+  for (const d of db.defects.filter((x) => x.contractorId)) {
+    const c = contractor(d.contractorId)!;
+    ev(5, "task.approved", "defect", d.id, `Approved "${d.title}" and assigned to ${c.name} (${c.company}), due ${d.dueDate}.`);
+  }
+  const overspray = db.defects.find((d) => d.status === "visually_verified");
+  const v = db.verifications[0];
+  if (overspray && v) {
+    ev(3.5, "defect.updated", "defect", overspray.id, `"${overspray.title}": status Assigned → In progress.`);
+    ev(2.3, "defect.updated", "defect", overspray.id, `"${overspray.title}": status In progress → Repair submitted.`);
+    ev(2.1, "verification.started", "defect", overspray.id, `Follow-up sample evidence uploaded for "${overspray.title}".`, v.frames.map((f) => ({ fileName: f.fileName, label: "Follow-up (sample)" })));
+    ev(2, "verification.completed", "verification", v.id, `Simulated comparison for "${overspray.title}": Visually verified (90% confidence). Not AI analysis.`, [
+      ...(v.before ? [{ fileName: v.before.fileName, label: "Original (sample)" }] : []),
+      { fileName: v.frames[0]!.fileName, label: "Follow-up (sample)" },
+    ]);
+  }
+  for (const d of db.defects.filter((x) => x.status === "repair_submitted")) {
+    ev(2.8, "defect.updated", "defect", d.id, `"${d.title}": status Assigned → In progress.`);
+    ev(1, "defect.updated", "defect", d.id, `"${d.title}": status In progress → Repair submitted.`);
+  }
+  // Keep the chain in time order.
+  db.audit.sort((a, b) => a.at.localeCompare(b.at));
+  rechain(db.audit);
 }

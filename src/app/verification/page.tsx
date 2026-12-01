@@ -14,7 +14,7 @@ import { VerificationDisclaimer } from "@/components/verification/disclaimer";
 import { HumanDecision } from "@/components/verification/human-decision";
 import { VerificationResult } from "@/components/verification/verification-result";
 import { DEFECT_STATUS_LABEL, VERIFIABLE_STATUSES } from "@/lib/domain/status";
-import { OUTCOME_LABEL, type VerificationOutcome } from "@/lib/domain/types";
+import { awaitingApproval, effectiveOutcome, OUTCOME_LABEL, type VerificationOutcome } from "@/lib/domain/types";
 import { isSafetyCritical } from "@/lib/domain/verification";
 import { evidencePath } from "@/lib/media";
 import { outcomeMessage } from "@/lib/phantom";
@@ -151,10 +151,10 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                 <div className="space-y-6">
                   <PhantomCallout
                     compact
-                    message={outcomeMessage(v?.outcome ?? null, {
-                      isDemo: v?.provider === "demo" && !v.override,
+                    message={outcomeMessage(v ? effectiveOutcome(v) : null, {
+                      isDemo: v?.provider === "demo" && v.decisions.length === 0,
                       safetyCritical: v?.safetyCritical,
-                      pendingApproval: v?.requiresHumanApproval,
+                      pendingApproval: v ? awaitingApproval(v) : false,
                       location: d.location,
                     })}
                   />
@@ -190,8 +190,8 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       <li key={h.id}>
                         <Link href={`/verification?defect=${d.id}&v=${h.id}`} aria-current={h.id === v?.id ? "true" : undefined} className={cn("flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]", h.id === v?.id && "bg-white/[0.03]")}>
                           <span className="font-mono text-xs text-slate-500">#{history.length - i}</span>
-                          <Badge tone={OUTCOME_TONE[h.outcome]} dot>{OUTCOME_LABEL[h.outcome]}</Badge>
-                          {h.override && <Badge tone="violet">Human decision</Badge>}
+                          <Badge tone={OUTCOME_TONE[effectiveOutcome(h)]} dot>{OUTCOME_LABEL[effectiveOutcome(h)]}</Badge>
+                          {h.decisions.length > 0 && <Badge tone="violet">{h.decisions.length} human decision{h.decisions.length === 1 ? "" : "s"} · original {OUTCOME_LABEL[h.outcome].toLowerCase()}</Badge>}
                           <span className="text-xs text-slate-400">{percent(h.confidence)} · {h.frames.length} image{h.frames.length === 1 ? "" : "s"} · {h.provider === "demo" ? "Demo mode" : h.model}</span>
                           <span className="ml-auto text-xs text-slate-400">{formatDateTime(h.createdAt)}</span>
                         </Link>
@@ -215,7 +215,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
               <li key={r.id}>
                 <Link href={rd ? `/verification?defect=${rd.id}&v=${r.id}` : "/verification"} className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4">
                   <span className="flex shrink-0 items-center gap-2">
-                    <Badge tone={OUTCOME_TONE[r.outcome]} dot>{OUTCOME_LABEL[r.outcome]}</Badge>
+                    <Badge tone={OUTCOME_TONE[effectiveOutcome(r)]} dot>{OUTCOME_LABEL[effectiveOutcome(r)]}</Badge>
                     {r.provider === "demo" && <Badge tone="amber">Demo</Badge>}
                   </span>
                   <span className="min-w-0 flex-1">

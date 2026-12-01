@@ -1,15 +1,19 @@
 import type { NextRequest } from "next/server";
-import { z } from "zod";
 import { ok, route } from "@/lib/http";
 import { listAudit } from "@/lib/services/audit";
+import { parseJournalFilter, queryJournal } from "@/lib/services/journal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Read-only audit journal [audit-journal-history 2.1: no write endpoints exist]. */
+/**
+ * Read-only journal [audit-journal-history 2.1, 3]. Filters: projectId, inspectionId, defectId,
+ * contractorId, kind, status, from, to, q, order, limit. `entityId` is kept for older callers.
+ */
 export const GET = route(async (req: NextRequest) => {
   const sp = req.nextUrl.searchParams;
-  const entityId = z.string().uuid().optional().parse(sp.get("entityId") || undefined);
-  const limit = z.coerce.number().int().min(1).max(1000).optional().parse(sp.get("limit") || undefined);
-  return ok(await listAudit({ entityId, limit }));
+  const entityId = sp.get("entityId");
+  if (entityId) return ok(await listAudit({ entityId }));
+  const filter = parseJournalFilter((k) => sp.get(k) ?? undefined, { limit: 1000 });
+  return ok((await queryJournal(filter)).events);
 });

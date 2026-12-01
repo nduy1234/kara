@@ -83,12 +83,16 @@ export interface VideoRef {
   mimeType: string;
   sizeBytes: number;
   durationSec: number | null;
+  /** SHA-256 of the stored file, recorded at upload. */
+  sha256?: string;
 }
 
 /** A still frame extracted from a video, stored as `<uuid>.jpg`. */
 export interface FrameRef {
   fileName: string;
   timestampSec: number;
+  /** SHA-256 of the stored file, recorded at upload for traceability. */
+  sha256?: string;
 }
 
 export interface Project {
@@ -124,6 +128,19 @@ export interface Inspection {
   createdAt: string;
   analyzedAt: string | null;
   isSample: boolean;
+  /** Every analysis run, oldest first. Append-only; `summary` mirrors the latest run. */
+  analyses: AnalysisRun[];
+  /** Set when every repair task from this inspection is visually verified or dismissed. */
+  closedAt: string | null;
+}
+
+export interface AnalysisRun {
+  at: string;
+  provider: ProviderName;
+  model: string;
+  summary: string;
+  findings: number;
+  frames: number;
 }
 
 export interface Defect {
@@ -155,15 +172,24 @@ export interface Defect {
   notes: TaskNote[];
   /** Evidence image: a frame file name in uploads, or `samples/<name>.svg` for seeded sample data. */
   evidenceImage: string | null;
+  /** Set when a later analysis of the same inspection replaced this unreviewed task. */
+  supersededAt?: string | null;
   detectedAt: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface VerificationOverride {
-  verdict: Verdict;
-  reason: string;
+/** A human decision on a verification. Appended, never edited [audit-journal-history 3]. */
+export interface VerificationDecision {
+  id: string;
   at: string;
+  actor: string;
+  verdict: Verdict;
+  outcome: VerificationOutcome;
+  reason: string;
+  /** "approval" when the person agreed with the provider verdict, otherwise "override". */
+  kind: "approval" | "override";
+  acknowledgedSafety: boolean;
 }
 
 /** The three verification outcomes [repair-verification 3]. */
@@ -215,7 +241,8 @@ export interface Verification {
   safetyCritical: boolean;
   provider: ProviderName;
   model: string;
-  override: VerificationOverride | null;
+  /** Human decisions, oldest first. The provider result above never changes. */
+  decisions: VerificationDecision[];
   createdAt: string;
 }
 
@@ -227,14 +254,74 @@ export type AuditEntityType =
   | "verification"
   | "settings";
 
+/** Journal categories shown and filtered in the inspection record [audit-journal-history 1]. */
+export const JOURNAL_KINDS = [
+  "video_upload",
+  "processing",
+  "defect_detected",
+  "evidence",
+  "ai_recommendation",
+  "human_approval",
+  "assignment",
+  "contractor_update",
+  "task_update",
+  "note",
+  "follow_up_upload",
+  "verification_result",
+  "unresolved",
+  "final_status",
+  "report",
+  "admin",
+] as const;
+export type JournalKind = (typeof JOURNAL_KINDS)[number];
+
+export const JOURNAL_KIND_LABEL: Record<JournalKind, string> = {
+  video_upload: "Video upload",
+  processing: "Inspection processing",
+  defect_detected: "Defect detected",
+  evidence: "Original evidence",
+  ai_recommendation: "AI recommendation",
+  human_approval: "Human approval",
+  assignment: "Repair assignment",
+  contractor_update: "Contractor update",
+  task_update: "Task update",
+  note: "Note",
+  follow_up_upload: "Follow-up upload",
+  verification_result: "Verification result",
+  unresolved: "Unresolved defect",
+  final_status: "Final inspection status",
+  report: "Report",
+  admin: "Administration",
+};
+
+export interface JournalMedia {
+  fileName: string;
+  label: string;
+  sha256?: string;
+}
+
+/**
+ * One journal entry. Append-only and hash-chained: `hash = SHA-256(prevHash + canonical(event))`
+ * [audit-journal-history 2].
+ */
 export interface AuditEvent {
+  /** 1-based position in the journal. */
+  seq: number;
   id: string;
   at: string;
   actor: string;
   action: string;
+  kind: JournalKind;
   entityType: AuditEntityType;
   entityId: string;
+  projectId: string | null;
+  inspectionId: string | null;
+  defectId: string | null;
+  contractorId: string | null;
   message: string;
+  media: JournalMedia[];
+  prevHash: string;
+  hash: string;
 }
 
 export interface Settings {
@@ -249,7 +336,7 @@ export interface Settings {
 }
 
 export interface Database {
-  version: 4;
+  version: 5;
   projects: Project[];
   contractors: Contractor[];
   inspections: Inspection[];
@@ -259,9 +346,23 @@ export interface Database {
   settings: Settings;
 }
 
-/** Effective verdict after any manual override. */
-export function effectiveVerdict(v: Verification): Verdict {
-  return v.override?.verdict ?? v.verdict;
+export function latestDecision(v: Pick<Verification, "decisions">): VerificationDecision | null {
+  return v.decisions.at(-1) ?? null;
+}
+
+/** Verdict after the latest human decision, if any. */
+export function effectiveVerdict(v: Pick<Verification, "decisions" | "verdict">): Verdict {
+  return latestDecision(v)?.verdict ?? v.verdict;
+}
+
+/** Outcome after the latest human decision, if any. The original outcome stays on the record. */
+export function effectiveOutcome(v: Pick<Verification, "decisions" | "outcome">): VerificationOutcome {
+  return latestDecision(v)?.outcome ?? v.outcome;
+}
+
+/** True while a safety-critical result still waits for a person's approval. */
+export function awaitingApproval(v: Pick<Verification, "decisions" | "requiresHumanApproval">): boolean {
+  return v.requiresHumanApproval && v.decisions.length === 0;
 }
 
 /** Frame limits shared by the browser extractor and server validation. */

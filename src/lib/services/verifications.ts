@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { providerActor, resolveProvider } from "@/lib/ai/provider";
 import { DEFECT_STATUS_LABEL, statusAfterOverride, VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import type { VerificationResult } from "@/lib/domain/schemas";
-import { FRAME_LIMITS, OUTCOME_LABEL, type FrameRef, type Verdict, type Verification, type VideoRef } from "@/lib/domain/types";
+import { FRAME_LIMITS, OUTCOME_LABEL, type FrameRef, type Verdict, type Verification, type VerificationDecision, type VideoRef } from "@/lib/domain/types";
 import { complianceLanguageWarning, decideOutcome, isSafetyCritical, outcomeForVerdict } from "@/lib/domain/verification";
 import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
@@ -12,6 +12,7 @@ import { AFTER_ILLUSTRATION } from "@/lib/store/migrate";
 import { humanize } from "@/lib/utils";
 import { DEMO_ACTOR, recordAudit } from "./audit";
 import { listDefects } from "./defects";
+import { afterStatusChange, frameMedia, shortHash } from "./record";
 
 export type FollowUpEvidence =
   | { kind: "video"; file: File; frames: FrameUpload[]; durationSec: number | null }
@@ -63,7 +64,8 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
       action: "verification.started",
       entityType: "defect",
       entityId: defectId,
-      message: `Uploaded follow-up ${evidence.kind === "sample" ? "sample evidence" : evidence.kind} for "${t.title}" (${frames.length} image${frames.length === 1 ? "" : "s"}). Status ${DEFECT_STATUS_LABEL[previousStatus]} → ${DEFECT_STATUS_LABEL.verification_pending}.`,
+      message: `Uploaded follow-up ${evidence.kind === "sample" ? "sample evidence" : evidence.kind === "video" ? `video (SHA-256 ${shortHash(video?.sha256)}…)` : "photos"} for "${t.title}" (${frames.length} image${frames.length === 1 ? "" : "s"}, attempt ${previous.length + 1}). Status ${DEFECT_STATUS_LABEL[previousStatus]} → ${DEFECT_STATUS_LABEL.verification_pending}.`,
+      media: frames.slice(0, 4).map((f, i) => frameMedia(f, `Follow-up ${i + 1}`)),
     });
   });
 
@@ -123,21 +125,25 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
       safetyCritical,
       provider: provider.name,
       model: provider.model,
-      override: null,
+      decisions: [],
       createdAt: new Date().toISOString(),
     };
     m.verifications.push(verification);
+    const fromStatus = target.status;
     if (target.status === "verification_pending") {
       target.status = decision.status;
       target.updatedAt = verification.createdAt;
     }
+    const bestAfter = frames[Math.min(verification.bestAfterIndex, frames.length - 1)];
     recordAudit(m, {
       action: "verification.completed",
       entityType: "verification",
       entityId: verification.id,
       actor: providerActor(provider),
-      message: `${provider.isRealAI ? "Before/after comparison" : "Simulated comparison (Demo mode)"} for "${target.title}": ${OUTCOME_LABEL[decision.outcome]} (${humanize(result.verdict)}, ${Math.round(result.confidence * 100)}% confidence, ${frames.length} follow-up image${frames.length === 1 ? "" : "s"}). ${decision.reasons.join(" ")} Status → ${DEFECT_STATUS_LABEL[target.status]}.`,
+      message: `${provider.isRealAI ? "Before/after comparison" : "Simulated comparison (Demo mode)"} #${previous.length + 1} for "${target.title}": ${OUTCOME_LABEL[decision.outcome]} (${humanize(result.verdict)}, ${Math.round(result.confidence * 100)}% confidence, ${frames.length} follow-up image${frames.length === 1 ? "" : "s"}). ${decision.reasons.join(" ")} Status → ${DEFECT_STATUS_LABEL[target.status]}.`,
+      media: [...(before ? [frameMedia(before, "Original")] : []), ...(bestAfter ? [frameMedia(bestAfter, "Follow-up")] : [])],
     });
+    afterStatusChange(m, target, fromStatus, `verification #${previous.length + 1} found the defect still visible`);
     return verification;
   });
 }
@@ -159,28 +165,41 @@ export async function overrideVerification(id: string, verdict: Verdict, reason:
       throw new HttpError(400, "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.");
     }
     const approval = verdict === v.verdict;
-    v.override = { verdict, reason, at: new Date().toISOString() };
-    v.requiresHumanApproval = false;
-    v.outcome = outcomeForVerdict(verdict);
+    const at = new Date().toISOString();
+    const outcome = outcomeForVerdict(verdict);
+    // Decisions are appended; the provider result on the record is never changed.
+    const decision: VerificationDecision = {
+      id: randomUUID(),
+      at,
+      actor: DEMO_ACTOR,
+      verdict,
+      outcome,
+      reason,
+      kind: approval ? "approval" : "override",
+      acknowledgedSafety: acknowledgeSafety,
+    };
+    v.decisions.push(decision);
+    const from = defect.status;
     const next = statusAfterOverride(verdict);
     if (["verification_pending", "visually_verified", "unresolved", "requires_human_review", "repair_submitted"].includes(defect.status)) {
       defect.status = next;
-      defect.updatedAt = v.override.at;
+      defect.updatedAt = at;
     }
     defect.notes.push({
       id: randomUUID(),
-      at: v.override.at,
+      at,
       author: DEMO_ACTOR,
-      text: `${approval ? "Approved verification result" : "Overrode verification"}: ${OUTCOME_LABEL[v.outcome]}. ${reason}`,
+      text: `${approval ? "Approved verification result" : "Overrode verification"}: ${OUTCOME_LABEL[outcome]}. ${reason}`,
     });
     recordAudit(db, {
       action: approval ? "verification.approved" : "verification.overridden",
       entityType: "verification",
       entityId: v.id,
       message: approval
-        ? `Inspector approved the ${OUTCOME_LABEL[v.outcome].toLowerCase()} result for "${defect.title}"${v.safetyCritical ? " (safety-critical)" : ""}: ${reason}. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`
-        : `Inspector overrode verdict for "${defect.title}" (${humanize(v.verdict)} → ${humanize(verdict)}): ${reason}. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`,
+        ? `Inspector approved the ${OUTCOME_LABEL[outcome].toLowerCase()} result for "${defect.title}"${v.safetyCritical ? " (safety-critical, acknowledged)" : ""}: ${reason}. Original result kept: ${OUTCOME_LABEL[v.outcome]}. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`
+        : `Inspector overrode the result for "${defect.title}" (${OUTCOME_LABEL[v.outcome]} → ${OUTCOME_LABEL[outcome]}): ${reason}. Original result kept on record. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`,
     });
+    afterStatusChange(db, defect, from, "the inspector decided the defect is still present");
     return structuredClone(v);
   });
 }
