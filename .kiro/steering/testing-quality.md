@@ -13,13 +13,13 @@ Strategy: #[[file:.kiro/specs/security-privacy-testing/design.md]]
 2. `npm run format:check` (Prettier, config in `.prettierrc.json`; Markdown is not formatted)
 3. `npm run build` (Next.js production build, zero warnings expected)
 4. `npm run typecheck` (`tsc --noEmit`, strict; covers `tests/unit` too)
-5. `npm run test:unit` (Node's built-in `node:test`, see below) and `node --test tests/hooks/` (hook scripts)
+5. `npm run test:unit` (Node's built-in `node:test`, see below) and `npm run test:hooks` (hook scripts)
 6. `npm run check:specs` (every `_Requirements: X.Y_` exists and every criterion is covered) and `npm run check:kiro` (agents, hooks, steering, single write owner per file)
 7. End-to-end smoke: `npm start` with a temporary `DATA_DIR`, then `node scripts/smoke.mjs`
 8. Journal: `node scripts/verify-journal.mjs` on the smoke database must pass, and must fail on a tampered copy
 9. Browser check downloads a PDF report; `pdftotext` and `pdfimages` check its sections and evidence images
 
-`npm run check` runs steps 2, 4, 5 (unit), and 6 locally. The Kiro `validate-on-stop` hook runs the same checks on whatever the uncommitted changes touch.
+`npm run check` runs steps 2, 4, 5, and 6 locally. The Kiro `validate-on-stop` hook runs the same checks on whatever the uncommitted changes touch.
 
 Do not merge with a red CI. Do not skip or weaken a check to get green; fix the cause.
 

@@ -27,7 +27,7 @@ jobs:
       - name: Unit tests (node:test)
         run: npm run test:unit
       - name: Hook script tests
-        run: node --test tests/hooks/guard.test.mjs tests/hooks/validate.test.mjs
+        run: npm run test:hooks
       - name: Spec traceability and Kiro config
         run: |
           npm run check:specs

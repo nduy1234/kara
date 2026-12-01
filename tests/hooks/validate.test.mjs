@@ -1,6 +1,6 @@
 // Tests for the validate-on-stop and format-on-edit hook scripts, run in a throwaway git repo
 // that has the hook scripts but no node_modules.
-// Run: node --test tests/hooks/
+// Run: npm run test:hooks
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

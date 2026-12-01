@@ -1,5 +1,5 @@
 // Tests for the guard-protected-files hook: the rules, and the stdin/exit-code protocol Kiro uses.
-// Run: node --test tests/hooks/
+// Run: npm run test:hooks
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";

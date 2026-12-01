@@ -1,0 +1,5 @@
+# Formatting-only commits. Use with: git blame --ignore-revs-file .git-blame-ignore-revs
+# GitHub applies this file automatically in its blame view.
+
+# style: baseline Prettier format (no code changes)
+153df0aeaa1476218b33dea868f9a0f72511e643
