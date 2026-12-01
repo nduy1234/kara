@@ -95,4 +95,4 @@ The heatmap is computed in the browser from same-origin images and is display-on
 
 - Smoke: video result shape and stored evidence; status follows outcome; safety-critical never auto-verified; Demo rules for minor (verified), major first attempt (unresolved), safety-critical second attempt (human approval); acknowledgment required; latest-only decisions; single photo → human review; sample evidence refused for real inspections; journal entries.
 - Browser: video verification through the UI with stored frames; slider and change heatmap render; photo verification with two images; seeded sample evidence.
-- Planned unit tests: `decideOutcome` table, `isSafetyCritical`, `complianceLanguageWarning`, `validateVerification` clamping.
+- Unit tests: `decideOutcome` table, `isSafetyCritical`, `complianceLanguageWarning`, `validateVerification` clamping, Demo verification rules.

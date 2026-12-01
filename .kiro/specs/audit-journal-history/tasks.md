@@ -33,7 +33,7 @@
 - [x] 11. PDF reports for projects and inspections, journaled with SHA-256; rasterized sample images
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5_
 
-- [ ] 12. Unit tests for `assertAppendOnly`, `recordStatus`, `kindFor`, and `pdfSafe`
+- [x] 12. Unit tests for `assertAppendOnly`, `recordStatus`, `kindFor`, and `pdfSafe` (`tests/unit/integrity.test.ts`, `journal.test.ts`, `pdf.test.ts`)
   - _Requirements: 2.2, 5.1, 1.6_
 
 - [ ] 13. Anchor the head hash outside the database (for example, a signed daily digest) so a full rewrite of the file is also detectable

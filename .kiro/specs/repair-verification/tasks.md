@@ -30,7 +30,7 @@
 - [x] 10. `VerificationResult` and disclaimer on every result
   - _Requirements: 7.5, 8.1, 8.2, 8.3_
 
-- [ ] 11. Unit tests for `decideOutcome`, `isSafetyCritical`, `complianceLanguageWarning`, and `validateVerification`
+- [x] 11. Unit tests for `decideOutcome`, `isSafetyCritical`, `complianceLanguageWarning`, and `validateVerification` (`tests/unit/verification.test.ts`, `validate.test.ts`)
   - _Requirements: 2.3, 2.5, 3.2, 4.3_
 
 - [ ] 12. Validate the prompt on real before/after pairs with Gemini and an OpenAI-compatible model; tune the threshold

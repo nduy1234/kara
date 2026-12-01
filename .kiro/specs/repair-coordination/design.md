@@ -91,4 +91,4 @@ Urgency: base = priority × 10, then follow-up on overdue (−6 − days), decid
 
 - Smoke: tasks created with suggestions and never auto-assigned; per-task audit events; coordinator read-only; explicit apply; approve with and without contractor; illegal transitions; reasons required; notes; reminder draft has no side effects; full flow to Visually verified; unassign returns to review.
 - Browser: approve a task through the UI; select, review, and confirm a suggestion; verify that nothing changes before confirmation.
-- Planned unit tests: `recommendPriority`, `suggestContractor`, `nextAction`, transition table.
+- Unit tests: `recommendPriority`, `suggestContractor`, `nextAction`, `buildPlan`, `draftReminder`, transition table.

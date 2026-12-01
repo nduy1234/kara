@@ -45,28 +45,36 @@ Retention: data stays until deleted. Phase 4 adds inspection deletion that remov
 | Types | `tsc --noEmit` (strict) | whole repo | CI |
 | Build | `next build` | all routes compile | CI |
 | End to end | `scripts/smoke.mjs` (Node fetch) | full workflow + negative cases + every page | CI |
-| Unit | Vitest | `lib/domain`, `csvCell`, Demo provider, `statusAfterVerdict`, store queue | Phase 4 |
+| Format | Prettier (`npm run format:check`) | code, JSON, CSS (not Markdown) | CI |
+| Unit | `node:test` (`npm run test:unit`) | `lib/domain`, journal chain, append-only guard, `csvCell`, AI validation, Demo rules, `pdfSafe` | CI |
+| Hook scripts | `node:test` (`tests/hooks/`) | guard rules and hook protocol, validate and format hooks | CI |
+| Specs and Kiro config | `scripts/check-specs.mjs`, `scripts/check-kiro-config.mjs` | requirement traceability; agents, hooks, steering | CI |
 | Accessibility | Playwright + axe-core | every route | Phase 4 |
 | Manual | Demo script, Gemini on real clips | AI quality | Before submission |
 
 ### CI pipeline (`.github/workflows/ci.yml`)
 
 ```
-checkout → setup-node 22 (npm cache) → npm ci → next build → tsc --noEmit
+checkout → setup-node 22 (npm cache) → npm ci → prettier --check → next build → tsc --noEmit
+→ unit tests → hook-script tests → spec and Kiro config checks
 → npm start (DATA_DIR=$RUNNER_TEMP/...) → wait for /api/projects → node scripts/smoke.mjs
 ```
 
 On smoke failure CI prints `server.log`.
 
-### Unit test layout (Phase 4)
+### Unit test layout
 
 ```
-src/lib/domain/status.test.ts
-src/lib/domain/schemas.test.ts
-src/lib/services/defects.test.ts        # csvCell / defectsToCsv
-src/lib/ai/demo.test.ts
-src/lib/store/json-store.test.ts        # temp DATA_DIR
-vitest.config.ts                         # alias @ → src, environment node
+tests/unit/
+  status.test.ts, coordinator.test.ts          # repair-coordination agent
+  verification.test.ts, demo-verification.test.ts   # verification agent
+  demo-inspection.test.ts                      # phantom-inspection agent
+  journal.test.ts, integrity.test.ts, csv.test.ts, validate.test.ts, pdf.test.ts   # quality-assurance agent
+  helpers.ts                                   # fixtures (shared)
+  alias.cjs, server-only-stub.cjs              # @/ → .unit-dist/src, server-only → empty module
+tsconfig.unit.json                              # CommonJS emit to .unit-dist
+scripts/test-unit.mjs                           # compile, then node --test
+tests/hooks/guard.test.mjs, validate.test.mjs  # hook scripts (plain JS)
 ```
 
-`server-only` imports are aliased to an empty module in `vitest.config.ts`.
+Node's test runner was chosen over Vitest to avoid a test framework dependency; `tsc` (already a dev dependency) compiles the tests. Store queue and rollback tests are still to do.

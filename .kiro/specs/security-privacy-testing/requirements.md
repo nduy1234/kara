@@ -83,5 +83,5 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 1. WHEN code is pushed to `main` or a `feat/**` branch, or a pull request is opened, CI SHALL run `npm ci`, `npm run build`, `npm run typecheck`, and the end-to-end smoke test.
 2. THE smoke test SHALL run against a production build with a temporary `DATA_DIR` and Demo AI, and SHALL fail CI on any failed check.
 3. THE smoke test SHALL cover: upload validation, analysis, illegal transition, assignment, full status flow, verification, override, audit events, key non-exposure, range requests, path traversal, CSV export, and a 200 response from every page.
-4. THE project SHALL have Vitest unit tests for domain rules, schemas, CSV escaping, and the Demo provider, run in CI. **(Phase 4)**
+4. THE project SHALL have unit tests (Node's built-in `node:test`) for domain rules, schemas, CSV escaping, and the Demo provider, run in CI.
 5. A pull request SHALL NOT be merged while CI is failing.

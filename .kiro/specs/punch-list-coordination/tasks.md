@@ -27,5 +27,5 @@
   - [x] 7.3 Explicit select → review → confirm via `POST /api/coordinator/apply` (replaces "Assign all suggested")
     - _Requirements: 6.4, 6.5_
 
-- [ ] 8. Unit tests: transition table, `csvCell`, suggestion functions
+- [x] 8. Unit tests: transition table, `csvCell`, suggestion functions (`tests/unit/status.test.ts`, `csv.test.ts`, `coordinator.test.ts`)
   - _Requirements: 2.3, 2.4, 3.1, 6.1, 6.3_

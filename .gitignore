@@ -161,3 +161,9 @@ vite.config.ts.timestamp-*
 
 # Next.js generated types
 next-env.d.ts
+
+# Compiled unit tests (npm run test:unit)
+.unit-dist/
+
+# QA browser output (Playwright MCP --output-dir)
+qa/artifacts/
