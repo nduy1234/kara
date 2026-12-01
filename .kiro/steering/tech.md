@@ -11,6 +11,7 @@ Full design: #[[file:.kiro/specs/architecture-and-data/design.md]]
 - Next.js 16 App Router, React 19, TypeScript `strict`, Tailwind CSS v4, zod 4, lucide-react.
 - AI: Gemini via `@google/genai`, behind `AIProvider` (`src/lib/ai/provider.ts`). Demo AI when no key.
 - Persistence: JSON file at `${DATA_DIR}/db.json` (default `.data/`), uploads in `${DATA_DIR}/uploads/`. Data migrations live in `src/lib/store/migrate.ts` and are saved on load.
+- Fonts: self-hosted latin subsets in `src/app/fonts/` via `next/font/local` (SIL OFL licenses alongside), so `next build` needs no network.
 - Reports: `pdf-lib` (pure JS, standard fonts). Sample SVGs need JPEG twins in `public/samples` (`node scripts/rasterize-samples.mjs`).
 - Node 20.9+ (CI uses 22). Package manager: npm with committed `package-lock.json`.
 - Do not add a dependency when a few lines of code will do. Ask before adding a database, ORM, auth library, UI kit, or state library.

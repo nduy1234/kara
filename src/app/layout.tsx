@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { AppShell } from "@/components/layout/app-shell";
 import { ToastProvider } from "@/components/ui/toast";
 import { getNavCounts } from "@/lib/services/dashboard";
@@ -7,9 +7,11 @@ import { getSettings } from "@/lib/services/settings";
 import "./globals.css";
 import { PROVIDER_LABEL } from "@/lib/domain/types";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", weight: ["500", "600", "700"] });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", weight: ["400", "500"] });
+// Self-hosted latin subsets (SIL Open Font License, see src/app/fonts/OFL-*.txt), so builds need no
+// network access to Google Fonts.
+const inter = localFont({ src: "./fonts/inter-latin.woff2", variable: "--font-inter", weight: "100 900" });
+const display = localFont({ src: "./fonts/space-grotesk-latin.woff2", variable: "--font-display", weight: "500 700" });
+const mono = localFont({ src: "./fonts/jetbrains-mono-latin.woff2", variable: "--font-mono", weight: "400 500" });
 
 export const metadata: Metadata = {
   title: { default: "PhantomInspect", template: "%s · PhantomInspect" },
