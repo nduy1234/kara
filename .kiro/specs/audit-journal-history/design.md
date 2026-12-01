@@ -1,66 +1,111 @@
-# Design Document: Audit Journal and Inspection History
+# Design Document: Living Inspection Record and Journal
 
 ## Overview
 
-`recordAudit(db, event)` is called inside the same `mutateDb` callback as the change, which makes the change and its event atomic. Reads go through `listAudit`.
-
-## Event Catalog
-
-| Action | Entity type | Actor | Written by |
-|--------|-------------|-------|------------|
-| `seed.created` | inspection | System | `createSeedDatabase` |
-| `inspection.uploaded` | inspection | Lead Inspector | `createInspection` |
-| `inspection.analyzed` | inspection | Demo AI / AI (model) | `analyzeInspection` |
-| `inspection.analysis_failed` | inspection | System | `analyzeInspection` |
-| `inspection.evidence_captured` | inspection | Phantom | `saveEvidenceFrames` |
-| `defect.detected` | defect | AI (model) / Demo mode | `convertToTasks` |
-| `task.created` | defect | Repair coordinator | `convertToTasks` |
-| `task.approved` | defect | Lead Inspector | `approveTask` |
-| `task.note_added` | defect | Lead Inspector | `addTaskNote` |
-| `coordinator.suggestion_applied` | defect | Lead Inspector | `applySuggestions` |
-| `verification.started` | defect | Lead Inspector | `verifyRepair` |
-| `defect.updated` | defect | Lead Inspector | `updateDefect` |
-| `verification.completed` | verification | Demo AI / AI (model) | `verifyRepair` |
-| `verification.failed` | defect | System | `verifyRepair` |
-| `verification.approved` | verification | Lead Inspector | `overrideVerification` (decision matches provider verdict) |
-| `verification.overridden` | verification | Lead Inspector | `overrideVerification` |
-| `contractor.created` | contractor | Lead Inspector | `createContractor` |
-| `settings.updated` | settings | Lead Inspector | `updateSettings` |
-
-New actions must follow `<entity>.<past_tense_verb>` and be added to this table.
-
-## Interfaces
-
-```ts
-recordAudit(db: Database, e: { action; entityType; entityId; message; actor? }): AuditEvent
-listAudit(opts?: { entityId?; entityIds?: string[]; entityType?; limit? }): Promise<AuditEvent[]>  // newest first
+```mermaid
+flowchart LR
+  S[Services] -->|recordAudit inside mutateDb| A[appendEvent]
+  A -->|seq, kind, links, media, prevHash, hash| J[(db.audit)]
+  M[mutateDb] -->|before save| G[assertAppendOnly]
+  G -- violation --> X[throw, discard mutation]
+  J --> Q[queryJournal filters] --> UI[/audit, /projects/:id/]
+  J --> V[verifyChain] --> B[Integrity badge, report, CLI]
+  R[generateReport] --> P[renderReport pdf-lib] --> PDF
+  R -->|report.generated + SHA-256| A
 ```
 
-`GET /api/audit?entityId=<uuid>&limit=<1..1000>` is the only HTTP surface. It is read-only.
-
-## Phase 3: Hash Chain
+## Event Model
 
 ```ts
-interface AuditEvent { /* existing fields */ prevHash: string; hash: string }
-canonical(e) = JSON.stringify([e.id, e.at, e.actor, e.action, e.entityType, e.entityId, e.message])
-hash = sha256Hex(prevHash + canonical(e))   // prevHash of first event = "0".repeat(64)
+interface AuditEvent {
+  seq: number; id: string; at: string; actor: string; action: string;
+  kind: JournalKind;                          // 16 categories, see requirements 1.1
+  entityType; entityId;
+  projectId; inspectionId; defectId; contractorId;   // resolved by linksFor() at write time
+  message: string;
+  media: { fileName; label; sha256? }[];
+  prevHash: string; hash: string;
+}
+canonicalEvent(e) = JSON.stringify([seq, id, at, actor, action, kind, entityType, entityId,
+  projectId, inspectionId, defectId, contractorId, message, media.map(m => [fileName, label, sha256 ?? null])])
+hash = sha256(prevHash + canonicalEvent(e))     // prevHash of #1 = "0" × 64
 ```
 
-- Migration: on load, if events lack `hash`, compute the chain once and persist.
-- `verifyAuditChain(events)` returns `{ ok: true }` or `{ ok: false, brokenAt: id }`. The audit page shows the result in the header.
-- Limit: this proves tampering of `db.json` after the fact, not by someone who recomputes the whole chain. Production would anchor the latest hash externally.
+`appendEvent` (`src/lib/store/journal-chain.ts`) is the only writer. `scripts/verify-journal.mjs` duplicates `canonicalEvent` so the chain can be checked without the app.
+
+## Action Catalog
+
+| Action | Kind | Actor |
+|--------|------|-------|
+| `inspection.uploaded` | video_upload | Lead Inspector |
+| `inspection.analyzed`, `inspection.analysis_failed` | processing | AI / Demo mode / System |
+| `task.superseded` | processing | System |
+| `defect.detected` | defect_detected | AI / Demo mode |
+| `evidence.recorded` | evidence | System |
+| `task.created` | ai_recommendation | Repair coordinator |
+| `task.approved`, `coordinator.suggestion_applied`, `verification.approved`, `verification.overridden` | human_approval | Lead Inspector |
+| `defect.updated` | assignment / contractor_update / human_approval / task_update (by change) | Lead Inspector |
+| `task.note_added` | note | Lead Inspector |
+| `verification.started` | follow_up_upload | Lead Inspector |
+| `verification.completed`, `verification.failed` | verification_result | AI / Demo mode / System |
+| `defect.unresolved` | unresolved | System |
+| `inspection.closed`, `inspection.reopened` | final_status | System |
+| `report.generated` | report | Lead Inspector |
+| `contractor.created`, `settings.updated`, `system.migrated` | admin | Lead Inspector / System |
+
+## Append-Only Guard (`src/lib/store/integrity.ts`)
+
+`mutateDb` clones the current state, runs the mutator on the clone, then calls `assertAppendOnly(current, draft)` before persisting. It checks:
+
+- `audit`: old events are an exact prefix of the new list.
+- Verifications: none removed; every field except `decisions` unchanged; `decisions` is a prefix-extension.
+- Tasks: none removed; `evidenceImage`, `detectedAt`, `timestampSec` unchanged; `notes` prefix-extension.
+- Inspections: none removed; `frames` and `video` unchanged; `analyses` prefix-extension.
+
+A violation throws `IntegrityError` and nothing is saved. Status, assignment, and other workflow fields stay editable because each change is journaled.
+
+## Verification Decisions
+
+`Verification.decisions: VerificationDecision[]` replaces v4's single mutable `override`. Helpers: `latestDecision`, `effectiveVerdict`, `effectiveOutcome`, `awaitingApproval`. Migration v4 → v5 recomputes the original outcome with `decideOutcome` from the stored provider fields and converts `override` into the first decision.
+
+## Final Status (`recordStatus` in `src/lib/domain/journal.ts`)
+
+```
+no inspections            → not_started
+none analyzed             → processing
+no current tasks          → closed (no defects)
+any OPEN_STATUSES task    → open  (outstanding, unresolved, needs review)
+else                      → closed (verified, dismissed)
+```
+
+`syncInspectionClosure` runs after task status changes and analyses, and writes `inspection.closed` / `inspection.reopened` on transitions.
+
+## Queries
+
+`queryJournal(filter)` filters `db.audit` by links, current task status, kind, date (UTC day), and text; returns events (ordered, limited), matched count, per-kind counts ignoring the kind filter, and the chain check. `parseJournalFilter` validates each URL field separately so one bad value does not discard the others.
+
+## PDF Reports (`src/lib/reports/pdf.ts`)
+
+- pdf-lib with standard Helvetica/Courier; text passes through `pdfSafe` (WinAnsi mapping).
+- US Letter, cover page (navy band, final status, six KPIs, progress bar and legend, sample/demo notice, scope disclaimer, traceability), then numbered sections: project information, inspection summary, detected defects and repairs (evidence image, pills, facts, recommendation, verification before/after and decisions, attempt table), outstanding issues, journal table (latest 400 events).
+- Running header and footer with page numbers and "Visual record only. Not a code, safety, or inspection certification."
+- Images: uploaded frames read from `DATA_DIR/uploads`; sample SVGs mapped to rasterized JPEGs in `public/samples`.
+- `generateReport` records `report.generated` with the PDF's SHA-256 after rendering; the response carries `X-Report-Id` and `X-Report-Sha256`. POST only, so prefetches never create journal events.
 
 ## UI
 
-- `/audit`: inspection history table, then event log card with type filter links (`?type=`), each row: time, message (linked if inspection/defect), actor, action badge.
-- Inspection page "Inspection journal" card: `listAudit({ entityId })`.
-- Defect page "Defect history" card: `listAudit({ entityIds: [defectId, ...verificationIds] })`.
-
-## Error Handling
-
-Invalid `entityId` or `limit` → 400 via zod. Unknown `type` on the page is ignored (shows all).
+| Route / component | Purpose |
+|-------------------|---------|
+| `/audit` | Integrity badge, filters, category chips with counts, `JournalTimeline`, load more, CSV export, project records sidebar |
+| `/projects` | Project record cards with status, KPIs, progress, report download |
+| `/projects/[id]` | Final status, breakdown, inspections (with inspection PDFs), filtered chronological journal, outstanding issues, verification results, contractors |
+| `JournalTimeline` | Day groups, category icons, `#seq · hash`, link chips, evidence thumbnails |
+| `ReportButton` | POST, download blob, toast with report ID and hash |
+| `IntegrityBadge`, `RecordStatusBadge` | Shared status displays |
 
 ## Testing Strategy
 
-- Smoke: after the full flow, the journal contains `inspection.uploaded`, `inspection.analyzed`, `defect.updated`, `verification.completed`, `verification.overridden`.
-- Unit (Phase 3): chain verifies; editing one message breaks it at that event.
+- Smoke: decisions appended without changing the original result; three decisions in order; re-analysis keeps and supersedes; analysis runs kept; closed and reopened events; chain recomputed independently and matched to the integrity endpoint; every requested event type present for the project; evidence SHA-256 matches the stored file; each filter; PDF download, header hash, journal entry, GET refused, 404; CSV export.
+- CI: `verify-journal.mjs` passes on the smoke database and fails on a copy with one edited message.
+- CI: browser downloads the project report; `pdftotext` checks every section; `pdfimages` checks embedded evidence; first pages rendered to PNG for review.
+- Planned unit tests: `assertAppendOnly` cases, `recordStatus`, `kindFor`, `pdfSafe`.

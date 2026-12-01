@@ -2,13 +2,16 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { PRIORITY_LABEL, recommendPriority, suggestDueDate } from "@/lib/domain/coordinator";
 import type { ApproveTaskInput, DefectFilter, UpdateDefectInput } from "@/lib/domain/schemas";
+import { effectiveVerdict } from "@/lib/domain/types";
 import { canTransition, DEFECT_STATUS_LABEL, requiresReason } from "@/lib/domain/status";
 import { isSafetyCritical } from "@/lib/domain/verification";
-import type { Contractor, Database, Defect, Inspection, Project, TaskNote, Verification } from "@/lib/domain/types";
+import type { Contractor, Database, Defect, Inspection, JournalKind, Project, TaskNote, Verification } from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
+import { csvRows } from "@/lib/csv";
 import { evidencePath } from "@/lib/media";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { DEMO_ACTOR, recordAudit } from "./audit";
+import { afterStatusChange } from "./record";
 
 export interface DefectView extends Defect {
   contractor: Contractor | null;
@@ -100,6 +103,8 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
     const d = findTask(db, id);
     const changes: string[] = [];
     const before = d.status;
+    const previousContractor = d.contractorId;
+    const previousDue = d.dueDate;
 
     if (input.contractorId !== undefined) {
       assignContractor(db, d, input.contractorId, changes);
@@ -154,12 +159,24 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
 
     if (changes.length === 0) return structuredClone(d);
     d.updatedAt = new Date().toISOString();
+    // Journal category: the most significant kind of change in this edit.
+    const kind: JournalKind =
+      d.contractorId !== previousContractor || d.dueDate !== previousDue
+        ? "assignment"
+        : d.status !== before && (d.status === "in_progress" || d.status === "repair_submitted")
+          ? "contractor_update"
+          : d.status !== before && (d.status === "visually_verified" || d.status === "unresolved" || d.status === "dismissed")
+            ? "human_approval"
+            : "task_update";
     recordAudit(db, {
       action: "defect.updated",
       entityType: "defect",
       entityId: d.id,
+      kind,
+      links: { contractorId: d.contractorId ?? previousContractor },
       message: `"${d.title}": ${changes.join(", ")}${input.reason ? ` (reason: ${input.reason})` : ""}.`,
     });
+    afterStatusChange(db, d, before, input.reason ? `marked unresolved by the inspector (${input.reason})` : "marked unresolved by the inspector");
     return structuredClone(d);
   });
 }
@@ -191,6 +208,7 @@ export async function approveTask(id: string, input: ApproveTaskInput): Promise<
     if (from !== d.status) changes.push(`status ${DEFECT_STATUS_LABEL[from]} → ${DEFECT_STATUS_LABEL[d.status]}`);
     d.updatedAt = d.approvedAt;
     recordAudit(db, { action: "task.approved", entityType: "defect", entityId: d.id, message: `"${d.title}": ${changes.join(", ")}.` });
+    afterStatusChange(db, d, from, "");
     return structuredClone(d);
   });
 }
@@ -268,15 +286,8 @@ export async function applySuggestions(ids: string[], kind: "assign" | "priority
 
 export function failedVerificationCounts(db: Readonly<Database>): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const v of db.verifications) if ((v.override?.verdict ?? v.verdict) === "not_fixed") out[v.defectId] = (out[v.defectId] ?? 0) + 1;
+  for (const v of db.verifications) if (effectiveVerdict(v) === "not_fixed") out[v.defectId] = (out[v.defectId] ?? 0) + 1;
   return out;
-}
-
-function csvCell(value: unknown): string {
-  const s = value === null || value === undefined ? "" : String(value);
-  // Neutralize spreadsheet formula injection and escape quotes.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export function defectsToCsv(defects: DefectView[]): string {
@@ -286,5 +297,5 @@ export function defectsToCsv(defects: DefectView[]): string {
     d.timestampSec, d.confidence, d.evidenceImage ? evidencePath(d.evidenceImage) : "", d.suggestedTrade, d.suggestedContractor?.company,
     d.contractor?.name, d.contractor?.company, d.dueDate, d.recommendation, d.detectedAt, d.notes.map((n) => `${n.at.slice(0, 10)} ${n.author}: ${n.text}`).join(" | "),
   ]);
-  return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+  return csvRows([header, ...rows]);
 }

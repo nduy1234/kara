@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  FolderOpen,
   History,
   LayoutDashboard,
   ScanSearch,
@@ -41,7 +42,8 @@ export const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Records",
     items: [
-      { href: "/audit", label: "Audit journal", icon: History },
+      { href: "/projects", label: "Project records", icon: FolderOpen },
+      { href: "/audit", label: "Inspection journal", icon: History },
       { href: "/settings", label: "Settings & AI", icon: Settings },
     ],
   },

@@ -1,120 +1,131 @@
 import Link from "next/link";
-import { Lock } from "lucide-react";
-import { ActivityFeed } from "@/components/audit/activity";
-import { InspectionStatusBadge } from "@/components/ui/badge";
+import { Download } from "lucide-react";
+import { KIND_STYLE } from "@/components/audit/activity";
+import { IntegrityBadge } from "@/components/journal/integrity-badge";
+import { JournalFilters } from "@/components/journal/journal-filters";
+import { JournalTimeline } from "@/components/journal/journal-timeline";
+import { ReportButton } from "@/components/journal/report-button";
+import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import type { AuditEntityType, AuditEvent } from "@/lib/domain/types";
-import { listAudit } from "@/lib/services/audit";
-import { listInspections } from "@/lib/services/inspections";
+import { JOURNAL_KIND_LABEL, JOURNAL_KINDS } from "@/lib/domain/types";
+import { listProjectRecords } from "@/lib/services/projects";
+import { journalFilterOptions, parseJournalFilter, queryJournal, timelineLookups, type JournalFilter } from "@/lib/services/journal";
 import { first, type RawSearchParams } from "@/lib/search-params";
-import { cn, formatDate, humanize } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Audit Journal" };
+export const metadata = { title: "Inspection Journal" };
 
-const TYPES: AuditEntityType[] = ["inspection", "defect", "verification", "contractor", "settings"];
-const TYPE_LABEL: Record<AuditEntityType, string> = {
-  inspection: "Inspections",
-  defect: "Repair tasks",
-  verification: "Verifications",
-  contractor: "Contractors",
-  settings: "Settings",
-  project: "Projects",
-};
-
-function groupByDay(events: AuditEvent[]) {
-  const groups: Array<{ day: string; events: AuditEvent[] }> = [];
-  for (const e of events) {
-    const day = e.at.slice(0, 10);
-    const g = groups.at(-1);
-    if (g && g.day === day) g.events.push(e);
-    else groups.push({ day, events: [e] });
+function query(f: Partial<JournalFilter>, patch: Partial<JournalFilter> = {}) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...f, ...patch })) {
+    if (v === undefined || v === null || v === "" || (k === "order" && v === "desc") || (k === "limit" && v === 200)) continue;
+    p.set(k, String(v));
   }
-  return groups;
+  const s = p.toString();
+  return s ? `?${s}` : "";
 }
 
-function dayLabel(day: string) {
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-  if (day === today) return "Today";
-  if (day === yesterday) return "Yesterday";
-  return new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-}
-
-export default async function AuditPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  const raw = first((await searchParams).type);
-  const type = TYPES.find((t) => t === raw);
-  const [events, allEvents, inspections] = await Promise.all([listAudit({ entityType: type, limit: 500 }), listAudit({}), listInspections()]);
-  const groups = groupByDay(events);
-  const counts = Object.fromEntries(TYPES.map((t) => [t, allEvents.filter((e) => e.entityType === t).length])) as Record<AuditEntityType, number>;
+export default async function JournalPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
+  const sp = await searchParams;
+  const filter = parseJournalFilter((k) => first(sp[k]));
+  const [page, lookups, options, projects] = await Promise.all([queryJournal(filter), timelineLookups(), journalFilterOptions(), listProjectRecords()]);
+  const { kind: _k, limit: _l, ...withoutKind } = filter;
+  const active = Object.entries(filter).filter(([k, v]) => v !== undefined && !["order", "limit"].includes(k)).length;
 
   return (
     <>
       <PageHeader
-        eyebrow="Inspection history & audit journal"
-        title="Audit journal"
-        description="Every upload, detection, task approval, assignment, deadline change, note, repair, verification, and override, in order. Append-only."
+        eyebrow="Living inspection record"
+        title="Inspection journal"
+        description="Every upload, detection, recommendation, approval, assignment, contractor update, follow-up, verification, and final status, in order. Append-only and hash-chained."
+        actions={
+          <>
+            <a href={`/api/journal/export${query({ ...filter, limit: undefined })}`} className={buttonClass("secondary")}>
+              <Download className="size-4" aria-hidden /> Export CSV
+            </a>
+            {filter.projectId && <ReportButton href={`/api/projects/${filter.projectId}/report`} label="Project PDF report" />}
+          </>
+        }
       />
+      <IntegrityBadge check={page.integrity} className="mb-5" />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-8">
-          <CardHeader
-            title="Chronological history"
-            description={`${events.length} event${events.length === 1 ? "" : "s"}${type ? ` · ${TYPE_LABEL[type].toLowerCase()}` : ""}`}
-            icon={<Lock className="size-4" aria-hidden />}
-          />
-          <nav aria-label="Filter events" className="flex flex-wrap gap-1.5 border-b border-line px-5 py-3">
-            {[undefined, ...TYPES].map((t) => (
+        <div className="min-w-0 space-y-5 xl:col-span-8">
+          <JournalFilters action="/audit" values={filter} options={options} />
+          <nav aria-label="Event types" className="flex flex-wrap gap-1.5">
+            <Link
+              href={`/audit${query(withoutKind)}`}
+              aria-current={!filter.kind ? "page" : undefined}
+              className={cn("rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset", !filter.kind ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white")}
+            >
+              All <span className="opacity-70 tabular-nums">{Object.values(page.counts).reduce((a, b) => a + b, 0)}</span>
+            </Link>
+            {JOURNAL_KINDS.filter((k) => page.counts[k] > 0).map((k) => (
               <Link
-                key={t ?? "all"}
-                href={t ? `/audit?type=${t}` : "/audit"}
-                aria-current={t === type ? "page" : undefined}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors",
-                  t === type ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
-                )}
+                key={k}
+                href={`/audit${query(withoutKind, { kind: k })}`}
+                aria-current={filter.kind === k ? "page" : undefined}
+                className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset", filter.kind === k ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white")}
               >
-                {t ? TYPE_LABEL[t] : "All"} <span className="opacity-70 tabular-nums">{t ? counts[t] : allEvents.length}</span>
+                <span className="size-1.5 rounded-full" style={{ background: KIND_STYLE[k].dot }} aria-hidden />
+                {JOURNAL_KIND_LABEL[k]} <span className="opacity-70 tabular-nums">{page.counts[k]}</span>
               </Link>
             ))}
           </nav>
-          {events.length === 0 ? (
-            <EmptyState title="No events of this type yet." />
+          <p className="text-xs text-slate-400" aria-live="polite">
+            Showing {page.events.length} of {page.matched} matching event{page.matched === 1 ? "" : "s"}
+            {active ? ` (${page.total} in the journal)` : ""} · {filter.order === "asc" ? "oldest first" : "newest first"}
+          </p>
+          {page.events.length === 0 ? (
+            <Card>
+              <EmptyState title="No events match these filters." description="Clear a filter or widen the date range." action={<Link href="/audit" className={buttonClass("secondary")}>Reset filters</Link>} />
+            </Card>
           ) : (
-            <CardBody className="space-y-7">
-              {groups.map((g) => (
-                <section key={g.day} aria-labelledby={`day-${g.day}`}>
-                  <h3 id={`day-${g.day}`} className="sticky top-14 z-10 mb-3 inline-block rounded-full bg-ink-800/95 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-300 uppercase ring-1 ring-line backdrop-blur lg:top-2">
-                    {dayLabel(g.day)}
-                  </h3>
-                  <ActivityFeed events={g.events} showTime="time" />
-                </section>
-              ))}
-            </CardBody>
+            <JournalTimeline events={page.events} lookups={lookups} />
           )}
-        </Card>
+          {page.matched > page.events.length && (
+            <Link href={`/audit${query(filter, { limit: filter.limit + 200 })}`} className={buttonClass("secondary", "md", "w-full")}>
+              Load {Math.min(200, page.matched - page.events.length)} more
+            </Link>
+          )}
+        </div>
 
-        <Card className="h-fit xl:col-span-4">
-          <CardHeader title="Inspection history" description={`${inspections.length} walkthroughs`} />
-          <ul className="divide-y divide-line">
-            {inspections.map((i) => (
-              <li key={i.id}>
-                <Link href={`/inspections/${i.id}`} className="block px-5 py-3 transition-colors hover:bg-white/[0.03]">
+        <div className="space-y-6 xl:col-span-4">
+          <Card>
+            <CardHeader title="Project records" description="Final status and PDF reports" />
+            <ul className="divide-y divide-line">
+              {projects.map((p) => (
+                <li key={p.project.id} className="space-y-2 px-5 py-3">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-medium text-white">{i.title}</p>
-                    <InspectionStatusBadge status={i.status} />
+                    <Link href={`/projects/${p.project.id}`} className="text-sm font-medium text-white hover:text-volt-200">{p.project.name}</Link>
+                    <Badge tone={p.record.state === "closed" ? "emerald" : p.record.state === "open" ? "amber" : "slate"} dot>
+                      {p.record.state === "closed" ? "Closed" : p.record.state === "open" ? "Open" : p.record.state === "processing" ? "Processing" : "Not started"}
+                    </Badge>
                   </div>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {i.projectName} · {formatDate(i.createdAt)} · {i.defectCount} defect{i.defectCount === 1 ? "" : "s"}
-                    {i.provider ? ` · ${humanize(i.provider)}` : ""}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                  <p className="text-xs text-slate-400">{p.record.label}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Link href={`/audit?projectId=${p.project.id}&order=asc`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Chronological record</Link>
+                    <ReportButton href={`/api/projects/${p.project.id}/report`} label="PDF" size="sm" variant="ghost" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <Card>
+            <CardHeader title="How the record stays reliable" />
+            <CardBody className="space-y-2 text-xs leading-5 text-slate-300">
+              <p>Events are only ever appended. Each one stores the SHA-256 of the previous event, so editing or deleting any event breaks the chain from that point on.</p>
+              <p>Verification results are never overwritten. A human decision is added as a new record next to the original result, and both stay visible.</p>
+              <p>Re-running an analysis keeps the earlier findings and marks them superseded instead of deleting them.</p>
+              <p>Uploaded videos, frames, and generated reports are fingerprinted with SHA-256 in the journal.</p>
+              <p className="text-slate-400">Check a saved database independently with <code className="rounded bg-white/5 px-1 text-slate-200">node scripts/verify-journal.mjs .data/db.json</code>.</p>
+            </CardBody>
+          </Card>
+        </div>
       </div>
     </>
   );

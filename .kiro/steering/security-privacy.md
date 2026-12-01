@@ -23,7 +23,10 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 - Use `route()` so `ZodError` → 400 with issues, `HttpError` → its status, anything else → 500 "Internal server error".
 - Log only `error.message` on 500s. Never log request bodies, video content, or headers.
 - State changes are rule-checked in services (`canTransition`, foreign keys). Never trust the client to enforce rules.
-- No endpoint may edit or delete audit events.
+- No endpoint may edit or delete audit events. Write events only through `recordAudit` (which calls `appendEvent`), inside the same `mutateDb` call as the change.
+- History is append-only and enforced by `assertAppendOnly` in the store: journal events, verification results and decisions, task notes, analysis runs, and original evidence. To change an outcome, append a decision; to replace findings, supersede them. Never delete records.
+- Never change `canonicalEvent` without a migration that re-chains existing events and a matching change to `scripts/verify-journal.mjs`.
+- Generating a report writes to the journal, so report endpoints are POST only.
 
 ## Files and media
 

@@ -40,7 +40,8 @@ export default async function ContractorsPage() {
                     </a>
                   </p>
                 </div>
-                <div className="flex gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link href={`/audit?contractorId=${c.id}&order=asc`} className="mr-1 text-xs font-medium text-volt-300 hover:text-volt-200">History</Link>
                   <Badge tone="volt">{c.open.length} open</Badge>
                   {c.overdue > 0 && <Badge tone="rose" dot>{c.overdue} overdue</Badge>}
                   <Badge tone="emerald">{c.verified} verified</Badge>

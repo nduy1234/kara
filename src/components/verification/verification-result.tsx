@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, CircleHelp, ShieldAlert, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ConfidenceMeter } from "@/components/ui/confidence";
-import { OUTCOME_LABEL, type Verification, type VerificationOutcome } from "@/lib/domain/types";
+import { awaitingApproval, effectiveOutcome, latestDecision, OUTCOME_LABEL, type Verification, type VerificationOutcome } from "@/lib/domain/types";
 import { STANDARD_LIMITATIONS } from "@/lib/domain/verification";
 import { cn, formatDateTime, humanize } from "@/lib/utils";
 import { VerificationDisclaimer } from "./disclaimer";
@@ -29,7 +29,9 @@ const OUTCOME_STYLE: Record<VerificationOutcome, { icon: typeof CircleCheck; ton
 
 /** Outcome, confidence, reasoning, remaining damage, and limitations [repair-verification 7]. */
 export function VerificationResult({ v, threshold }: { v: Verification; threshold: number }) {
-  const style = OUTCOME_STYLE[v.outcome];
+  const outcome = effectiveOutcome(v);
+  const decision = latestDecision(v);
+  const style = OUTCOME_STYLE[outcome];
   const Icon = style.icon;
   const isDemo = v.provider === "demo";
   return (
@@ -39,14 +41,14 @@ export function VerificationResult({ v, threshold }: { v: Verification; threshol
           <Icon className={cn("mt-0.5 size-7 shrink-0", style.tone)} aria-hidden />
           <div className="min-w-0 flex-1">
             <p className={cn("font-display text-xl font-semibold tracking-wide uppercase", style.tone)}>
-              {OUTCOME_LABEL[v.outcome]}
+              {OUTCOME_LABEL[outcome]}
             </p>
             <p className="mt-0.5 text-sm text-slate-300">{style.blurb}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {isDemo && <Badge tone="amber">Demo result · simulated</Badge>}
-              {v.override && <Badge tone="violet">{v.override.verdict === v.verdict ? "Approved by inspector" : "Overridden by inspector"}</Badge>}
+              {decision && <Badge tone="violet">{decision.kind === "approval" ? "Approved by inspector" : "Overridden by inspector"}</Badge>}
               {v.safetyCritical && <Badge tone="rose" dot>Safety-critical</Badge>}
-              {v.requiresHumanApproval && <Badge tone="orange">Awaiting human approval</Badge>}
+              {awaitingApproval(v) && <Badge tone="orange">Awaiting human approval</Badge>}
               <Badge>{v.sourceType === "video" ? "Follow-up video" : v.sourceType === "images" ? "Follow-up photos" : "Seeded sample evidence"}</Badge>
               <Badge>{v.frames.length} image{v.frames.length === 1 ? "" : "s"}</Badge>
             </div>
@@ -96,10 +98,22 @@ export function VerificationResult({ v, threshold }: { v: Verification; threshol
         </ul>
       </section>
 
-      {v.override && (
-        <p className="rounded-lg bg-violet-400/10 px-3 py-2 text-xs text-violet-100 ring-1 ring-inset ring-violet-400/30">
-          Inspector decision ({formatDateTime(v.override.at)}): {humanize(v.override.verdict)}. {v.override.reason}
-        </p>
+      {v.decisions.length > 0 && (
+        <section>
+          <h3 className="text-xs font-medium tracking-wide text-slate-300">Human decisions</h3>
+          <p className="mt-1 text-xs text-slate-400">
+            Original result kept on record: <span className="text-slate-200">{OUTCOME_LABEL[v.outcome]}</span>. Decisions are added, never written over it.
+          </p>
+          <ol className="mt-2 space-y-1.5">
+            {v.decisions.map((d, i) => (
+              <li key={d.id} className="rounded-lg bg-violet-400/10 px-3 py-2 text-xs text-violet-100 ring-1 ring-inset ring-violet-400/30">
+                <span className="font-semibold">#{i + 1} {d.kind === "approval" ? "Approved" : "Overrode"}: {OUTCOME_LABEL[d.outcome]}</span> · {d.actor} · {formatDateTime(d.at)}
+                {d.acknowledgedSafety ? " · safety acknowledgment given" : ""}
+                <span className="mt-0.5 block text-violet-100/80">{d.reason}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
       <VerificationDisclaimer />
     </div>

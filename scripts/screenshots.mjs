@@ -153,6 +153,18 @@ if (sampleTask) {
   await desktop.screenshot({ path: `${OUT}/08d-verification-sample.png`, fullPage: true });
 }
 
+// Project record and PDF report through the UI.
+const [proj] = await api("/api/projects");
+await desktop.goto(`${BASE}/projects/${proj.id}`, { waitUntil: "networkidle" });
+const downloadPromise = desktop.waitForEvent("download", { timeout: 60000 });
+await desktop.getByRole("button", { name: "Download project report (PDF)" }).click();
+const download = await downloadPromise;
+await download.saveAs(`${OUT}/project-report.pdf`);
+console.log(`project report downloaded: ${download.suggestedFilename()}`);
+if (!download.suggestedFilename().endsWith(".pdf")) errors.push("Report download is not a PDF");
+const journalCheck = await api("/api/journal/integrity");
+if (!journalCheck.ok) errors.push(`Journal integrity failed: ${journalCheck.reason}`);
+
 const shots = [
   ["01-dashboard", "/"],
   ["02-inspection-workspace", `/inspections/${inspection.id}`],
@@ -164,6 +176,10 @@ const shots = [
   ["06-punch-list", "/punch-list"],
   ["07-verification-workspace", `/verification?defect=${d1 ? d1.id : d0.id}`],
   ["09-audit-journal", "/audit"],
+  ["09b-journal-project-chronological", `/audit?projectId=${proj.id}&order=asc`],
+  ["09c-journal-verification-results", "/audit?kind=verification_result"],
+  ["15-project-records", "/projects"],
+  ["16-project-record", `/projects/${proj.id}`],
   ["10-contractors", "/contractors"],
   ["11-settings", "/settings"],
 ];
@@ -205,6 +221,7 @@ for (const [name, path] of [
   ["35-mobile-verification", `/verification?defect=${d0.id}`],
   ["36-mobile-audit", "/audit"],
   ["37-mobile-coordinator", "/coordinator"],
+  ["39-mobile-project-record", `/projects/${proj.id}`],
   ["38-mobile-task", `/defects/${d3 ? d3.id : d0.id}`],
 ]) {
   await mobile.goto(BASE + path, { waitUntil: "networkidle" });

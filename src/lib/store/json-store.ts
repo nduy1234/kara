@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { dbPath, env } from "@/lib/env";
 import type { Database } from "@/lib/domain/types";
+import { assertAppendOnly } from "./integrity";
 import { migrate } from "./migrate";
 import { createSeedDatabase } from "./seed";
 
@@ -26,7 +27,11 @@ async function load(): Promise<Database> {
   if (state.db) return state.db;
   try {
     const raw = await fs.readFile(dbPath, "utf8");
-    state.db = migrate(JSON.parse(raw));
+    const parsed = JSON.parse(raw) as { version?: number };
+    const fromVersion = parsed.version;
+    state.db = migrate(parsed);
+    // Save migrated data right away so the migration event is durable.
+    if (fromVersion !== state.db.version) await persist(state.db);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     state.db = createSeedDatabase();
@@ -57,6 +62,8 @@ export function mutateDb<T>(mutator: (db: Database) => T | Promise<T>): Promise<
     const current = await load();
     const draft = structuredClone(current);
     const result = await mutator(draft);
+    // Reject edits to history before anything is written [audit-journal-history 2–3].
+    assertAppendOnly(current, draft);
     await persist(draft);
     state.db = draft;
     return result;

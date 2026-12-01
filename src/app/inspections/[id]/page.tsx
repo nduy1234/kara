@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { ClipboardList, Film } from "lucide-react";
+import Link from "next/link";
 import { ActivityFeed } from "@/components/audit/activity";
+import { ReportButton } from "@/components/journal/report-button";
 import { AnalysisWatcher } from "@/components/inspections/analysis-watcher";
 import { AnalyzeButton } from "@/components/inspections/analyze-button";
 import { InspectionWorkspace } from "@/components/inspections/inspection-workspace";
@@ -21,9 +23,12 @@ export const dynamic = "force-dynamic";
 
 export default async function InspectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, { settings }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ entityId: id })]);
+  const [result, { settings }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ inspectionId: id, limit: 12 })]);
   if (!result) notFound();
-  const { inspection, defects, project } = result;
+  const { inspection, project } = result;
+  // Superseded findings from earlier runs stay in the journal but are not shown as current work.
+  const defects = result.defects.filter((d) => !d.supersededAt);
+  const superseded = result.defects.length - defects.length;
   const threshold = settings.confidenceThreshold;
   const src = inspection.video ? `/api/media/${inspection.video.fileName}` : null;
   const findings = defects.map((d) => ({
@@ -58,6 +63,7 @@ export default async function InspectionDetailPage({ params }: { params: Promise
             {inspection.status === "completed" && inspection.video && (
               <AnalyzeButton inspectionId={inspection.id} label="Re-run analysis" variant="secondary" />
             )}
+            <ReportButton href={`/api/inspections/${inspection.id}/report`} label="Inspection PDF" variant="secondary" />
             <ButtonLink href={project ? `/punch-list?projectId=${project.id}` : "/punch-list"}>
               <ClipboardList className="size-4" aria-hidden /> Punch list
             </ButtonLink>
@@ -71,6 +77,8 @@ export default async function InspectionDetailPage({ params }: { params: Promise
           <Badge tone={isDemo ? "amber" : "volt"}>{isDemo ? "Demo mode · simulated" : `${PROVIDER_LABEL[inspection.provider]} · ${inspection.model}`}</Badge>
         )}
         {inspection.frames.length > 0 && <Badge>{inspection.frames.length} frames analyzed</Badge>}
+        {inspection.analyses.length > 1 && <Badge>{inspection.analyses.length} analysis runs</Badge>}
+        {superseded > 0 && <Badge tone="slate">{superseded} superseded finding{superseded === 1 ? "" : "s"} kept in the journal</Badge>}
         {inspection.video && (
           <Badge>
             {formatBytes(inspection.video.sizeBytes)}
@@ -140,7 +148,7 @@ export default async function InspectionDetailPage({ params }: { params: Promise
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Inspection journal" />
+          <CardHeader title="Inspection journal" description="Latest events" action={<Link href={`/audit?projectId=${inspection.projectId}&order=asc`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Full record</Link>} />
           <CardBody>
             {audit.length ? <ActivityFeed events={audit} /> : <p className="text-sm text-slate-400">No events yet.</p>}
           </CardBody>

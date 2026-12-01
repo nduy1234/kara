@@ -253,7 +253,8 @@ export const ROUTE_GUIDES: Array<{ match: RegExp; title: string; tips: string[] 
   { match: /^\/coordinator/, title: "Repair coordinator", tips: ["I only recommend. Nothing is assigned or sent until you approve it.", "Select suggestions and confirm to apply them in one step. Each change is journaled."] },
   { match: /^\/contractors/, title: "Contractors", tips: ["Overdue counts use each item's due date.", "Add every trade you work with so assignments are one click."] },
   { match: /^\/verification/, title: "Verification workspace", tips: ["Pick a task, then upload a follow-up video or photos of the same spot.", "Use Highlight changes to see where the images differ. Camera movement shows up too.", "Safety-critical repairs always need a person's approval. This is a visual check, never a certification."] },
-  { match: /^\/audit/, title: "Audit journal", tips: ["The journal is append-only. Nothing here can be edited or deleted.", "Filter by record type to follow one thread of work."] },
+  { match: /^\/audit/, title: "Inspection journal", tips: ["The journal is append-only and hash-chained. Editing any event breaks the chain, and the badge at the top turns red.", "Filter by project, defect, contractor, status, type, or date. Filters live in the URL, so you can share a view."] },
+  { match: /^\/projects/, title: "Project records", tips: ["The PDF report includes evidence, repairs, verification results, outstanding issues, and the journal.", "Each report's SHA-256 is written to the journal, so a printed copy can be matched to the record."] },
   { match: /^\/settings/, title: "Settings", tips: ["Raise the confidence threshold to see fewer, surer findings.", "Without GEMINI_API_KEY or OPENAI_API_KEY I run in Demo mode. Demo results are simulated, never AI analysis."] },
 ];
 
