@@ -80,7 +80,7 @@ Covers uploading a walkthrough video, extracting representative frames, running 
 #### Acceptance Criteria
 
 1. WHEN a video is chosen THE SYSTEM SHALL decode it in the browser and extract up to 24 JPEG frames (up to 960 px wide) with their timestamps, spread across the whole video.
-2. WHEN consecutive candidate frames are nearly identical THE SYSTEM SHALL skip the duplicate so the frames represent different views.
+2. WHEN consecutive candidate frames are nearly identical THE SYSTEM SHALL skip the duplicate so the frames represent different views, but SHALL NOT leave a gap longer than 1.5 × (duration ÷ 24) between kept frames.
 3. WHILE frames are extracted THE SYSTEM SHALL show progress and the frames as they are captured.
 4. IF the browser cannot decode the video (for example HEVC MOV outside Safari) THEN THE SYSTEM SHALL say so and suggest exporting as H.264 MP4 or using Safari.
 5. WHEN frames are uploaded THE SYSTEM SHALL require 1–24 frames, each a JPEG (signature `FF D8 FF`) under 1.5 MB with a non-negative timestamp no later than the video duration plus one second, and SHALL reject the upload otherwise.

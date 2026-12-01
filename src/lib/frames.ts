@@ -100,6 +100,9 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
     canvas.height = Math.round(v.videoHeight * scale);
     const ctx = canvas.getContext("2d")!;
 
+    // A near-duplicate is only skipped while the gap since the last kept frame is small, so
+    // static or slow footage still yields frames across the whole video.
+    const maxGap = (duration / opts.maxFrames) * 1.5;
     const kept: Array<{ t: number; fp: Uint8ClampedArray; blob: Blob }> = [];
     for (let i = 0; i < times.length; i++) {
       if (opts.signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -107,7 +110,7 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
       const fp = fingerprint(v, small);
       const prev = kept.at(-1);
       // Skip frames nearly identical to the last kept one (threshold on 0–255 luma).
-      if (prev && difference(prev.fp, fp) < 6 && candidates > opts.maxFrames) continue;
+      if (prev && difference(prev.fp, fp) < 6 && times[i]! - prev.t < maxGap && candidates > opts.maxFrames) continue;
       ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8));
       if (!blob) continue;

@@ -67,7 +67,7 @@ await desktop.waitForURL(/\/inspections\/[0-9a-f-]{36}$/, { timeout: 120000 });
 const inspectionId = desktop.url().split("/").pop();
 const { inspection, defects } = await api(`/api/inspections/${inspectionId}`);
 console.log(`frames extracted in browser: ${inspection.frames.length}; findings: ${defects.length}`);
-if (inspection.frames.length < 4) errors.push(`Only ${inspection.frames.length} frames were extracted`);
+if (inspection.frames.length < 12) errors.push(`Only ${inspection.frames.length} frames were extracted`);
 if (!defects.length || defects.some((d) => !d.evidenceImage)) errors.push("Some findings have no evidence image");
 
 // Move defects through the workflow so every screen has content.

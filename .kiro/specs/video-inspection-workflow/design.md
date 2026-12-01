@@ -78,7 +78,7 @@ All providers share `inspectionPrompt` / `verificationPrompt` and `validateAnaly
 ## Frame Extraction (`src/lib/frames.ts`)
 
 - Candidates: `min(2 × maxFrames, duration / 1.5 s)` evenly spaced times.
-- For each: seek, compute a 16×9 grayscale fingerprint, skip if mean difference from the last kept frame < 6/255, else draw at ≤ 960 px and encode JPEG q 0.8.
+- For each: seek, compute a 16×9 grayscale fingerprint, skip if mean difference from the last kept frame < 6/255 and the gap since that frame is under 1.5 × (duration ÷ maxFrames), else draw at ≤ 960 px and encode JPEG q 0.8.
 - If more than `maxFrames` remain, keep an even spread.
 - Form fields: `frame:<milliseconds>` so the server reads timestamps without trusting file names.
 
