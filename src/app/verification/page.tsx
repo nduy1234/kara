@@ -40,7 +40,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
         description="Compare the original evidence with follow-up footage. Phantom decides whether the repair is complete, and you have the final word."
       />
 
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <Card className="xl:col-span-4">
           <CardHeader title="Ready for verification" description={`${queue.length} repair${queue.length === 1 ? "" : "s"} reported complete`} />
           {queue.length === 0 ? (
@@ -105,7 +105,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     before={{ src, timestampSec: d.timestampSec, poster, capturedAt: d.createdAt }}
                     after={latest ? { src: `/api/media/${latest.video.fileName}`, capturedAt: latest.createdAt, verdict: effectiveVerdict(latest) } : null}
                   />
-                  <div className="grid gap-5 lg:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                     <PhantomCallout compact message={verdictMessage(latest ? effectiveVerdict(latest) : null, d.location)} />
                     {d.status === "ready_for_verification" ? (
                       <div>

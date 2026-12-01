@@ -43,7 +43,7 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <PhantomCallout message={message} className="lg:col-span-2" />
         <Card className="animate-fade-up">
           <CardBody className="flex h-full items-center gap-5">
@@ -91,7 +91,7 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Defect trend" description={`Last 14 days · ${found14} found, ${resolved14} resolved`} />
           <CardBody>
@@ -141,7 +141,7 @@ export default async function DashboardPage() {
         </CardBody>
       </Card>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Projects" description="Open risk and progress by project" />
           {d.projects.length === 0 ? (
@@ -205,7 +205,7 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Recent inspections" action={<CardLink href="/inspections">All inspections</CardLink>} />
           <ul className="divide-y divide-line">

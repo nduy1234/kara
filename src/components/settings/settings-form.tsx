@@ -34,7 +34,7 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="AI provider" htmlFor="providerMode" hint="Auto uses Gemini when GEMINI_API_KEY is set, Demo AI otherwise.">
           <Select id="providerMode" name="providerMode" defaultValue={settings.providerMode}>
             <option value="auto">Auto</option>

@@ -48,7 +48,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           />
         </Card>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {defects.map((d, i) => (
             <li key={d.id} className="animate-fade-up" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}>
               <Link
@@ -62,7 +62,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                   {d.evidenceImage ? (
                     <img src={`/api/media/${d.evidenceImage}`} alt={`Evidence frame for ${d.title}`} loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                   ) : (
-                    <span className="absolute inset-0 grid place-items-center text-xs text-slate-400">{d.inspection?.video ? "Frame pending" : "No footage"}</span>
+                    <span className="absolute inset-0 grid grid-cols-1 place-items-center text-xs text-slate-400">{d.inspection?.video ? "Frame pending" : "No footage"}</span>
                   )}
                   <span className="absolute top-2 left-2"><SeverityBadge severity={d.severity} /></span>
                   <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-ink-950/85 px-1.5 py-0.5 font-mono text-[11px] text-white backdrop-blur">

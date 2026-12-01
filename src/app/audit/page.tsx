@@ -58,7 +58,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         description="Every upload, AI decision, assignment, repair, verification, and override, in order. Append-only."
       />
 
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <Card className="xl:col-span-8">
           <CardHeader
             title="Chronological history"

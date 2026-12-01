@@ -29,7 +29,7 @@ export function PhantomCallout({
     <aside
       aria-label="Phantom assistant"
       className={cn(
-        "relative flex animate-fade-up gap-4 overflow-hidden rounded-2xl border bg-gradient-to-br to-transparent",
+        "relative flex min-w-0 animate-fade-up gap-4 overflow-hidden rounded-2xl border bg-gradient-to-br to-transparent",
         compact ? "p-4" : "p-5",
         tone,
         className,

@@ -1,8 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { createReadStream, promises as fs } from "node:fs";
+import { createReadStream, promises as fs, type ReadStream } from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
 import { uploadsDir } from "@/lib/env";
 import type { VideoRef } from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
@@ -68,6 +67,40 @@ export function resolveVideo(video: VideoRef): StoredVideo {
   return { ...video, absolutePath: path.join(uploadsDir, video.fileName) };
 }
 
+/**
+ * Wrap a file stream as a web ReadableStream with backpressure. When the browser aborts
+ * (common while seeking video), the file stream is destroyed instead of writing to a closed controller.
+ */
+function toWebStream(stream: ReadStream): ReadableStream<Uint8Array> {
+  let closed = false;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      stream.on("data", (chunk) => {
+        if (closed) return;
+        controller.enqueue(typeof chunk === "string" ? new TextEncoder().encode(chunk) : new Uint8Array(chunk));
+        if ((controller.desiredSize ?? 1) <= 0) stream.pause();
+      });
+      stream.on("end", () => {
+        if (closed) return;
+        closed = true;
+        controller.close();
+      });
+      stream.on("error", (err) => {
+        if (closed) return;
+        closed = true;
+        controller.error(err);
+      });
+    },
+    pull() {
+      stream.resume();
+    },
+    cancel() {
+      closed = true;
+      stream.destroy();
+    },
+  });
+}
+
 /** Build a streaming Response for stored media, honoring HTTP Range requests. */
 export async function streamVideo(fileName: string, rangeHeader: string | null): Promise<Response> {
   if (!MEDIA_NAME_RE.test(fileName)) return new Response("Not found", { status: 404 });
@@ -83,7 +116,7 @@ export async function streamVideo(fileName: string, rangeHeader: string | null):
 
   const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
   if (!match) {
-    const body = Readable.toWeb(createReadStream(filePath)) as unknown as ReadableStream<Uint8Array>;
+    const body = toWebStream(createReadStream(filePath));
     return new Response(body, { status: 200, headers: { ...common, "Content-Length": String(size) } });
   }
 
@@ -100,7 +133,7 @@ export async function streamVideo(fileName: string, rangeHeader: string | null):
     return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
   }
 
-  const body = Readable.toWeb(createReadStream(filePath, { start, end })) as unknown as ReadableStream<Uint8Array>;
+  const body = toWebStream(createReadStream(filePath, { start, end }));
   return new Response(body, {
     status: 206,
     headers: {

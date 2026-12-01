@@ -51,7 +51,7 @@ export function DefectActions({ defect, contractors }: { defect: Defect; contrac
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Field label="Contractor" htmlFor="contractor">
           <Select id="contractor" value={contractorId} onChange={(e) => setContractorId(e.target.value)} disabled={locked}>
             <option value="">Unassigned</option>

@@ -20,7 +20,7 @@ export default async function ContractorsPage() {
   return (
     <>
       <PageHeader eyebrow="Contractor & repair coordination" title="Contractors" description="Who owns each repair, what is due, and what is overdue." />
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           {contractors.length === 0 && (
             <Card><EmptyState title="No contractors yet." description="Add a contractor to start assigning punch list items." /></Card>
@@ -28,7 +28,7 @@ export default async function ContractorsPage() {
           {contractors.map((c) => (
             <Card key={c.id}>
               <div className="flex flex-wrap items-center gap-4 border-b border-line px-5 py-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-volt-500/30 to-ink-700 font-display text-sm font-semibold text-white ring-1 ring-volt-400/30">
+                <span className="grid grid-cols-1 size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-volt-500/30 to-ink-700 font-display text-sm font-semibold text-white ring-1 ring-volt-400/30">
                   {initials(c.company)}
                 </span>
                 <div className="min-w-0 flex-1">

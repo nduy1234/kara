@@ -74,7 +74,7 @@ export function InspectionWorkspace({
   ];
 
   return (
-    <div className="grid gap-6 xl:grid-cols-12">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
       <div className="xl:col-span-7">
         <div className="overflow-hidden rounded-xl border border-line bg-black">
           {src ? (
@@ -165,7 +165,7 @@ export function InspectionWorkspace({
                     ) : (
                       <span className={cn("absolute inset-0 opacity-20", MARKER[f.severity])} aria-hidden />
                     )}
-                    <span className="absolute inset-0 grid place-items-center bg-black/30 opacity-90 transition-opacity group-hover:opacity-100">
+                    <span className="absolute inset-0 grid grid-cols-1 place-items-center bg-black/30 opacity-90 transition-opacity group-hover:opacity-100">
                       <span className="flex items-center gap-1 rounded-md bg-ink-950/85 px-1.5 py-0.5 font-mono text-[11px] text-white">
                         <Play className="size-3" aria-hidden />
                         {formatTimestamp(f.timestampSec)}

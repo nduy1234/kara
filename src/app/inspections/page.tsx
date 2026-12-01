@@ -24,7 +24,7 @@ export default async function InspectionsPage() {
         title="Inspection workspace"
         description="Upload a phone or body-cam walkthrough. Phantom finds visible defects and links each one to the moment it appears."
       />
-      <div className="grid gap-6 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <div className="space-y-6 xl:col-span-2">
           <PhantomCallout
             compact

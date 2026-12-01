@@ -12,7 +12,7 @@ export function BeforeAfter({
   after: { src: string; capturedAt: string; verdict: Verdict } | null;
 }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <figure className="overflow-hidden rounded-xl border border-line bg-ink-900/60">
         <figcaption className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-xs">
           <span className="font-semibold tracking-wide text-rose-300 uppercase">Before</span>

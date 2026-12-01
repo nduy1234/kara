@@ -140,7 +140,7 @@ export function InspectionUploader({ projects, maxUploadMb }: { projects: Projec
             dragging ? "border-volt-400 bg-volt-500/10" : "border-line-strong bg-ink-900/50 hover:border-volt-400/60 hover:bg-volt-500/5",
           )}
         >
-          <span className="grid size-12 place-items-center rounded-full bg-volt-500/10 text-volt-300 ring-1 ring-volt-400/30 transition-transform group-hover:scale-105">
+          <span className="grid grid-cols-1 size-12 place-items-center rounded-full bg-volt-500/10 text-volt-300 ring-1 ring-volt-400/30 transition-transform group-hover:scale-105">
             <CloudUpload className="size-6" aria-hidden />
           </span>
           <span className="mt-4 text-sm font-medium text-white">Drop a walkthrough video, or browse</span>
@@ -176,7 +176,7 @@ export function InspectionUploader({ projects, maxUploadMb }: { projects: Projec
       <Field label="Inspection title" htmlFor="title">
         <Input id="title" name="title" required maxLength={120} placeholder="Level 2 rough-in walkthrough" />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Project" htmlFor="projectId">
           <Select id="projectId" name="projectId" required>
             {projects.map((p) => (

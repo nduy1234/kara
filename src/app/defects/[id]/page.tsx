@@ -91,7 +91,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
         {overdue && <Badge tone="rose" dot>Overdue</Badge>}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           <PhantomCallout message={message} />
 
@@ -102,7 +102,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
             </CardBody>
           </Card>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             <Card>
               <CardHeader title="Finding" />
               <CardBody className="space-y-4 text-sm">
@@ -134,7 +134,7 @@ export default async function DefectDetailPage({ params }: { params: Promise<{ i
                 <ol className="space-y-3">
                   {steps.map((s, i) => (
                     <li key={i} className="flex gap-3 text-sm text-slate-200">
-                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-volt-500/15 text-[11px] font-semibold text-volt-200 ring-1 ring-volt-400/30">{i + 1}</span>
+                      <span className="grid grid-cols-1 size-6 shrink-0 place-items-center rounded-full bg-volt-500/15 text-[11px] font-semibold text-volt-200 ring-1 ring-volt-400/30">{i + 1}</span>
                       <span className="pt-0.5 leading-5">{s}.</span>
                     </li>
                   ))}

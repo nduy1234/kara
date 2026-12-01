@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader eyebrow="Settings & AI configuration" title="Settings" description="Choose the AI engine and tune how strict inspections and verifications are." />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="AI configuration" />
           <CardBody><SettingsForm settings={settings} /></CardBody>

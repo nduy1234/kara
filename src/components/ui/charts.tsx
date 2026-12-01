@@ -19,7 +19,7 @@ export function ProgressRing({
   const c = 2 * Math.PI * r;
   const pct = value === null ? 0 : Math.max(0, Math.min(1, value));
   return (
-    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+    <div className="relative grid grid-cols-1 shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" role="img" aria-label={`${label}: ${value === null ? "no data" : `${Math.round(pct * 100)}%`}`}>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(255 255 255 / 0.06)" strokeWidth={stroke} />
         <circle
@@ -90,7 +90,7 @@ export function DonutChart({ segments, centerLabel, size = 148 }: { segments: Se
   const gap = total > 1 ? 4 : 0;
   let offset = 0;
   return (
-    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+    <div className="relative grid grid-cols-1 shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(255 255 255 / 0.06)" strokeWidth={stroke} />
         {total > 0 &&

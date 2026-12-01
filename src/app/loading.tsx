@@ -11,7 +11,7 @@ export default function Loading() {
           <Skeleton key={i} className="h-32 rounded-2xl" />
         ))}
       </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Skeleton className="h-72 rounded-2xl lg:col-span-2" />
         <Skeleton className="h-72 rounded-2xl" />
       </div>
