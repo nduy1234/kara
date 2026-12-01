@@ -23,7 +23,9 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
           <Button onClick={reset}>
             <RotateCcw className="size-4" aria-hidden /> Try again
           </Button>
-          <ButtonLink href="/" variant="secondary">Back to dashboard</ButtonLink>
+          <ButtonLink href="/" variant="secondary">
+            Back to dashboard
+          </ButtonLink>
         </div>
         {error.digest && <p className="mt-3 font-mono text-[11px] text-slate-500">Reference: {error.digest}</p>}
       </PhantomCallout>

@@ -50,7 +50,14 @@ export function Ghost({
         <path d="M18 21c0-7.7 6.3-14 14-14s14 6.3 14 14Z" fill="#168fff" />
         <path d="M30 7.2h4V21h-4Z" fill="#3eabff" />
         <rect x="13" y="19.5" width="38" height="4.5" rx="2.25" fill="#0b72e0" />
-        <path d="M22 13.5c1.5-2.4 3.6-4 6-4.8" stroke="#b8e0ff" strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.8" />
+        <path
+          d="M22 13.5c1.5-2.4 3.6-4 6-4.8"
+          stroke="#b8e0ff"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          fill="none"
+          opacity="0.8"
+        />
         {/* eyes */}
         {mood === "happy" ? (
           <g stroke="#0b1222" strokeWidth="2.4" strokeLinecap="round" fill="none">
@@ -58,7 +65,10 @@ export function Ghost({
             <path d="M36 33.5q3-4 6 0" />
           </g>
         ) : (
-          <g className={animate ? "animate-blink" : undefined} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
+          <g
+            className={animate ? "animate-blink" : undefined}
+            style={{ transformBox: "fill-box", transformOrigin: "center" }}
+          >
             <ellipse cx="25" cy="33" rx="3.2" ry="4.2" fill={eyeFill} />
             <ellipse cx="39" cy="33" rx="3.2" ry="4.2" fill={eyeFill} />
             <circle cx="26.2" cy="31.4" r="1.1" fill="#fff" opacity="0.9" />

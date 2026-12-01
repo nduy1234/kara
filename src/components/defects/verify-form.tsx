@@ -60,7 +60,8 @@ export function VerifyForm({
     try {
       if (mode === "video") {
         const f = files[0]!;
-        if (!/^video\/(mp4|quicktime|webm|x-m4v)$/.test(f.type) && !/\.(mp4|mov|m4v|webm)$/i.test(f.name)) throw new Error("Use an MP4, MOV, or WebM video, or switch to Photos.");
+        if (!/^video\/(mp4|quicktime|webm|x-m4v)$/.test(f.type) && !/\.(mp4|mov|m4v|webm)$/i.test(f.name))
+          throw new Error("Use an MP4, MOV, or WebM video, or switch to Photos.");
         const r = await extractFrames(f, { maxFrames: FRAME_LIMITS.verification.max, minSpacingSec: 1 });
         r.frames.forEach((fr) => urls.current.push(fr.url));
         setVideo(f);
@@ -110,14 +111,27 @@ export function VerifyForm({
 
   if (phase === "uploading" || phase === "verifying") {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-volt-400/30 bg-volt-500/5 p-4" aria-live="polite">
+      <div
+        className="flex items-center gap-3 rounded-xl border border-volt-400/30 bg-volt-500/5 p-4"
+        aria-live="polite"
+      >
         <Ghost mood="scanning" className="size-10" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-white">
-            {phase === "uploading" ? `Uploading follow-up evidence… ${Math.round(progress * 100)}%` : isRealAI ? "Comparing original and follow-up evidence…" : "Preparing demo result…"}
+            {phase === "uploading"
+              ? `Uploading follow-up evidence… ${Math.round(progress * 100)}%`
+              : isRealAI
+                ? "Comparing original and follow-up evidence…"
+                : "Preparing demo result…"}
           </p>
           <div className="mt-2 h-1 rounded-full bg-white/5">
-            <div className={cn("h-1 rounded-full bg-volt-400 transition-[width]", phase === "verifying" && "animate-pulse")} style={{ width: `${phase === "verifying" ? 100 : progress * 100}%` }} />
+            <div
+              className={cn(
+                "h-1 rounded-full bg-volt-400 transition-[width]",
+                phase === "verifying" && "animate-pulse",
+              )}
+              style={{ width: `${phase === "verifying" ? 100 : progress * 100}%` }}
+            />
           </div>
         </div>
       </div>
@@ -137,9 +151,16 @@ export function VerifyForm({
               setMode(m);
               clear();
             }}
-            className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors", mode === m ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              mode === m ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+            )}
           >
-            {m === "video" ? <Video className="size-3.5" aria-hidden /> : <ImageIcon className="size-3.5" aria-hidden />}
+            {m === "video" ? (
+              <Video className="size-3.5" aria-hidden />
+            ) : (
+              <ImageIcon className="size-3.5" aria-hidden />
+            )}
             {m === "video" ? "Video" : "Photos"}
           </button>
         ))}
@@ -163,20 +184,36 @@ export function VerifyForm({
             dragging ? "border-volt-400 bg-volt-500/10" : "border-line-strong bg-ink-900/50 hover:border-volt-400/60",
           )}
         >
-          {phase === "preparing" ? <LoaderCircle className="size-5 shrink-0 animate-spin text-volt-300" aria-hidden /> : <CloudUpload className="size-5 shrink-0 text-volt-300" aria-hidden />}
+          {phase === "preparing" ? (
+            <LoaderCircle className="size-5 shrink-0 animate-spin text-volt-300" aria-hidden />
+          ) : (
+            <CloudUpload className="size-5 shrink-0 text-volt-300" aria-hidden />
+          )}
           <span className="min-w-0 flex-1 text-sm">
             <span className="block font-medium text-white">
-              {phase === "preparing" ? (mode === "video" ? "Extracting frames…" : "Preparing photos…") : mode === "video" ? "Drop the follow-up video, or browse" : "Drop up to 8 follow-up photos, or browse"}
+              {phase === "preparing"
+                ? mode === "video"
+                  ? "Extracting frames…"
+                  : "Preparing photos…"
+                : mode === "video"
+                  ? "Drop the follow-up video, or browse"
+                  : "Drop up to 8 follow-up photos, or browse"}
             </span>
             <span className="text-xs text-slate-400">
-              {mode === "video" ? "MP4, MOV, or WebM · 10–20 s, same angle as the original" : "JPEG, PNG, or WebP · close-up and wide shots of the repaired area"}
+              {mode === "video"
+                ? "MP4, MOV, or WebM · 10–20 s, same angle as the original"
+                : "JPEG, PNG, or WebP · close-up and wide shots of the repaired area"}
             </span>
           </span>
           <input
             id={inputId}
             type="file"
             multiple={mode === "images"}
-            accept={mode === "video" ? "video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm" : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"}
+            accept={
+              mode === "video"
+                ? "video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm"
+                : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+            }
             className="sr-only"
             disabled={phase === "preparing"}
             onChange={(e) => void choose(e.target.files)}
@@ -191,7 +228,12 @@ export function VerifyForm({
               {frames.length} follow-up image{frames.length === 1 ? "" : "s"}
               {video ? ` from ${video.name} (${formatBytes(video.size)})` : ""}
             </span>
-            <button type="button" onClick={clear} className="inline-flex items-center gap-1 rounded px-1 text-slate-400 hover:text-white" aria-label="Remove evidence">
+            <button
+              type="button"
+              onClick={clear}
+              className="inline-flex items-center gap-1 rounded px-1 text-slate-400 hover:text-white"
+              aria-label="Remove evidence"
+            >
               <X className="size-3.5" aria-hidden /> Remove
             </button>
           </div>
@@ -202,7 +244,11 @@ export function VerifyForm({
               </li>
             ))}
           </ul>
-          {frames.length < 2 && <p className="mt-2 text-xs text-amber-200/80">One image is often not enough to judge. Add a wide shot and a close-up if you can.</p>}
+          {frames.length < 2 && (
+            <p className="mt-2 text-xs text-amber-200/80">
+              One image is often not enough to judge. Add a wide shot and a close-up if you can.
+            </p>
+          )}
         </div>
       )}
 
@@ -211,7 +257,12 @@ export function VerifyForm({
         {isRealAI ? "Compare and verify" : "Run demo verification"}
       </Button>
       {sampleAvailable && !isRealAI && (
-        <Button variant="secondary" onClick={() => submit("sample")} disabled={phase === "preparing"} className="w-full">
+        <Button
+          variant="secondary"
+          onClick={() => submit("sample")}
+          disabled={phase === "preparing"}
+          className="w-full"
+        >
           <FlaskConical className="size-4" aria-hidden /> Use seeded sample evidence
         </Button>
       )}

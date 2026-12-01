@@ -21,7 +21,7 @@ export const POST = route(async (req: NextRequest) => {
     throw new HttpError(400, "The upload was incomplete or malformed. Try again.");
   }
   const file = form.get("video");
-  if (!(file instanceof File)) throw new HttpError(400, "Attach a video file in the \"video\" field.");
+  if (!(file instanceof File)) throw new HttpError(400, 'Attach a video file in the "video" field.');
   const fields = CreateInspectionFieldsSchema.parse({
     title: form.get("title"),
     projectId: form.get("projectId"),

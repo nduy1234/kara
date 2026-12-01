@@ -51,13 +51,21 @@ export function ReminderDraft({ taskId, label = "Draft follow-up" }: { taskId: s
         <p className="text-slate-400">
           Draft only. PhantomInspect does not send messages.
           <br />
-          <span className="text-slate-300">To:</span> {draft.to} · <span className="text-slate-300">Subject:</span> {draft.subject}
+          <span className="text-slate-300">To:</span> {draft.to} · <span className="text-slate-300">Subject:</span>{" "}
+          {draft.subject}
         </p>
-        <button type="button" onClick={() => setDraft(null)} className="rounded p-0.5 text-slate-400 hover:text-white" aria-label="Close draft">
+        <button
+          type="button"
+          onClick={() => setDraft(null)}
+          className="rounded p-0.5 text-slate-400 hover:text-white"
+          aria-label="Close draft"
+        >
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <pre className="max-h-48 overflow-auto rounded-lg bg-black/30 p-3 font-sans text-xs whitespace-pre-wrap text-slate-200">{draft.body}</pre>
+      <pre className="max-h-48 overflow-auto rounded-lg bg-black/30 p-3 font-sans text-xs whitespace-pre-wrap text-slate-200">
+        {draft.body}
+      </pre>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={copy}>
           <Copy className="size-3.5" aria-hidden /> Copy

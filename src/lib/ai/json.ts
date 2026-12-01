@@ -1,6 +1,10 @@
 /** Strip code fences and parse JSON from a model response. Shared by every real provider. */
 export function parseModelJson(text: string, provider: string): unknown {
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim();
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/```$/, "")
+    .trim();
   try {
     return JSON.parse(cleaned);
   } catch {

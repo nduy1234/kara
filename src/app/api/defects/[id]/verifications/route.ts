@@ -23,13 +23,19 @@ export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: 
     throw new HttpError(400, "The upload was incomplete or malformed. Try again.");
   }
   const file = form.get("video");
-  const source = z.enum(["video", "images", "sample"]).parse(form.get("source") || (file instanceof File ? "video" : "images"));
+  const source = z
+    .enum(["video", "images", "sample"])
+    .parse(form.get("source") || (file instanceof File ? "video" : "images"));
   let evidence: FollowUpEvidence;
   if (source === "sample") {
     evidence = { kind: "sample" };
   } else if (source === "video") {
-    if (!(file instanceof File)) throw new HttpError(400, "Attach a follow-up video in the \"video\" field.");
-    const durationSec = z.coerce.number().min(0).optional().parse(form.get("durationSec") || undefined);
+    if (!(file instanceof File)) throw new HttpError(400, 'Attach a follow-up video in the "video" field.');
+    const durationSec = z.coerce
+      .number()
+      .min(0)
+      .optional()
+      .parse(form.get("durationSec") || undefined);
     evidence = { kind: "video", file, frames: framesFromForm(form), durationSec: durationSec ?? null };
   } else {
     evidence = { kind: "images", frames: framesFromForm(form) };

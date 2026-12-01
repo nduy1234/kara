@@ -3,8 +3,21 @@ import { randomUUID } from "node:crypto";
 import { providerActor, resolveProvider } from "@/lib/ai/provider";
 import { DEFECT_STATUS_LABEL, statusAfterOverride, VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import type { VerificationResult } from "@/lib/domain/schemas";
-import { FRAME_LIMITS, OUTCOME_LABEL, type FrameRef, type Verdict, type Verification, type VerificationDecision, type VideoRef } from "@/lib/domain/types";
-import { complianceLanguageWarning, decideOutcome, isSafetyCritical, outcomeForVerdict } from "@/lib/domain/verification";
+import {
+  FRAME_LIMITS,
+  OUTCOME_LABEL,
+  type FrameRef,
+  type Verdict,
+  type Verification,
+  type VerificationDecision,
+  type VideoRef,
+} from "@/lib/domain/types";
+import {
+  complianceLanguageWarning,
+  decideOutcome,
+  isSafetyCritical,
+  outcomeForVerdict,
+} from "@/lib/domain/verification";
 import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
@@ -30,8 +43,14 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
   const defect = db.defects.find((d) => d.id === defectId);
   if (!defect) throw new HttpError(404, "Repair task not found.");
   const previous = db.verifications.filter((v) => v.defectId === defectId);
-  if (!VERIFIABLE_STATUSES.includes(defect.status) || (defect.status === "requires_human_review" && previous.length === 0)) {
-    throw new HttpError(409, `Only submitted repairs can be verified. This task is "${DEFECT_STATUS_LABEL[defect.status]}".`);
+  if (
+    !VERIFIABLE_STATUSES.includes(defect.status) ||
+    (defect.status === "requires_human_review" && previous.length === 0)
+  ) {
+    throw new HttpError(
+      409,
+      `Only submitted repairs can be verified. This task is "${DEFECT_STATUS_LABEL[defect.status]}".`,
+    );
   }
   const settings = db.settings;
   const provider = resolveProvider(settings);
@@ -53,7 +72,9 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
   }
 
   // Original evidence: the stored frame, or the sample illustration for seeded data.
-  const before: FrameRef | null = defect.evidenceImage ? { fileName: defect.evidenceImage, timestampSec: defect.timestampSec } : null;
+  const before: FrameRef | null = defect.evidenceImage
+    ? { fileName: defect.evidenceImage, timestampSec: defect.timestampSec }
+    : null;
   const previousStatus = defect.status;
   await mutateDb((m) => {
     const t = m.defects.find((d) => d.id === defectId);
@@ -71,7 +92,8 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
 
   let result: VerificationResult;
   try {
-    const [beforeData] = before && REAL_FRAME.test(before.fileName) ? await loadFrames([before]).catch(() => [null]) : [null];
+    const [beforeData] =
+      before && REAL_FRAME.test(before.fileName) ? await loadFrames([before]).catch(() => [null]) : [null];
     const after = evidence.kind === "sample" ? [] : await loadFrames(frames);
     result = await provider.verifyRepair({
       defect,
@@ -102,7 +124,9 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
     if (!target) throw new HttpError(404, "Repair task not found.");
     const safetyCritical = isSafetyCritical(target);
     const decision = decideOutcome(result, { threshold: m.settings.confidenceThreshold, safetyCritical });
-    const warning = complianceLanguageWarning(`${result.reasoning} ${result.observations.map((o) => o.finding).join(" ")}`);
+    const warning = complianceLanguageWarning(
+      `${result.reasoning} ${result.observations.map((o) => o.finding).join(" ")}`,
+    );
     const verification: Verification = {
       id: randomUUID(),
       defectId,
@@ -141,7 +165,10 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
       entityId: verification.id,
       actor: providerActor(provider),
       message: `${provider.isRealAI ? "Before/after comparison" : "Simulated comparison (Demo mode)"} #${previous.length + 1} for "${target.title}": ${OUTCOME_LABEL[decision.outcome]} (${humanize(result.verdict)}, ${Math.round(result.confidence * 100)}% confidence, ${frames.length} follow-up image${frames.length === 1 ? "" : "s"}). ${decision.reasons.join(" ")} Status → ${DEFECT_STATUS_LABEL[target.status]}.`,
-      media: [...(before ? [frameMedia(before, "Original")] : []), ...(bestAfter ? [frameMedia(bestAfter, "Follow-up")] : [])],
+      media: [
+        ...(before ? [frameMedia(before, "Original")] : []),
+        ...(bestAfter ? [frameMedia(bestAfter, "Follow-up")] : []),
+      ],
     });
     afterStatusChange(m, target, fromStatus, `verification #${previous.length + 1} found the defect still visible`);
     return verification;
@@ -152,17 +179,27 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
  * Human decision on a verification [repair-verification 4]: approve the result or set a different
  * verdict. Final regardless of confidence; required for safety-critical repairs.
  */
-export async function overrideVerification(id: string, verdict: Verdict, reason: string, acknowledgeSafety = false): Promise<Verification> {
+export async function overrideVerification(
+  id: string,
+  verdict: Verdict,
+  reason: string,
+  acknowledgeSafety = false,
+): Promise<Verification> {
   return mutateDb((db) => {
     const v = db.verifications.find((x) => x.id === id);
     if (!v) throw new HttpError(404, "Verification not found.");
     const defect = db.defects.find((d) => d.id === v.defectId);
     if (!defect) throw new HttpError(404, "Repair task not found.");
-    const latest = db.verifications.filter((x) => x.defectId === v.defectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const latest = db.verifications
+      .filter((x) => x.defectId === v.defectId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (latest?.id !== v.id) throw new HttpError(409, "Only the latest verification for a task can be decided.");
 
     if (verdict === "verified" && v.safetyCritical && !acknowledgeSafety) {
-      throw new HttpError(400, "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.");
+      throw new HttpError(
+        400,
+        "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.",
+      );
     }
     const approval = verdict === v.verdict;
     const at = new Date().toISOString();
@@ -181,7 +218,11 @@ export async function overrideVerification(id: string, verdict: Verdict, reason:
     v.decisions.push(decision);
     const from = defect.status;
     const next = statusAfterOverride(verdict);
-    if (["verification_pending", "visually_verified", "unresolved", "requires_human_review", "repair_submitted"].includes(defect.status)) {
+    if (
+      ["verification_pending", "visually_verified", "unresolved", "requires_human_review", "repair_submitted"].includes(
+        defect.status,
+      )
+    ) {
       defect.status = next;
       defect.updatedAt = at;
     }
@@ -221,7 +262,10 @@ export async function listVerificationQueue() {
   const verified = new Set(db.verifications.map((v) => v.defectId));
   const tasks = await listDefects();
   return tasks.filter(
-    (d) => d.status === "repair_submitted" || d.status === "verification_pending" || (d.status === "requires_human_review" && verified.has(d.id)),
+    (d) =>
+      d.status === "repair_submitted" ||
+      d.status === "verification_pending" ||
+      (d.status === "requires_human_review" && verified.has(d.id)),
   );
 }
 

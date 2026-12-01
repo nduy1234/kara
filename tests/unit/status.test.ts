@@ -17,13 +17,23 @@ describe("repair task status rules [repair-coordination 2]", () => {
   });
 
   test("the normal repair path is allowed step by step", () => {
-    const path = ["detected", "awaiting_review", "assigned", "in_progress", "repair_submitted", "verification_pending", "visually_verified"] as const;
-    for (let i = 1; i < path.length; i++) assert.equal(canTransition(path[i - 1]!, path[i]!), true, `${path[i - 1]} → ${path[i]}`);
+    const path = [
+      "detected",
+      "awaiting_review",
+      "assigned",
+      "in_progress",
+      "repair_submitted",
+      "verification_pending",
+      "visually_verified",
+    ] as const;
+    for (let i = 1; i < path.length; i++)
+      assert.equal(canTransition(path[i - 1]!, path[i]!), true, `${path[i - 1]} → ${path[i]}`);
   });
 
   test("visually verified is terminal", () => {
     assert.deepEqual(nextStatuses("visually_verified"), []);
-    for (const s of DEFECT_STATUSES) if (s !== "visually_verified") assert.equal(canTransition("visually_verified", s), false, s);
+    for (const s of DEFECT_STATUSES)
+      if (s !== "visually_verified") assert.equal(canTransition("visually_verified", s), false, s);
   });
 
   test("a task cannot skip verification", () => {
@@ -58,6 +68,7 @@ describe("repair task status rules [repair-coordination 2]", () => {
   });
 
   test("every transition target is a known status", () => {
-    for (const s of DEFECT_STATUSES) for (const t of nextStatuses(s)) assert.ok(DEFECT_STATUSES.includes(t), `${s} → ${t}`);
+    for (const s of DEFECT_STATUSES)
+      for (const t of nextStatuses(s)) assert.ok(DEFECT_STATUSES.includes(t), `${s} → ${t}`);
   });
 });

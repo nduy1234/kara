@@ -5,7 +5,16 @@ import type { ApproveTaskInput, DefectFilter, UpdateDefectInput } from "@/lib/do
 import { effectiveVerdict } from "@/lib/domain/types";
 import { canTransition, DEFECT_STATUS_LABEL, requiresReason } from "@/lib/domain/status";
 import { isSafetyCritical } from "@/lib/domain/verification";
-import type { Contractor, Database, Defect, Inspection, JournalKind, Project, TaskNote, Verification } from "@/lib/domain/types";
+import type {
+  Contractor,
+  Database,
+  Defect,
+  Inspection,
+  JournalKind,
+  Project,
+  TaskNote,
+  Verification,
+} from "@/lib/domain/types";
 import { HttpError } from "@/lib/http";
 import { csvRows } from "@/lib/csv";
 import { evidencePath } from "@/lib/media";
@@ -29,7 +38,14 @@ function toView(db: Readonly<Database>, d: Defect): DefectView {
     contractor: db.contractors.find((c) => c.id === d.contractorId) ?? null,
     suggestedContractor: db.contractors.find((c) => c.id === d.suggestedContractorId) ?? null,
     inspection: inspection
-      ? { id: inspection.id, title: inspection.title, video: inspection.video, isSample: inspection.isSample, frames: inspection.frames, provider: inspection.provider }
+      ? {
+          id: inspection.id,
+          title: inspection.title,
+          video: inspection.video,
+          isSample: inspection.isSample,
+          frames: inspection.frames,
+          provider: inspection.provider,
+        }
       : null,
     project: project ? { id: project.id, name: project.name } : null,
     belowThreshold: d.confidence < db.settings.confidenceThreshold,
@@ -49,7 +65,12 @@ export async function listDefects(filter: DefectFilter & { includeDismissed?: bo
     .filter((d) => !filter.severity || d.severity === filter.severity)
     .filter((d) => !filter.category || d.category === filter.category)
     .filter((d) => !filter.projectId || d.projectId === filter.projectId)
-    .sort((a, b) => a.priority - b.priority || SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.createdAt.localeCompare(a.createdAt))
+    .sort(
+      (a, b) =>
+        a.priority - b.priority ||
+        SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
+        b.createdAt.localeCompare(a.createdAt),
+    )
     .map((d) => toView(db, d));
 }
 
@@ -109,7 +130,11 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
     if (input.contractorId !== undefined) {
       assignContractor(db, d, input.contractorId, changes);
       // Assigning a task under review moves it to Assigned unless a status was sent.
-      if (input.contractorId && !input.status && ["detected", "awaiting_review", "requires_human_review"].includes(d.status)) {
+      if (
+        input.contractorId &&
+        !input.status &&
+        ["detected", "awaiting_review", "requires_human_review"].includes(d.status)
+      ) {
         d.approvedAt ??= new Date().toISOString();
         changes.push(`status ${DEFECT_STATUS_LABEL[d.status]} → ${DEFECT_STATUS_LABEL.assigned}`);
         d.status = "assigned";
@@ -134,16 +159,25 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
 
     if (input.status && input.status !== d.status) {
       if (!canTransition(d.status, input.status)) {
-        throw new HttpError(409, `Cannot move from "${DEFECT_STATUS_LABEL[d.status]}" to "${DEFECT_STATUS_LABEL[input.status]}".`);
+        throw new HttpError(
+          409,
+          `Cannot move from "${DEFECT_STATUS_LABEL[d.status]}" to "${DEFECT_STATUS_LABEL[input.status]}".`,
+        );
       }
       if (input.status === "verification_pending") {
         throw new HttpError(409, "Verification pending is set when a follow-up video is uploaded.");
       }
       if (input.status === "visually_verified" && d.status !== "requires_human_review") {
-        throw new HttpError(409, "Repairs are verified through a follow-up video, or by an inspector decision on a task that requires human review.");
+        throw new HttpError(
+          409,
+          "Repairs are verified through a follow-up video, or by an inspector decision on a task that requires human review.",
+        );
       }
       if (input.status === "visually_verified" && isSafetyCritical(d) && !input.acknowledgeSafety) {
-        throw new HttpError(400, "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.");
+        throw new HttpError(
+          400,
+          "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.",
+        );
       }
       if (input.status === "assigned" && !d.contractorId) {
         throw new HttpError(400, "Assign a contractor before moving to Assigned.");
@@ -155,7 +189,11 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
       changes.push(`status ${DEFECT_STATUS_LABEL[d.status]} → ${DEFECT_STATUS_LABEL[input.status]}`);
       d.status = input.status;
     }
-    if (input.reason && changes.length) addNote(d, `${DEFECT_STATUS_LABEL[before] !== DEFECT_STATUS_LABEL[d.status] ? `${DEFECT_STATUS_LABEL[d.status]}: ` : ""}${input.reason}`);
+    if (input.reason && changes.length)
+      addNote(
+        d,
+        `${DEFECT_STATUS_LABEL[before] !== DEFECT_STATUS_LABEL[d.status] ? `${DEFECT_STATUS_LABEL[d.status]}: ` : ""}${input.reason}`,
+      );
 
     if (changes.length === 0) return structuredClone(d);
     d.updatedAt = new Date().toISOString();
@@ -165,7 +203,8 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
         ? "assignment"
         : d.status !== before && (d.status === "in_progress" || d.status === "repair_submitted")
           ? "contractor_update"
-          : d.status !== before && (d.status === "visually_verified" || d.status === "unresolved" || d.status === "dismissed")
+          : d.status !== before &&
+              (d.status === "visually_verified" || d.status === "unresolved" || d.status === "dismissed")
             ? "human_approval"
             : "task_update";
     recordAudit(db, {
@@ -176,7 +215,12 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
       links: { contractorId: d.contractorId ?? previousContractor },
       message: `"${d.title}": ${changes.join(", ")}${input.reason ? ` (reason: ${input.reason})` : ""}.`,
     });
-    afterStatusChange(db, d, before, input.reason ? `marked unresolved by the inspector (${input.reason})` : "marked unresolved by the inspector");
+    afterStatusChange(
+      db,
+      d,
+      before,
+      input.reason ? `marked unresolved by the inspector (${input.reason})` : "marked unresolved by the inspector",
+    );
     return structuredClone(d);
   });
 }
@@ -186,7 +230,10 @@ export async function approveTask(id: string, input: ApproveTaskInput): Promise<
   return mutateDb((db) => {
     const d = findTask(db, id);
     if (!["detected", "awaiting_review", "requires_human_review"].includes(d.status)) {
-      throw new HttpError(409, `Only tasks under review can be approved. This one is "${DEFECT_STATUS_LABEL[d.status]}".`);
+      throw new HttpError(
+        409,
+        `Only tasks under review can be approved. This one is "${DEFECT_STATUS_LABEL[d.status]}".`,
+      );
     }
     const changes: string[] = ["approved AI-generated task"];
     if (input.recommendation && input.recommendation !== d.recommendation) {
@@ -207,7 +254,12 @@ export async function approveTask(id: string, input: ApproveTaskInput): Promise<
     d.status = d.contractorId ? "assigned" : "awaiting_review";
     if (from !== d.status) changes.push(`status ${DEFECT_STATUS_LABEL[from]} → ${DEFECT_STATUS_LABEL[d.status]}`);
     d.updatedAt = d.approvedAt;
-    recordAudit(db, { action: "task.approved", entityType: "defect", entityId: d.id, message: `"${d.title}": ${changes.join(", ")}.` });
+    recordAudit(db, {
+      action: "task.approved",
+      entityType: "defect",
+      entityId: d.id,
+      message: `"${d.title}": ${changes.join(", ")}.`,
+    });
     afterStatusChange(db, d, from, "");
     return structuredClone(d);
   });
@@ -263,7 +315,11 @@ export async function applySuggestions(ids: string[], kind: "assign" | "priority
           message: `Approved coordinator suggestion for "${d.title}": assigned to ${c.name} (${c.company}), due ${d.dueDate}.`,
         });
       } else {
-        const rec = recommendPriority(d, { today, threshold: db.settings.confidenceThreshold, failedVerifications: failed[d.id] });
+        const rec = recommendPriority(d, {
+          today,
+          threshold: db.settings.confidenceThreshold,
+          failedVerifications: failed[d.id],
+        });
         if (rec.priority === d.priority) {
           skipped.push({ id, reason: "already at recommended priority" });
           continue;
@@ -286,16 +342,59 @@ export async function applySuggestions(ids: string[], kind: "assign" | "priority
 
 export function failedVerificationCounts(db: Readonly<Database>): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const v of db.verifications) if (effectiveVerdict(v) === "not_fixed") out[v.defectId] = (out[v.defectId] ?? 0) + 1;
+  for (const v of db.verifications)
+    if (effectiveVerdict(v) === "not_fixed") out[v.defectId] = (out[v.defectId] ?? 0) + 1;
   return out;
 }
 
 export function defectsToCsv(defects: DefectView[]): string {
-  const header = ["ID", "Project ID", "Project", "Inspection ID", "Title", "Category", "Description", "Severity", "Priority", "Status", "Location", "Video time (s)", "Confidence", "Evidence image", "Suggested trade", "Suggested contractor", "Contractor", "Company", "Due date", "Suggested corrective action", "Date detected", "Notes"];
+  const header = [
+    "ID",
+    "Project ID",
+    "Project",
+    "Inspection ID",
+    "Title",
+    "Category",
+    "Description",
+    "Severity",
+    "Priority",
+    "Status",
+    "Location",
+    "Video time (s)",
+    "Confidence",
+    "Evidence image",
+    "Suggested trade",
+    "Suggested contractor",
+    "Contractor",
+    "Company",
+    "Due date",
+    "Suggested corrective action",
+    "Date detected",
+    "Notes",
+  ];
   const rows = defects.map((d) => [
-    d.id, d.projectId, d.project?.name, d.inspectionId, d.title, d.category, d.description, d.severity, `P${d.priority}`, d.status, d.location,
-    d.timestampSec, d.confidence, d.evidenceImage ? evidencePath(d.evidenceImage) : "", d.suggestedTrade, d.suggestedContractor?.company,
-    d.contractor?.name, d.contractor?.company, d.dueDate, d.recommendation, d.detectedAt, d.notes.map((n) => `${n.at.slice(0, 10)} ${n.author}: ${n.text}`).join(" | "),
+    d.id,
+    d.projectId,
+    d.project?.name,
+    d.inspectionId,
+    d.title,
+    d.category,
+    d.description,
+    d.severity,
+    `P${d.priority}`,
+    d.status,
+    d.location,
+    d.timestampSec,
+    d.confidence,
+    d.evidenceImage ? evidencePath(d.evidenceImage) : "",
+    d.suggestedTrade,
+    d.suggestedContractor?.company,
+    d.contractor?.name,
+    d.contractor?.company,
+    d.dueDate,
+    d.recommendation,
+    d.detectedAt,
+    d.notes.map((n) => `${n.at.slice(0, 10)} ${n.author}: ${n.text}`).join(" | "),
   ]);
   return csvRows([header, ...rows]);
 }

@@ -20,7 +20,12 @@ const opts = { today: TODAY, threshold: 0.6 };
 const bayline = makeContractor();
 const voltline = makeContractor({ id: "c2", name: "Sam Lee", company: "Voltline Electric", trade: "Electrical" });
 const sealright = makeContractor({ id: "c3", name: "Ava Chen", company: "SealRight Firestop", trade: "Firestopping" });
-const drywall2 = makeContractor({ id: "c4", name: "Lee Park", company: "Second Drywall Co", trade: "Drywall and paint" });
+const drywall2 = makeContractor({
+  id: "c4",
+  name: "Lee Park",
+  company: "Second Drywall Co",
+  trade: "Drywall and paint",
+});
 
 describe("dates", () => {
   test("daysBetween and addDays work on calendar days", () => {
@@ -67,15 +72,24 @@ describe("recommendPriority [repair-coordination 4]", () => {
 
   test("low-confidence minor findings move down, and priority stays within 1–4", () => {
     assert.equal(recommendPriority(makeDefect({ confidence: 0.4 }), opts).priority, 4);
-    const stacked = recommendPriority(makeDefect({ severity: "critical", status: "assigned", dueDate: "2026-11-20" }), { ...opts, failedVerifications: 2 });
+    const stacked = recommendPriority(makeDefect({ severity: "critical", status: "assigned", dueDate: "2026-11-20" }), {
+      ...opts,
+      failedVerifications: 2,
+    });
     assert.equal(stacked.priority, 1);
   });
 });
 
 describe("trade and contractor suggestions", () => {
   test("title keywords refine the category trade", () => {
-    assert.equal(suggestTrade({ category: "installation_issue", title: "Unsealed penetration in rated wall" }), "Firestopping");
-    assert.equal(suggestTrade({ category: "installation_issue", title: "Unsupported ductwork run" }), "Mechanical / HVAC");
+    assert.equal(
+      suggestTrade({ category: "installation_issue", title: "Unsealed penetration in rated wall" }),
+      "Firestopping",
+    );
+    assert.equal(
+      suggestTrade({ category: "installation_issue", title: "Unsupported ductwork run" }),
+      "Mechanical / HVAC",
+    );
     assert.equal(suggestTrade({ category: "wall_crack", title: "Diagonal crack" }), "Drywall / Plaster");
   });
 
@@ -83,11 +97,17 @@ describe("trade and contractor suggestions", () => {
     const all = [bayline, voltline, sealright];
     assert.equal(suggestContractor({ category: "wall_crack", title: "Crack" }, all, {})?.id, "c1");
     assert.equal(suggestContractor({ category: "exposed_wiring", title: "Open junction box" }, all, {})?.id, "c2");
-    assert.equal(suggestContractor({ category: "installation_issue", title: "Unsealed penetration in rated wall" }, all, {})?.id, "c3");
+    assert.equal(
+      suggestContractor({ category: "installation_issue", title: "Unsealed penetration in rated wall" }, all, {})?.id,
+      "c3",
+    );
   });
 
   test("ties go to the contractor with the lighter open workload", () => {
-    assert.equal(suggestContractor({ category: "wall_crack", title: "Crack" }, [bayline, drywall2], { c1: 3, c4: 0 })?.id, "c4");
+    assert.equal(
+      suggestContractor({ category: "wall_crack", title: "Crack" }, [bayline, drywall2], { c1: 3, c4: 0 })?.id,
+      "c4",
+    );
   });
 
   test("no matching trade gives no suggestion", () => {
@@ -134,9 +154,22 @@ describe("nextAction and buildPlan", () => {
   test("the plan ranks open tasks by urgency and collects the lists", () => {
     const defects = [
       makeDefect({ id: "d1", status: "awaiting_review", priority: 3, suggestedContractorId: "c1" }),
-      makeDefect({ id: "d2", status: "assigned", priority: 2, severity: "major", contractorId: "c1", dueDate: "2026-11-28" }),
+      makeDefect({
+        id: "d2",
+        status: "assigned",
+        priority: 2,
+        severity: "major",
+        contractorId: "c1",
+        dueDate: "2026-11-28",
+      }),
       makeDefect({ id: "d3", status: "visually_verified" }),
-      makeDefect({ id: "d4", status: "requires_human_review", priority: 1, severity: "critical", category: "exposed_wiring" }),
+      makeDefect({
+        id: "d4",
+        status: "requires_human_review",
+        priority: 1,
+        severity: "critical",
+        category: "exposed_wiring",
+      }),
       makeDefect({ id: "d5", status: "repair_submitted", priority: 2, severity: "major" }),
     ];
     const plan = buildPlan(defects, [bayline], { today: TODAY, threshold: 0.6, failedVerifications: {} });

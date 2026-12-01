@@ -7,7 +7,11 @@ import { recordAudit } from "./audit";
 export const shortHash = (h?: string) => (h ? h.slice(0, 12) : "not recorded");
 
 export function frameMedia(f: FrameRef, label?: string): JournalMedia {
-  return { fileName: f.fileName, label: label ?? `Frame @ ${formatTimestamp(f.timestampSec)}`, ...(f.sha256 ? { sha256: f.sha256 } : {}) };
+  return {
+    fileName: f.fileName,
+    label: label ?? `Frame @ ${formatTimestamp(f.timestampSec)}`,
+    ...(f.sha256 ? { sha256: f.sha256 } : {}),
+  };
 }
 
 /**

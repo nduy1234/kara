@@ -18,7 +18,18 @@ import type { ProjectRecord } from "@/lib/services/projects";
 
 /* ---------- Text safety ---------- */
 
-const REPLACE: Record<string, string> = { "→": "->", "←": "<-", "≥": ">=", "≤": "<=", "≈": "~", "✓": "v", "\u2009": " ", "\u202f": " ", "\u00a0": " ", "\t": " " };
+const REPLACE: Record<string, string> = {
+  "→": "->",
+  "←": "<-",
+  "≥": ">=",
+  "≤": "<=",
+  "≈": "~",
+  "✓": "v",
+  "\u2009": " ",
+  "\u202f": " ",
+  "\u00a0": " ",
+  "\t": " ",
+};
 const CP1252_EXTRA = new Set("€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ");
 
 /** Standard PDF fonts use WinAnsi encoding; map or replace anything outside it. */
@@ -41,7 +52,8 @@ const PAGE: [number, number] = [612, 792]; // US Letter
 const M = 48;
 const W = PAGE[0] - M * 2;
 
-const hex = (h: string): RGB => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const hex = (h: string): RGB =>
+  rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 const C = {
   ink: hex("#0f172a"),
   body: hex("#1e293b"),
@@ -54,7 +66,11 @@ const C = {
   amberBg: hex("#fff7e6"),
   amber: hex("#b45309"),
 };
-const SEVERITY_COLOR: Record<Severity, RGB> = { critical: hex("#e11d48"), major: hex("#d97706"), minor: hex("#6366f1") };
+const SEVERITY_COLOR: Record<Severity, RGB> = {
+  critical: hex("#e11d48"),
+  major: hex("#d97706"),
+  minor: hex("#6366f1"),
+};
 const STATUS_COLOR: Record<DefectStatus, RGB> = {
   detected: hex("#64748b"),
   awaiting_review: hex("#6366f1"),
@@ -93,7 +109,12 @@ class Writer {
     this.y = PAGE[1] - M;
     if (withHeader) {
       this.page.drawText(pdfSafe(this.running), { x: M, y: PAGE[1] - 30, size: 7.5, font: this.f.r, color: C.muted });
-      this.page.drawLine({ start: { x: M, y: PAGE[1] - 36 }, end: { x: PAGE[0] - M, y: PAGE[1] - 36 }, thickness: 0.5, color: C.line });
+      this.page.drawLine({
+        start: { x: M, y: PAGE[1] - 36 },
+        end: { x: PAGE[0] - M, y: PAGE[1] - 36 },
+        thickness: 0.5,
+        color: C.line,
+      });
       this.y = PAGE[1] - 54;
     }
   }
@@ -129,11 +150,18 @@ class Writer {
   }
 
   /** Draw wrapped text at a fixed position without page breaks. Returns the y below it. */
-  at(text: string, x: number, y: number, width: number, o: { size?: number; font?: PDFFont; color?: RGB; maxLines?: number } = {}) {
+  at(
+    text: string,
+    x: number,
+    y: number,
+    width: number,
+    o: { size?: number; font?: PDFFont; color?: RGB; maxLines?: number } = {},
+  ) {
     const size = o.size ?? 9;
     const font = o.font ?? this.f.r;
     let lines = this.wrap(text, font, size, width);
-    if (o.maxLines && lines.length > o.maxLines) lines = [...lines.slice(0, o.maxLines - 1), `${lines[o.maxLines - 1]!.slice(0, -3)}...`];
+    if (o.maxLines && lines.length > o.maxLines)
+      lines = [...lines.slice(0, o.maxLines - 1), `${lines[o.maxLines - 1]!.slice(0, -3)}...`];
     for (const l of lines) {
       this.page.drawText(l, { x, y: y - size, size, font, color: o.color ?? C.body });
       y -= size * 1.38;
@@ -147,7 +175,10 @@ class Writer {
   }
 
   /** Flowing paragraph with page breaks. */
-  text(text: string, o: { size?: number; font?: PDFFont; color?: RGB; after?: number; x?: number; width?: number } = {}) {
+  text(
+    text: string,
+    o: { size?: number; font?: PDFFont; color?: RGB; after?: number; x?: number; width?: number } = {},
+  ) {
     const size = o.size ?? 9.5;
     const font = o.font ?? this.f.r;
     for (const l of this.wrap(text, font, size, o.width ?? W)) {
@@ -179,13 +210,31 @@ class Writer {
   pill(x: number, yTop: number, label: string, color: RGB, page = this.page) {
     const text = pdfSafe(label);
     const w = this.f.b.widthOfTextAtSize(text, 7) + 10;
-    page.drawRectangle({ x, y: yTop - 12, width: w, height: 12, color, opacity: 0.12, borderColor: color, borderWidth: 0.6, borderOpacity: 0.6 });
+    page.drawRectangle({
+      x,
+      y: yTop - 12,
+      width: w,
+      height: 12,
+      color,
+      opacity: 0.12,
+      borderColor: color,
+      borderWidth: 0.6,
+      borderOpacity: 0.6,
+    });
     page.drawText(text, { x: x + 5, y: yTop - 9, size: 7, font: this.f.b, color });
     return w;
   }
 
   image(img: PDFImage | null, x: number, yTop: number, w: number, h: number, caption?: string) {
-    this.page.drawRectangle({ x, y: yTop - h, width: w, height: h, color: C.soft, borderColor: C.line, borderWidth: 0.6 });
+    this.page.drawRectangle({
+      x,
+      y: yTop - h,
+      width: w,
+      height: h,
+      color: C.soft,
+      borderColor: C.line,
+      borderWidth: 0.6,
+    });
     if (img) {
       const s = Math.min(w / img.width, h / img.height);
       const dw = img.width * s;
@@ -194,12 +243,18 @@ class Writer {
     } else {
       this.at("No image available", x + 8, yTop - h / 2 + 5, w - 16, { size: 7.5, color: C.muted });
     }
-    if (caption) this.page.drawText(pdfSafe(caption), { x, y: yTop - h - 9, size: 6.5, font: this.f.r, color: C.muted });
+    if (caption)
+      this.page.drawText(pdfSafe(caption), { x, y: yTop - h - 9, size: 6.5, font: this.f.r, color: C.muted });
   }
 
   divider(after = 10) {
     this.room(after + 2);
-    this.page.drawLine({ start: { x: M, y: this.y }, end: { x: PAGE[0] - M, y: this.y }, thickness: 0.5, color: C.line });
+    this.page.drawLine({
+      start: { x: M, y: this.y },
+      end: { x: PAGE[0] - M, y: this.y },
+      thickness: 0.5,
+      color: C.line,
+    });
     this.y -= after;
   }
 
@@ -207,7 +262,15 @@ class Writer {
     const width = W - 20;
     const h = this.height(text, width, 8.5) + (o.title ? 14 : 0) + 14;
     this.room(h + 6);
-    this.page.drawRectangle({ x: M, y: this.y - h, width: W, height: h, color: o.bg, borderColor: o.border, borderWidth: 0.6 });
+    this.page.drawRectangle({
+      x: M,
+      y: this.y - h,
+      width: W,
+      height: h,
+      color: o.bg,
+      borderColor: o.border,
+      borderWidth: 0.6,
+    });
     let y = this.y - 8;
     if (o.title) {
       this.page.drawText(pdfSafe(o.title), { x: M + 10, y: y - 9, size: 9, font: this.f.b, color: o.color });
@@ -224,7 +287,13 @@ class Writer {
       this.page.drawRectangle({ x: M, y: this.y - 14, width: W, height: 14, color: C.soft });
       let x = M + 4;
       for (const c of cols) {
-        this.page.drawText(pdfSafe(c.label.toUpperCase()), { x, y: this.y - 10, size: 6.5, font: this.f.b, color: C.muted });
+        this.page.drawText(pdfSafe(c.label.toUpperCase()), {
+          x,
+          y: this.y - 10,
+          size: 6.5,
+          font: this.f.b,
+          color: C.muted,
+        });
         x += c.width;
       }
       this.y -= 16;
@@ -233,7 +302,9 @@ class Writer {
     for (const row of rows) {
       const cells = row.map((cell, i) => {
         const lines = this.wrap(cell, cols[i]!.mono ? this.f.m : this.f.r, size, cols[i]!.width - 8);
-        return lines.length > maxLines ? [...lines.slice(0, maxLines - 1), `${lines[maxLines - 1]!.slice(0, -3)}...`] : lines;
+        return lines.length > maxLines
+          ? [...lines.slice(0, maxLines - 1), `${lines[maxLines - 1]!.slice(0, -3)}...`]
+          : lines;
       });
       const h = Math.max(...cells.map((c) => c.length)) * size * 1.35 + 5;
       if (this.y - h < M + 18) {
@@ -250,7 +321,12 @@ class Writer {
         x += cols[i]!.width;
       });
       this.y -= h;
-      this.page.drawLine({ start: { x: M, y: this.y + 1 }, end: { x: PAGE[0] - M, y: this.y + 1 }, thickness: 0.4, color: C.line });
+      this.page.drawLine({
+        start: { x: M, y: this.y + 1 },
+        end: { x: PAGE[0] - M, y: this.y + 1 },
+        thickness: 0.4,
+        color: C.line,
+      });
     }
     this.y -= 6;
   }
@@ -271,8 +347,25 @@ export interface ReportInput {
 }
 
 const fmt = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }) + " UTC" : "-";
-const fmtDay = (d: string | null | undefined) => (d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }) : "-");
+  iso
+    ? new Date(iso).toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "UTC",
+      }) + " UTC"
+    : "-";
+const fmtDay = (d: string | null | undefined) =>
+  d
+    ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : "-";
 const ts = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const short = (h: string) => h.slice(0, 12);
@@ -280,7 +373,10 @@ const short = (h: string) => h.slice(0, 12);
 export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Array; pages: number }> {
   const { record: r, scope } = input;
   const pdf = await PDFDocument.create();
-  const title = scope === "project" ? `${r.project.name}: inspection record` : `${r.inspections[0]?.title ?? "Inspection"}: inspection report`;
+  const title =
+    scope === "project"
+      ? `${r.project.name}: inspection record`
+      : `${r.inspections[0]?.title ?? "Inspection"}: inspection report`;
   pdf.setTitle(pdfSafe(title));
   pdf.setAuthor("PhantomInspect");
   pdf.setSubject(pdfSafe(`Report ${input.reportId}`));
@@ -311,10 +407,28 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   w.page.drawRectangle({ x: 0, y: PAGE[1] - band, width: PAGE[0], height: band, color: C.navy });
   w.page.drawRectangle({ x: 0, y: PAGE[1] - band, width: PAGE[0], height: 3, color: C.volt });
   w.page.drawText("PHANTOMINSPECT", { x: M, y: PAGE[1] - 52, size: 9, font: f.b, color: hex("#7cc6ff") });
-  w.page.drawText(scope === "project" ? "Project inspection record" : "Inspection report", { x: M, y: PAGE[1] - 84, size: 24, font: f.b, color: C.white });
-  w.at(scope === "project" ? r.project.name : `${r.inspections[0]?.title ?? ""} - ${r.project.name}`, M, PAGE[1] - 98, W, { size: 14, font: f.b, color: C.white, maxLines: 2 });
+  w.page.drawText(scope === "project" ? "Project inspection record" : "Inspection report", {
+    x: M,
+    y: PAGE[1] - 84,
+    size: 24,
+    font: f.b,
+    color: C.white,
+  });
+  w.at(
+    scope === "project" ? r.project.name : `${r.inspections[0]?.title ?? ""} - ${r.project.name}`,
+    M,
+    PAGE[1] - 98,
+    W,
+    { size: 14, font: f.b, color: C.white, maxLines: 2 },
+  );
   w.page.drawText(pdfSafe(r.project.address), { x: M, y: PAGE[1] - 150, size: 10, font: f.r, color: hex("#b8c4d6") });
-  w.page.drawText(pdfSafe(`Report ${input.reportId}   |   Generated ${fmt(input.generatedAt)}`), { x: M, y: PAGE[1] - 182, size: 8.5, font: f.r, color: hex("#b8c4d6") });
+  w.page.drawText(pdfSafe(`Report ${input.reportId}   |   Generated ${fmt(input.generatedAt)}`), {
+    x: M,
+    y: PAGE[1] - 182,
+    size: 8.5,
+    font: f.r,
+    color: hex("#b8c4d6"),
+  });
   w.y = PAGE[1] - band - 24;
 
   const st = r.record;
@@ -334,15 +448,39 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   const kw = (W - 5 * 8) / 6;
   kpis.forEach(([label, value], i) => {
     const x = M + i * (kw + 8);
-    w.page.drawRectangle({ x, y: w.y - 52, width: kw, height: 52, color: C.soft, borderColor: C.line, borderWidth: 0.6 });
+    w.page.drawRectangle({
+      x,
+      y: w.y - 52,
+      width: kw,
+      height: 52,
+      color: C.soft,
+      borderColor: C.line,
+      borderWidth: 0.6,
+    });
     w.page.drawText(pdfSafe(value), { x: x + 8, y: w.y - 28, size: 18, font: f.b, color: C.ink });
     w.page.drawText(pdfSafe(label), { x: x + 8, y: w.y - 44, size: 7, font: f.r, color: C.muted });
   });
   w.y -= 66;
 
   // Repair progress bar.
-  const order: DefectStatus[] = ["awaiting_review", "requires_human_review", "assigned", "in_progress", "unresolved", "repair_submitted", "verification_pending", "visually_verified", "dismissed"];
-  const counts = order.map((s) => [s, r.tasks.filter((t) => t.status === s || (s === "awaiting_review" && t.status === "detected")).length] as const);
+  const order: DefectStatus[] = [
+    "awaiting_review",
+    "requires_human_review",
+    "assigned",
+    "in_progress",
+    "unresolved",
+    "repair_submitted",
+    "verification_pending",
+    "visually_verified",
+    "dismissed",
+  ];
+  const counts = order.map(
+    (s) =>
+      [
+        s,
+        r.tasks.filter((t) => t.status === s || (s === "awaiting_review" && t.status === "detected")).length,
+      ] as const,
+  );
   const total = Math.max(1, r.tasks.length);
   let bx = M;
   for (const [s, n] of counts) {
@@ -390,12 +528,18 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   w.heading("Project information", n++);
   const contractors = r.contractors.map((c) => `${c.company} (${c.trade})`).join(", ") || "None assigned";
   w.table(
-    [{ label: "Field", width: 140 }, { label: "Value", width: W - 140 }],
+    [
+      { label: "Field", width: 140 },
+      { label: "Value", width: W - 140 },
+    ],
     [
       ["Project", r.project.name],
       ["Address", r.project.address],
       ["Project ID", r.project.id],
-      ["Report scope", scope === "project" ? "All inspections in the project" : `Inspection ${r.inspections[0]?.id ?? ""}`],
+      [
+        "Report scope",
+        scope === "project" ? "All inspections in the project" : `Inspection ${r.inspections[0]?.id ?? ""}`,
+      ],
       ["Inspections", String(r.inspections.length)],
       ["Contractors involved", contractors],
       ["Final status", st.label],
@@ -408,15 +552,33 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   if (r.inspections.length === 0) w.text("No inspections have been recorded for this project.", { color: C.muted });
   for (const i of r.inspections) {
     w.sub(i.title);
-    const provider = i.provider === "demo" ? (i.isSample ? "Sample data (not AI analysis)" : "Demo mode (simulated, not AI analysis)") : i.provider ? `${i.provider} / ${i.model}` : "Not analyzed";
+    const provider =
+      i.provider === "demo"
+        ? i.isSample
+          ? "Sample data (not AI analysis)"
+          : "Demo mode (simulated, not AI analysis)"
+        : i.provider
+          ? `${i.provider} / ${i.model}`
+          : "Not analyzed";
     w.table(
-      [{ label: "Field", width: 140 }, { label: "Value", width: W - 140 }],
+      [
+        { label: "Field", width: 140 },
+        { label: "Value", width: W - 140 },
+      ],
       [
         ["Uploaded", `${fmt(i.createdAt)} by ${i.inspector}`],
         ["Location", i.location || "-"],
-        ["Video", i.video ? `${(i.video.sizeBytes / 1048576).toFixed(1)} MB${i.video.durationSec ? `, ${ts(i.video.durationSec)}` : ""}${i.video.sha256 ? `, SHA-256 ${i.video.sha256}` : ""}` : "No footage"],
+        [
+          "Video",
+          i.video
+            ? `${(i.video.sizeBytes / 1048576).toFixed(1)} MB${i.video.durationSec ? `, ${ts(i.video.durationSec)}` : ""}${i.video.sha256 ? `, SHA-256 ${i.video.sha256}` : ""}`
+            : "No footage",
+        ],
         ["Frames analyzed", String(i.frames.length)],
-        ["Analysis", `${provider}${i.analyzedAt ? `, ${fmt(i.analyzedAt)}` : ""}${i.analyses.length > 1 ? ` (${i.analyses.length} runs; earlier runs kept in the journal)` : ""}`],
+        [
+          "Analysis",
+          `${provider}${i.analyzedAt ? `, ${fmt(i.analyzedAt)}` : ""}${i.analyses.length > 1 ? ` (${i.analyses.length} runs; earlier runs kept in the journal)` : ""}`,
+        ],
         ["Repair tasks", String(i.taskCount)],
         ["Final status", i.record.label],
       ],
@@ -455,7 +617,16 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
     px += w.pill(px, top - 18, DEFECT_STATUS_LABEL[t.status], STATUS_COLOR[t.status]) + 4;
     if (t.overdueDays) w.pill(px, top - 18, "OVERDUE", SEVERITY_COLOR.critical);
     const bodyTop = top - 38;
-    w.image(await img(t.evidenceImage), M, bodyTop, imgW, imgH, t.evidenceImage?.startsWith("samples/") ? "Original evidence (sample illustration)" : `Original evidence, video ${ts(t.timestampSec)}`);
+    w.image(
+      await img(t.evidenceImage),
+      M,
+      bodyTop,
+      imgW,
+      imgH,
+      t.evidenceImage?.startsWith("samples/")
+        ? "Original evidence (sample illustration)"
+        : `Original evidence, video ${ts(t.timestampSec)}`,
+    );
     let fy = bodyTop;
     for (const [label, value] of facts) {
       w.page.drawText(pdfSafe(label), { x: tx, y: fy - 8, size: 7.5, font: f.b, color: C.muted });
@@ -471,7 +642,10 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
       const latest = t.verifications.at(-1)!;
       const textH = 16 + 3 * 10.4 + (latest.remainingDamage.length ? 2 * 10.4 : 0) + latest.decisions.length * 2 * 10.4;
       w.room(16 + Math.max(68 + 14, textH) + 8);
-      w.page.drawText(pdfSafe(`Repair verification: ${t.verifications.length} attempt${t.verifications.length === 1 ? "" : "s"}`), { x: M, y: w.y - 9, size: 9, font: f.b, color: C.ink });
+      w.page.drawText(
+        pdfSafe(`Repair verification: ${t.verifications.length} attempt${t.verifications.length === 1 ? "" : "s"}`),
+        { x: M, y: w.y - 9, size: 9, font: f.b, color: C.ink },
+      );
       w.y -= 16;
       const vTop = w.y;
       const vW = 120;
@@ -487,14 +661,35 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
       oy -= 16;
       oy = w.at(
         `${latest.provider === "demo" ? "Demo mode (simulated)" : `${latest.provider} / ${latest.model}`}: ${OUTCOME_LABEL[latest.outcome]} at ${pct(latest.confidence)}. ${latest.outcomeReasons.join(" ")}`,
-        ox, oy, ow, { size: 7.5, maxLines: 3 },
+        ox,
+        oy,
+        ow,
+        { size: 7.5, maxLines: 3 },
       );
-      if (latest.remainingDamage.length) oy = w.at(`Remaining damage: ${latest.remainingDamage.join("; ")}`, ox, oy, ow, { size: 7.5, color: SEVERITY_COLOR.critical, maxLines: 2 });
-      for (const d of latest.decisions) oy = w.at(`${d.kind === "approval" ? "Approved" : "Overridden"} by ${d.actor}, ${fmt(d.at)}: ${OUTCOME_LABEL[d.outcome]}. ${d.reason}`, ox, oy, ow, { size: 7.5, color: hex("#6d28d9"), maxLines: 2 });
+      if (latest.remainingDamage.length)
+        oy = w.at(`Remaining damage: ${latest.remainingDamage.join("; ")}`, ox, oy, ow, {
+          size: 7.5,
+          color: SEVERITY_COLOR.critical,
+          maxLines: 2,
+        });
+      for (const d of latest.decisions)
+        oy = w.at(
+          `${d.kind === "approval" ? "Approved" : "Overridden"} by ${d.actor}, ${fmt(d.at)}: ${OUTCOME_LABEL[d.outcome]}. ${d.reason}`,
+          ox,
+          oy,
+          ow,
+          { size: 7.5, color: hex("#6d28d9"), maxLines: 2 },
+        );
       w.y = Math.min(vTop - vH - 14, oy) - 4;
       if (t.verifications.length > 1) {
         w.table(
-          [{ label: "#", width: 24 }, { label: "Date", width: 120 }, { label: "Result", width: 120 }, { label: "Confidence", width: 64 }, { label: "Human decision", width: W - 328 }],
+          [
+            { label: "#", width: 24 },
+            { label: "Date", width: 120 },
+            { label: "Result", width: 120 },
+            { label: "Confidence", width: 64 },
+            { label: "Human decision", width: W - 328 },
+          ],
           t.verifications.map((v, i) => [
             String(i + 1),
             fmt(v.createdAt),
@@ -515,7 +710,14 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
     w.text("No outstanding issues. Every repair task is visually verified or dismissed.", { color: hex("#047857") });
   } else {
     w.table(
-      [{ label: "Task", width: 150 }, { label: "Severity / priority", width: 76 }, { label: "Status", width: 78 }, { label: "Contractor", width: 84 }, { label: "Due", width: 58 }, { label: "Next action", width: W - 446 }],
+      [
+        { label: "Task", width: 150 },
+        { label: "Severity / priority", width: 76 },
+        { label: "Status", width: 78 },
+        { label: "Contractor", width: 84 },
+        { label: "Due", width: 58 },
+        { label: "Next action", width: W - 446 },
+      ],
       r.outstanding.map((t) => [
         t.title,
         `${t.severity}, P${t.priority}`,
@@ -535,10 +737,23 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   );
   const MAX = 400;
   const events = input.journal.length > MAX ? input.journal.slice(-MAX) : input.journal;
-  if (input.journal.length > MAX) w.text(`Showing the latest ${MAX} of ${input.journal.length} events.`, { size: 8, color: C.muted });
+  if (input.journal.length > MAX)
+    w.text(`Showing the latest ${MAX} of ${input.journal.length} events.`, { size: 8, color: C.muted });
   w.table(
-    [{ label: "#", width: 26, mono: true }, { label: "Time (UTC)", width: 78 }, { label: "Category / actor", width: 92 }, { label: "Event", width: W - 266 }, { label: "Hash", width: 70, mono: true }],
-    events.map((e) => [String(e.seq), fmt(e.at).replace(" UTC", ""), `${JOURNAL_KIND_LABEL[e.kind]}\n${e.actor}`, e.message, short(e.hash)]),
+    [
+      { label: "#", width: 26, mono: true },
+      { label: "Time (UTC)", width: 78 },
+      { label: "Category / actor", width: 92 },
+      { label: "Event", width: W - 266 },
+      { label: "Hash", width: 70, mono: true },
+    ],
+    events.map((e) => [
+      String(e.seq),
+      fmt(e.at).replace(" UTC", ""),
+      `${JOURNAL_KIND_LABEL[e.kind]}\n${e.actor}`,
+      e.message,
+      short(e.hash),
+    ]),
     6.8,
     14,
   );
@@ -546,7 +761,13 @@ export async function renderReport(input: ReportInput): Promise<{ bytes: Uint8Ar
   /* Footers */
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
-    p.drawText(pdfSafe(`${input.reportId}  |  Visual record only. Not a code, safety, or inspection certification.`), { x: M, y: 26, size: 6.5, font: f.r, color: C.muted });
+    p.drawText(pdfSafe(`${input.reportId}  |  Visual record only. Not a code, safety, or inspection certification.`), {
+      x: M,
+      y: 26,
+      size: 6.5,
+      font: f.r,
+      color: C.muted,
+    });
     const label = `Page ${i + 1} of ${pages.length}`;
     p.drawText(label, { x: PAGE[0] - M - f.r.widthOfTextAtSize(label, 7), y: 26, size: 7, font: f.r, color: C.muted });
   });

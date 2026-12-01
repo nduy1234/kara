@@ -146,7 +146,10 @@ for (const file of listFiles(agentsDir)) {
   }
   if (a.name !== id) fail(where, `"name" must match the file name ("${id}")`);
   if (typeof a.description !== "string" || a.description.length < 30)
-    fail(where, `"description" should say what the agent does and when to use it (Kiro picks sub-agents by description)`);
+    fail(
+      where,
+      `"description" should say what the agent does and when to use it (Kiro picks sub-agents by description)`,
+    );
 
   if (typeof a.prompt !== "string" || !a.prompt.trim()) fail(where, `"prompt" is required`);
   else if (a.prompt.startsWith("file://")) {
@@ -159,18 +162,22 @@ for (const file of listFiles(agentsDir)) {
   if (typeof servers !== "object" || Array.isArray(servers)) fail(where, `"mcpServers" must be an object`);
   for (const [name, s] of Object.entries(servers)) {
     if (typeof s.command === "string") {
-      if (s.args !== undefined && !isStringArray(s.args)) fail(where, `mcpServers.${name}.args must be a list of strings`);
-      if ((s.args ?? []).some((x) => /@latest$/.test(x))) fail(where, `mcpServers.${name}: pin a version instead of @latest`);
+      if (s.args !== undefined && !isStringArray(s.args))
+        fail(where, `mcpServers.${name}.args must be a list of strings`);
+      if ((s.args ?? []).some((x) => /@latest$/.test(x)))
+        fail(where, `mcpServers.${name}: pin a version instead of @latest`);
     } else if (typeof s.url !== "string") fail(where, `mcpServers.${name} needs "command" or "url"`);
   }
-  if (Object.keys(servers).length && a.includeMcpJson === undefined) fail(where, `set "includeMcpJson" explicitly (the default is not documented)`);
+  if (Object.keys(servers).length && a.includeMcpJson === undefined)
+    fail(where, `set "includeMcpJson" explicitly (the default is not documented)`);
 
   if (!isStringArray(a.tools ?? [])) fail(where, `"tools" must be a list of strings`);
   for (const t of a.tools ?? []) {
     if (TOOL_TAGS.has(t) || t.startsWith("subagent/")) continue;
     if (t.startsWith("@")) {
       const server = t.slice(1).split("/")[0];
-      if (!(server in servers) && !a.includeMcpJson) fail(where, `tool "${t}" refers to MCP server "${server}", which this agent does not configure`);
+      if (!(server in servers) && !a.includeMcpJson)
+        fail(where, `tool "${t}" refers to MCP server "${server}", which this agent does not configure`);
       continue;
     }
     if (!/^[a-z_]+$/.test(t)) fail(where, `unknown tool "${t}"`);
@@ -181,17 +188,20 @@ for (const file of listFiles(agentsDir)) {
   }
 
   const rules = a.permissions?.rules ?? [];
-  if (a.permissions !== undefined && !Array.isArray(a.permissions.rules)) fail(where, `"permissions.rules" must be a list`);
+  if (a.permissions !== undefined && !Array.isArray(a.permissions.rules))
+    fail(where, `"permissions.rules" must be a list`);
   rules.forEach((r, i) => {
     const at = `${where} permissions.rules[${i}]`;
-    for (const key of Object.keys(r)) if (!["capability", "match", "exclude", "effect"].includes(key)) fail(at, `unknown field "${key}"`);
+    for (const key of Object.keys(r))
+      if (!["capability", "match", "exclude", "effect"].includes(key)) fail(at, `unknown field "${key}"`);
     if (!CAPABILITIES.has(r.capability)) fail(at, `unknown capability "${r.capability}"`);
     if (!EFFECTS.has(r.effect)) fail(at, `effect must be allow, ask, or deny`);
     for (const key of ["match", "exclude"]) {
       if (r[key] !== undefined && !isStringArray(r[key])) fail(at, `"${key}" must be a list of strings`);
     }
     if (r.capability === "shell") {
-      for (const g of [...(r.match ?? []), ...(r.exclude ?? [])]) if (/\*\*|\?|\[/.test(g)) fail(at, `shell pattern "${g}" may only use *`);
+      for (const g of [...(r.match ?? []), ...(r.exclude ?? [])])
+        if (/\*\*|\?|\[/.test(g)) fail(at, `shell pattern "${g}" may only use *`);
     }
   });
 
@@ -218,14 +228,18 @@ for (const file of listFiles(agentsDir)) {
     files++;
     chars += readFileSync(abs, "utf8").length;
   }
-  if (files > RESOURCE_LIMITS.files) fail(where, `${files} resource files; Kiro loads at most ${RESOURCE_LIMITS.files}`);
-  if (chars > RESOURCE_LIMITS.chars) fail(where, `resources total ${chars} characters; Kiro stops loading at ${RESOURCE_LIMITS.chars}`);
+  if (files > RESOURCE_LIMITS.files)
+    fail(where, `${files} resource files; Kiro loads at most ${RESOURCE_LIMITS.files}`);
+  if (chars > RESOURCE_LIMITS.chars)
+    fail(where, `resources total ${chars} characters; Kiro stops loading at ${RESOURCE_LIMITS.chars}`);
 }
 
 /* ---------- write ownership: no file may be writable by two agents ---------- */
 
 function writeRules(config) {
-  const rules = (config.permissions?.rules ?? []).filter((r) => r.capability === "fs_write" || r.capability === "filesystem");
+  const rules = (config.permissions?.rules ?? []).filter(
+    (r) => r.capability === "fs_write" || r.capability === "filesystem",
+  );
   return { allow: rules.filter((r) => r.effect === "allow"), deny: rules.filter((r) => r.effect === "deny") };
 }
 
@@ -240,22 +254,33 @@ const tracked = (() => {
   return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
 })();
 const owners = agents.filter((a) => writeRules(a.config).allow.length > 0);
-const literalPaths = owners.flatMap((a) => writeRules(a.config).allow.flatMap((r) => (r.match ?? []).filter((g) => !/[*?{[]/.test(g))));
+const literalPaths = owners.flatMap((a) =>
+  writeRules(a.config).allow.flatMap((r) => (r.match ?? []).filter((g) => !/[*?{[]/.test(g))),
+);
 
 for (const a of owners) {
   const { allow, deny } = writeRules(a.config);
   if (!deny.some((r) => (r.match ?? []).includes("**"))) {
-    fail(rel(a.file), `fs_write allow rules need a matching deny rule for "**" (with the owned paths in "exclude"), or the agent can write anywhere after a prompt`);
+    fail(
+      rel(a.file),
+      `fs_write allow rules need a matching deny rule for "**" (with the owned paths in "exclude"), or the agent can write anywhere after a prompt`,
+    );
   }
   for (const g of allow.flatMap((r) => r.match ?? [])) {
-    const probe = g.replace(/\*\*\/?/g, "x/").replace(/\*/g, "x").replace(/\?/g, "x").replace(/\/$/, "/x");
-    if (!canWrite(a.config, probe)) fail(rel(a.file), `owned path "${g}" is blocked by the agent's own deny rule (add it to "exclude")`);
+    const probe = g
+      .replace(/\*\*\/?/g, "x/")
+      .replace(/\*/g, "x")
+      .replace(/\?/g, "x")
+      .replace(/\/$/, "/x");
+    if (!canWrite(a.config, probe))
+      fail(rel(a.file), `owned path "${g}" is blocked by the agent's own deny rule (add it to "exclude")`);
   }
 }
 
 for (const file of new Set([...tracked, ...literalPaths])) {
   const writers = owners.filter((a) => canWrite(a.config, file)).map((a) => a.id);
-  if (writers.length > 1) fail(file, `writable by more than one agent (${writers.join(", ")}); each file needs a single owner`);
+  if (writers.length > 1)
+    fail(file, `writable by more than one agent (${writers.join(", ")}); each file needs a single owner`);
 }
 const ownedCount = tracked.filter((f) => owners.some((a) => canWrite(a.config, f))).length;
 
@@ -314,7 +339,8 @@ for (const file of listFiles(hooksDir)) {
         fail(at, `matcher is not a valid regex (${err.message})`);
       }
     }
-    if (hook.timeout !== undefined && (typeof hook.timeout !== "number" || hook.timeout < 0)) fail(at, `"timeout" is seconds (a number ≥ 0)`);
+    if (hook.timeout !== undefined && (typeof hook.timeout !== "number" || hook.timeout < 0))
+      fail(at, `"timeout" is seconds (a number ≥ 0)`);
     if (hook.enabled !== undefined && typeof hook.enabled !== "boolean") fail(at, `"enabled" must be true or false`);
     const action = hook.action ?? {};
     if (action.type === "command") {
@@ -340,9 +366,12 @@ for (const file of listFiles(steeringDir).filter((f) => f.endsWith(".md"))) {
     notes.push(`${where}: no front matter (defaults to always included)`);
   } else {
     const inclusion = /^inclusion:\s*(\S+)/m.exec(fm)?.[1];
-    if (!["always", "fileMatch", "manual", "auto"].includes(inclusion ?? "")) fail(where, `inclusion must be always, fileMatch, manual, or auto`);
-    if (inclusion === "fileMatch" && !/^fileMatchPattern:/m.test(fm)) fail(where, `fileMatch steering needs fileMatchPattern`);
-    if (inclusion === "auto" && !(/^name:/m.test(fm) && /^description:/m.test(fm))) fail(where, `auto steering needs name and description`);
+    if (!["always", "fileMatch", "manual", "auto"].includes(inclusion ?? ""))
+      fail(where, `inclusion must be always, fileMatch, manual, or auto`);
+    if (inclusion === "fileMatch" && !/^fileMatchPattern:/m.test(fm))
+      fail(where, `fileMatch steering needs fileMatchPattern`);
+    if (inclusion === "auto" && !(/^name:/m.test(fm) && /^description:/m.test(fm)))
+      fail(where, `auto steering needs name and description`);
   }
   for (const m of text.matchAll(/#\[\[file:([^\]]+)\]\]/g)) {
     if (!existsSync(path.join(root, m[1]))) fail(where, `references ${m[1]}, which does not exist`);

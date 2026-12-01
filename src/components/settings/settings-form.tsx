@@ -34,7 +34,11 @@ export function SettingsForm({ settings }: { settings: Settings }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      <Field label="AI provider" htmlFor="providerMode" hint="Auto uses Gemini if GEMINI_API_KEY is set, then OpenAI-compatible if OPENAI_API_KEY is set, otherwise Demo mode.">
+      <Field
+        label="AI provider"
+        htmlFor="providerMode"
+        hint="Auto uses Gemini if GEMINI_API_KEY is set, then OpenAI-compatible if OPENAI_API_KEY is set, otherwise Demo mode."
+      >
         <Select id="providerMode" name="providerMode" defaultValue={settings.providerMode}>
           <option value="auto">Auto (recommended)</option>
           <option value="gemini">Google Gemini</option>
@@ -46,11 +50,19 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         <Field label="Gemini model" htmlFor="model" hint="Any Gemini model with image input.">
           <Input id="model" name="model" defaultValue={settings.model} required maxLength={80} />
         </Field>
-        <Field label="OpenAI-compatible model" htmlFor="openaiModel" hint="A vision model at OPENAI_BASE_URL, e.g. gpt-4o-mini.">
+        <Field
+          label="OpenAI-compatible model"
+          htmlFor="openaiModel"
+          hint="A vision model at OPENAI_BASE_URL, e.g. gpt-4o-mini."
+        >
           <Input id="openaiModel" name="openaiModel" defaultValue={settings.openaiModel} required maxLength={80} />
         </Field>
       </div>
-      <Field label={`Confidence threshold: ${Math.round(threshold * 100)}%`} htmlFor="confidenceThreshold" hint="Findings and verdicts below this are held for your review.">
+      <Field
+        label={`Confidence threshold: ${Math.round(threshold * 100)}%`}
+        htmlFor="confidenceThreshold"
+        hint="Findings and verdicts below this are held for your review."
+      >
         <input
           id="confidenceThreshold"
           name="confidenceThreshold"
@@ -64,10 +76,30 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         />
       </Field>
       <Field label="Max upload size (MB)" htmlFor="maxUploadMb">
-        <Input id="maxUploadMb" name="maxUploadMb" type="number" min={1} max={1024} step={1} defaultValue={settings.maxUploadMb} required className="sm:w-40" />
+        <Input
+          id="maxUploadMb"
+          name="maxUploadMb"
+          type="number"
+          min={1}
+          max={1024}
+          step={1}
+          defaultValue={settings.maxUploadMb}
+          required
+          className="sm:w-40"
+        />
       </Field>
-      <Field label="Inspection focus" htmlFor="inspectionFocus" hint="Added to every inspection prompt. Describe the project phase and what matters most.">
-        <Textarea id="inspectionFocus" name="inspectionFocus" rows={4} maxLength={1000} defaultValue={settings.inspectionFocus} />
+      <Field
+        label="Inspection focus"
+        htmlFor="inspectionFocus"
+        hint="Added to every inspection prompt. Describe the project phase and what matters most."
+      >
+        <Textarea
+          id="inspectionFocus"
+          name="inspectionFocus"
+          rows={4}
+          maxLength={1000}
+          defaultValue={settings.inspectionFocus}
+        />
       </Field>
       <FormError message={error} />
       <Button type="submit" disabled={busy}>

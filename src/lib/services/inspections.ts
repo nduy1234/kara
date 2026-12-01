@@ -1,8 +1,23 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { providerActor, resolveProvider } from "@/lib/ai/provider";
-import { openLoad, PRIORITY_LABEL, recommendPriority, suggestContractor, suggestDueDate, suggestTrade } from "@/lib/domain/coordinator";
-import { CATEGORY_LABEL, FRAME_LIMITS, PROVIDER_LABEL, type Database, type Defect, type FrameRef, type Inspection } from "@/lib/domain/types";
+import {
+  openLoad,
+  PRIORITY_LABEL,
+  recommendPriority,
+  suggestContractor,
+  suggestDueDate,
+  suggestTrade,
+} from "@/lib/domain/coordinator";
+import {
+  CATEGORY_LABEL,
+  FRAME_LIMITS,
+  PROVIDER_LABEL,
+  type Database,
+  type Defect,
+  type FrameRef,
+  type Inspection,
+} from "@/lib/domain/types";
 import { formatTimestamp } from "@/lib/utils";
 import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
@@ -25,9 +40,7 @@ export async function getInspection(id: string) {
   const db = await readDb();
   const inspection = db.inspections.find((i) => i.id === id);
   if (!inspection) return null;
-  const defects = db.defects
-    .filter((d) => d.inspectionId === id)
-    .sort((a, b) => a.timestampSec - b.timestampSec);
+  const defects = db.defects.filter((d) => d.inspectionId === id).sort((a, b) => a.timestampSec - b.timestampSec);
   const project = db.projects.find((p) => p.id === inspection.projectId) ?? null;
   return { inspection, defects, project };
 }
@@ -75,7 +88,10 @@ export async function createInspection(input: {
       entityType: "inspection",
       entityId: inspection.id,
       message: `Uploaded walkthrough video "${inspection.title}" (${(video.sizeBytes / 1048576).toFixed(1)} MB, SHA-256 ${shortHash(video.sha256)}…) with ${frames.length} extracted frame${frames.length === 1 ? "" : "s"}.`,
-      media: frames.filter((_, i) => i % Math.max(1, Math.ceil(frames.length / 4)) === 0).slice(0, 4).map((f) => frameMedia(f)),
+      media: frames
+        .filter((_, i) => i % Math.max(1, Math.ceil(frames.length / 4)) === 0)
+        .slice(0, 4)
+        .map((f) => frameMedia(f)),
     });
     return inspection;
   });
@@ -90,7 +106,8 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
     const found = db.inspections.find((i) => i.id === id);
     if (!found) throw new HttpError(404, "Inspection not found.");
     if (!found.video) throw new HttpError(400, "This inspection has no video to analyze.");
-    if (found.frames.length === 0) throw new HttpError(400, "This inspection has no extracted frames. Upload the video again.");
+    if (found.frames.length === 0)
+      throw new HttpError(400, "This inspection has no extracted frames. Upload the video again.");
     if (found.status === "analyzing") throw new HttpError(409, "Analysis is already running.");
     found.status = "analyzing";
     found.error = null;
@@ -118,7 +135,12 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         old.supersededAt = now;
         old.status = "dismissed";
         old.updatedAt = now;
-        old.notes.push({ id: randomUUID(), at: now, author: "System", text: `Superseded by re-analysis on ${now.slice(0, 10)}. Replaced by the new run's findings.` });
+        old.notes.push({
+          id: randomUUID(),
+          at: now,
+          author: "System",
+          text: `Superseded by re-analysis on ${now.slice(0, 10)}. Replaced by the new run's findings.`,
+        });
         recordAudit(db, {
           action: "task.superseded",
           entityType: "defect",
@@ -168,7 +190,14 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         analyzedAt: now,
         error: null,
       } satisfies Partial<Inspection>);
-      target.analyses.push({ at: now, provider: provider.name, model: provider.model, summary: result.summary, findings: defects.length, frames: frames.length });
+      target.analyses.push({
+        at: now,
+        provider: provider.name,
+        model: provider.model,
+        summary: result.summary,
+        findings: defects.length,
+        frames: frames.length,
+      });
       recordAudit(db, {
         action: "inspection.analyzed",
         entityType: "inspection",
@@ -238,7 +267,9 @@ function convertToTasks(db: Database, defects: Defect[], detectedBy: string, fra
       entityId: d.id,
       actor: "Repair coordinator",
       message: `Recommended repair for "${d.title}": ${d.recommendation || "no corrective action given"} Task created at ${PRIORITY_LABEL[d.priority]} (${rec.reasons.join(", ")}), suggested ${d.suggestedTrade}${contractor ? ` · ${contractor.company}` : ""}, due ${d.suggestedDueDate}. ${
-        d.status === "requires_human_review" ? "Requires human review because confidence is below the threshold." : "Awaiting inspector approval."
+        d.status === "requires_human_review"
+          ? "Requires human review because confidence is below the threshold."
+          : "Awaiting inspector approval."
       }`,
     });
   }

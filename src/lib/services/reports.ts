@@ -18,7 +18,10 @@ async function loadImage(fileName: string): Promise<Uint8Array | null> {
   try {
     if (FRAME.test(fileName)) return await fs.readFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName));
     const m = SAMPLE.exec(fileName);
-    if (m) return await fs.readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", "samples", `${m[1]}.jpg`));
+    if (m)
+      return await fs.readFile(
+        path.join(/* turbopackIgnore: true */ process.cwd(), "public", "samples", `${m[1]}.jpg`),
+      );
   } catch {
     // Missing file: the report shows a placeholder.
   }
@@ -49,7 +52,9 @@ export async function generateReport(scope: { projectId: string; inspectionId?: 
   if (!record) throw new HttpError(404, "Project not found.");
   const generatedAt = new Date().toISOString();
   const reportId = `RPT-${generatedAt.slice(0, 10).replace(/-/g, "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
-  const journal = db.audit.filter((e) => (scope.inspectionId ? e.inspectionId === scope.inspectionId : e.projectId === projectId));
+  const journal = db.audit.filter((e) =>
+    scope.inspectionId ? e.inspectionId === scope.inspectionId : e.projectId === projectId,
+  );
 
   const { bytes, pages } = await renderReport({
     record,
@@ -62,7 +67,11 @@ export async function generateReport(scope: { projectId: string; inspectionId?: 
     loadImage,
   });
   const hash = sha256(bytes);
-  const slug = (scope.inspectionId ? record.inspections[0]?.title : record.project.name ?? "report")!.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  const slug = (scope.inspectionId ? record.inspections[0]?.title : (record.project.name ?? "report"))!
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
 
   await mutateDb((m) => {
     recordAudit(m, {

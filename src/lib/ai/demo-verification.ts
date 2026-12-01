@@ -29,7 +29,13 @@ export function demoVerification({ defect, afterCount, attempt, sample }: DemoVe
       sameLocation: "unclear",
       evidenceQuality: "poor",
       bestAfterFrameIndex: 0,
-      observations: [{ afterFrameIndex: 0, finding: "Sample observation: the repaired area is not clearly framed.", kind: "unclear" }],
+      observations: [
+        {
+          afterFrameIndex: 0,
+          finding: "Sample observation: the repaired area is not clearly framed.",
+          kind: "unclear",
+        },
+      ],
       remainingDamage: [],
       limitations,
     };
@@ -44,7 +50,11 @@ export function demoVerification({ defect, afterCount, attempt, sample }: DemoVe
       bestAfterFrameIndex: Math.min(1, lastIndex),
       observations: [
         { afterFrameIndex: 0, finding: "Sample observation: part of the area has been worked on.", kind: "resolved" },
-        { afterFrameIndex: Math.min(1, lastIndex), finding: `Sample observation: the ${defect.title.toLowerCase()} condition is still visible.`, kind: "remaining_damage" },
+        {
+          afterFrameIndex: Math.min(1, lastIndex),
+          finding: `Sample observation: the ${defect.title.toLowerCase()} condition is still visible.`,
+          kind: "remaining_damage",
+        },
       ],
       remainingDamage: [`${defect.title} (sample)`],
       limitations,
@@ -57,7 +67,13 @@ export function demoVerification({ defect, afterCount, attempt, sample }: DemoVe
     sameLocation: "yes",
     evidenceQuality: "good",
     bestAfterFrameIndex: lastIndex,
-    observations: [{ afterFrameIndex: lastIndex, finding: "Sample observation: the original defect is no longer visible.", kind: "resolved" }],
+    observations: [
+      {
+        afterFrameIndex: lastIndex,
+        finding: "Sample observation: the original defect is no longer visible.",
+        kind: "resolved",
+      },
+    ],
     remainingDamage: [],
     limitations,
   };

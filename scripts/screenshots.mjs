@@ -14,7 +14,12 @@ async function api(path, init) {
   if (!res.ok) throw new Error(`${path}: ${res.status} ${JSON.stringify(body)}`);
   return body.data;
 }
-const patch = (id, payload) => api(`/api/defects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+const patch = (id, payload) =>
+  api(`/api/defects/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
 
 const browser = await chromium.launch();
 const errors = [];
@@ -34,15 +39,20 @@ async function checkOverflow(page, label) {
       let clipped = false;
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
         const ox = getComputedStyle(a).overflowX;
-        if ((ox === "auto" || ox === "hidden" || ox === "scroll") && a.getBoundingClientRect().right <= vw + 1) { clipped = true; break; }
+        if ((ox === "auto" || ox === "hidden" || ox === "scroll") && a.getBoundingClientRect().right <= vw + 1) {
+          clipped = true;
+          break;
+        }
       }
       if (clipped) continue;
       const kids = [...el.children].some((c) => c.getBoundingClientRect().right > vw + 1);
-      if (!kids) offenders.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 90)} right=${Math.round(r.right)}`);
+      if (!kids)
+        offenders.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 90)} right=${Math.round(r.right)}`);
     }
     return { over, offenders: offenders.slice(0, 5) };
   });
-  if (result) errors.push(`${label} scrolls horizontally by ${result.over}px:\n      ${result.offenders.join("\n      ")}`);
+  if (result)
+    errors.push(`${label} scrolls horizontally by ${result.over}px:\n      ${result.offenders.join("\n      ")}`);
 }
 
 async function newPage(viewport) {
@@ -74,7 +84,10 @@ if (!defects.length || defects.some((d) => !d.evidenceImage)) errors.push("Some 
 const [contractor] = await api("/api/contractors");
 const [d0, d1, d2, d3] = defects;
 for (const d of [d0, d1].filter(Boolean)) {
-  await patch(d.id, { contractorId: contractor.id, dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) });
+  await patch(d.id, {
+    contractorId: contractor.id,
+    dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
+  });
   await patch(d.id, { status: "in_progress" });
   await patch(d.id, { status: "repair_submitted" });
 }
@@ -105,13 +118,15 @@ if (await firstSuggestion.count()) {
   if (before === "assigned") errors.push("Suggestion was applied before confirmation");
   await desktop.getByRole("button", { name: "Approve and assign selected" }).click();
   await desktop.getByText(/Applied 1 suggestion/).waitFor({ timeout: 15000 });
-  if ((await api(`/api/defects/${id}`)).defect.status !== "assigned") errors.push("Confirmed suggestion did not assign the task");
+  if ((await api(`/api/defects/${id}`)).defect.status !== "assigned")
+    errors.push("Confirmed suggestion did not assign the task");
 } else {
   errors.push("Coordinator showed no suggested assignments");
 }
 
 // Verify d0 with a follow-up video through the UI.
-const postVerification = (page) => page.waitForResponse((r) => /\/verifications$/.test(r.url()) && r.request().method() === "POST", { timeout: 120000 });
+const postVerification = (page) =>
+  page.waitForResponse((r) => /\/verifications$/.test(r.url()) && r.request().method() === "POST", { timeout: 120000 });
 await desktop.goto(`${BASE}/verification?defect=${d0.id}`, { waitUntil: "networkidle" });
 await desktop.locator(`#follow-up-${d0.id}`).setInputFiles(process.env.FOLLOWUP ?? "follow.webm");
 await desktop.getByRole("button", { name: /Run demo verification|Compare and verify/ }).click({ timeout: 60000 });
@@ -126,7 +141,10 @@ await desktop.screenshot({ path: `${OUT}/08-verification-result.png`, fullPage: 
 await desktop.getByRole("tab", { name: "Slider" }).click();
 await desktop.screenshot({ path: `${OUT}/08b-verification-slider.png` });
 await desktop.getByRole("tab", { name: "Highlight changes" }).click();
-await desktop.getByText(/% of the image changed/).waitFor({ timeout: 15000 }).catch(() => errors.push("Change heatmap did not compute"));
+await desktop
+  .getByText(/% of the image changed/)
+  .waitFor({ timeout: 15000 })
+  .catch(() => errors.push("Change heatmap did not compute"));
 await desktop.screenshot({ path: `${OUT}/08c-verification-changes.png` });
 
 // Verify d1 with photos through the UI.
@@ -139,11 +157,14 @@ if (d1) {
   res = await postVerification(desktop);
   if (res.status() !== 201) errors.push(`Photo verification returned ${res.status()}`);
   const pv = (await api(`/api/defects/${d1.id}`)).verifications[0];
-  if (!pv || pv.sourceType !== "images" || pv.frames.length !== 2) errors.push("Photo verification did not store 2 images");
+  if (!pv || pv.sourceType !== "images" || pv.frames.length !== 2)
+    errors.push("Photo verification did not store 2 images");
 }
 
 // Seeded sample evidence on a sample task (Demo mode).
-const sampleTask = (await api("/api/defects")).find((d) => d.title === "Hairline crack at drywall tape joint" && d.status === "repair_submitted");
+const sampleTask = (await api("/api/defects")).find(
+  (d) => d.title === "Hairline crack at drywall tape joint" && d.status === "repair_submitted",
+);
 if (sampleTask) {
   await desktop.goto(`${BASE}/verification?defect=${sampleTask.id}`, { waitUntil: "networkidle" });
   await desktop.getByRole("button", { name: "Use seeded sample evidence" }).click();
@@ -197,7 +218,8 @@ await desktop.getByRole("dialog", { name: "Phantom assistant" }).waitFor();
 await desktop.waitForTimeout(800);
 await desktop.screenshot({ path: `${OUT}/12-phantom-dock.png` });
 await desktop.keyboard.press("Escape");
-if (await desktop.getByRole("dialog", { name: "Phantom assistant" }).count()) errors.push("Escape did not close the Phantom dock");
+if (await desktop.getByRole("dialog", { name: "Phantom assistant" }).count())
+  errors.push("Escape did not close the Phantom dock");
 
 // Sorting the punch list by deadline.
 await desktop.goto(`${BASE}/punch-list`, { waitUntil: "networkidle" });
@@ -207,7 +229,10 @@ if (sortState !== "ascending") errors.push(`Deadline sort state was ${sortState}
 
 // Tablet and mobile layouts.
 const tablet = await newPage({ width: 820, height: 1180 });
-for (const [name, path] of [["20-tablet-dashboard", "/"], ["21-tablet-punch-list", "/punch-list"]]) {
+for (const [name, path] of [
+  ["20-tablet-dashboard", "/"],
+  ["21-tablet-punch-list", "/punch-list"],
+]) {
   await tablet.goto(BASE + path, { waitUntil: "networkidle" });
   await checkOverflow(tablet, `tablet ${path}`);
   await tablet.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });

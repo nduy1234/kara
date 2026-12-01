@@ -7,7 +7,13 @@ import { clone, makeDb, makeVerification } from "./helpers";
 
 function base(): Database {
   const db = makeDb({ verifications: [makeVerification()] });
-  appendEvent(db, { action: "defect.detected", entityType: "defect", entityId: "d1", message: "Crack detected", actor: "Demo mode" });
+  appendEvent(db, {
+    action: "defect.detected",
+    entityType: "defect",
+    entityId: "d1",
+    message: "Crack detected",
+    actor: "Demo mode",
+  });
   db.defects[0]!.notes.push({ id: "n1", at: "2026-11-21T00:00:00.000Z", author: "Inspector", text: "Checked on site" });
   return db;
 }
@@ -16,14 +22,23 @@ function rejects(change: (next: Database) => void, message: RegExp) {
   const prev = base();
   const next = clone(prev);
   change(next);
-  assert.throws(() => assertAppendOnly(prev, next), (err: unknown) => err instanceof IntegrityError && message.test(err.message));
+  assert.throws(
+    () => assertAppendOnly(prev, next),
+    (err: unknown) => err instanceof IntegrityError && message.test(err.message),
+  );
 }
 
 describe("append-only storage guard [audit-journal-history 2–3]", () => {
   test("appending events, decisions, notes, and analysis runs is allowed", () => {
     const prev = base();
     const next = clone(prev);
-    appendEvent(next, { action: "task.note_added", entityType: "defect", entityId: "d1", message: "Note", actor: "Inspector" });
+    appendEvent(next, {
+      action: "task.note_added",
+      entityType: "defect",
+      entityId: "d1",
+      message: "Note",
+      actor: "Inspector",
+    });
     next.verifications[0]!.decisions.push({
       id: "dec1",
       at: "2026-11-26T00:00:00.000Z",
@@ -36,7 +51,14 @@ describe("append-only storage guard [audit-journal-history 2–3]", () => {
     });
     next.defects[0]!.notes.push({ id: "n2", at: "2026-11-26T00:00:00.000Z", author: "Inspector", text: "Sent back" });
     next.defects[0]!.status = "unresolved";
-    next.inspections[0]!.analyses.push({ at: "2026-11-26T00:00:00.000Z", provider: "demo", model: "demo-v2", summary: "Re-run", findings: 2, frames: 1 });
+    next.inspections[0]!.analyses.push({
+      at: "2026-11-26T00:00:00.000Z",
+      provider: "demo",
+      model: "demo-v2",
+      summary: "Re-run",
+      findings: 2,
+      frames: 1,
+    });
     assert.doesNotThrow(() => assertAppendOnly(prev, next));
   });
 

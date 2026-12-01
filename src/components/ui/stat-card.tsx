@@ -39,7 +39,10 @@ export function StatCard({
       <p className="mt-3 font-display text-3xl font-semibold tracking-tight text-white tabular-nums">{value}</p>
       {progress !== undefined && progress !== null && (
         <div className="mt-3 h-1 rounded-full bg-white/5" aria-hidden>
-          <div className="h-1 rounded-full bg-volt-400 transition-[width] duration-700" style={{ width: `${Math.round(progress * 100)}%` }} />
+          <div
+            className="h-1 rounded-full bg-volt-400 transition-[width] duration-700"
+            style={{ width: `${Math.round(progress * 100)}%` }}
+          />
         </div>
       )}
       {hint && <p className="mt-2 text-xs text-slate-400">{hint}</p>}

@@ -13,7 +13,8 @@ const toolName = String(event.tool_name ?? "");
 const input = event.tool_input ?? {};
 
 // Read-only tools only get the secrets check. Unknown tools are treated as writes.
-const readOnly = /read|list|search|grep|glob|view|find|fetch/i.test(toolName) && !/write|replace|append|edit|delete/i.test(toolName);
+const readOnly =
+  /read|list|search|grep|glob|view|find|fetch/i.test(toolName) && !/write|replace|append|edit|delete/i.test(toolName);
 const result = evaluate({
   paths: toolPaths(input).map((p) => relToRoot(root, p)),
   command: toolCommand(input),
@@ -27,7 +28,11 @@ if (result.decision === "deny") {
 if (result.decision === "ask") {
   process.stdout.write(
     JSON.stringify({
-      hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: result.reason },
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "ask",
+        permissionDecisionReason: result.reason,
+      },
     }),
   );
 }

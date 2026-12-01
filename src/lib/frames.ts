@@ -69,7 +69,8 @@ function fingerprint(v: HTMLVideoElement, canvas: HTMLCanvasElement): Uint8Clamp
   ctx.drawImage(v, 0, 0, 16, 9);
   const px = ctx.getImageData(0, 0, 16, 9).data;
   const out = new Uint8ClampedArray(16 * 9);
-  for (let i = 0; i < out.length; i++) out[i] = (px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114) | 0;
+  for (let i = 0; i < out.length; i++)
+    out[i] = (px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114) | 0;
   return out;
 }
 
@@ -79,7 +80,10 @@ function difference(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
   return sum / a.length;
 }
 
-export async function extractFrames(file: File, opts: ExtractOptions): Promise<{ frames: ExtractedFrame[]; durationSec: number; width: number; height: number }> {
+export async function extractFrames(
+  file: File,
+  opts: ExtractOptions,
+): Promise<{ frames: ExtractedFrame[]; durationSec: number; width: number; height: number }> {
   const src = URL.createObjectURL(file);
   try {
     const v = await load(src);
@@ -90,7 +94,9 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
     const spacing = opts.minSpacingSec ?? 1.5;
     // Oversample candidates so de-duplication still leaves enough frames.
     const candidates = Math.max(1, Math.min(opts.maxFrames * 2, Math.floor(duration / spacing) || 1));
-    const times = Array.from({ length: candidates }, (_, i) => Math.min(duration - 0.05, ((i + 0.5) * duration) / candidates));
+    const times = Array.from({ length: candidates }, (_, i) =>
+      Math.min(duration - 0.05, ((i + 0.5) * duration) / candidates),
+    );
 
     const maxWidth = opts.maxWidth ?? FRAME_LIMITS.maxWidth;
     const scale = Math.min(1, maxWidth / v.videoWidth);
@@ -126,7 +132,11 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
     }
     if (chosen.length === 0) throw new FrameExtractionError("No frames could be extracted from this video.");
     return {
-      frames: chosen.map((k) => ({ timestampSec: Math.round(k.t * 100) / 100, blob: k.blob, url: URL.createObjectURL(k.blob) })),
+      frames: chosen.map((k) => ({
+        timestampSec: Math.round(k.t * 100) / 100,
+        blob: k.blob,
+        url: URL.createObjectURL(k.blob),
+      })),
       durationSec: duration,
       width: v.videoWidth,
       height: v.videoHeight,
@@ -138,7 +148,8 @@ export async function extractFrames(file: File, opts: ExtractOptions): Promise<{
 
 /** Append frames to a FormData as `frame:<milliseconds>` JPEG fields. */
 export function appendFrames(form: FormData, frames: ExtractedFrame[]): void {
-  for (const f of frames) form.append(`frame:${Math.round(f.timestampSec * 1000)}`, f.blob, `frame-${Math.round(f.timestampSec * 1000)}.jpg`);
+  for (const f of frames)
+    form.append(`frame:${Math.round(f.timestampSec * 1000)}`, f.blob, `frame-${Math.round(f.timestampSec * 1000)}.jpg`);
 }
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|heic|heif)$/;
@@ -153,7 +164,8 @@ export async function imagesToFrames(files: File[], maxFrames: number): Promise<
   const out: ExtractedFrame[] = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i]!;
-    if (!IMAGE_TYPES.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name)) throw new FrameExtractionError(`"${f.name}" is not a supported photo. Use JPEG, PNG, or WebP.`);
+    if (!IMAGE_TYPES.test(f.type) && !/\.(jpe?g|png|webp)$/i.test(f.name))
+      throw new FrameExtractionError(`"${f.name}" is not a supported photo. Use JPEG, PNG, or WebP.`);
     if (f.size > 25 * 1024 * 1024) throw new FrameExtractionError(`"${f.name}" is larger than 25 MB.`);
     const url = URL.createObjectURL(f);
     try {

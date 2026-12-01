@@ -1,11 +1,18 @@
 import { ZodError } from "zod";
-import { AnalysisResultSchema, VerificationResultSchema, type AnalysisResult, type VerificationResult } from "@/lib/domain/schemas";
+import {
+  AnalysisResultSchema,
+  VerificationResultSchema,
+  type AnalysisResult,
+  type VerificationResult,
+} from "@/lib/domain/schemas";
 
 /** Turn a schema failure into one readable sentence. */
 function readable(err: unknown): never {
   if (err instanceof ZodError) {
     const i = err.issues[0];
-    throw new Error(`The AI response did not match the required format${i ? ` (${i.path.join(".") || "root"}: ${i.message})` : ""}.`);
+    throw new Error(
+      `The AI response did not match the required format${i ? ` (${i.path.join(".") || "root"}: ${i.message})` : ""}.`,
+    );
   }
   throw err;
 }

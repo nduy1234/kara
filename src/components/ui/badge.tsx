@@ -100,7 +100,10 @@ export function PriorityBadge({ priority }: { priority: Priority }) {
 }
 export function StatusBadge({ status }: { status: DefectStatus }) {
   return (
-    <Badge tone={STATUS_TONE[status]} className={status === "dismissed" ? "line-through decoration-slate-500" : undefined}>
+    <Badge
+      tone={STATUS_TONE[status]}
+      className={status === "dismissed" ? "line-through decoration-slate-500" : undefined}
+    >
       {DEFECT_STATUS_LABEL[status]}
     </Badge>
   );

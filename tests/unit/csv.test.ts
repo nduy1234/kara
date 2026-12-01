@@ -17,7 +17,8 @@ describe("CSV export [security-privacy-testing]", () => {
   });
 
   test("spreadsheet formulas are neutralized", () => {
-    for (const s of ["=SUM(A1:A2)", "+1", "-1", "@cmd", "\tTab"]) assert.ok(csvCell(s).replace(/^"/, "").startsWith("'"), s);
+    for (const s of ["=SUM(A1:A2)", "+1", "-1", "@cmd", "\tTab"])
+      assert.ok(csvCell(s).replace(/^"/, "").startsWith("'"), s);
     assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
   });
 

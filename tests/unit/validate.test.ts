@@ -49,12 +49,21 @@ describe("AI result validation [defect-detection-evidence, repair-verification]"
   });
 
   test("a finding that references a frame that was not sent rejects the whole result", () => {
-    assert.throws(() => validateAnalysis({ summary: "x", findings: [finding] }, 1), /referenced frame 1, but only 1 frames were sent/);
+    assert.throws(
+      () => validateAnalysis({ summary: "x", findings: [finding] }, 1),
+      /referenced frame 1, but only 1 frames were sent/,
+    );
   });
 
   test("schema failures become one readable error", () => {
-    assert.throws(() => validateAnalysis({ summary: "x", findings: [{ ...finding, confidence: 3 }] }, 2), /did not match the required format/);
-    assert.throws(() => validateAnalysis({ summary: "No findings key" }, 2), /did not match the required format \(findings: /);
+    assert.throws(
+      () => validateAnalysis({ summary: "x", findings: [{ ...finding, confidence: 3 }] }, 2),
+      /did not match the required format/,
+    );
+    assert.throws(
+      () => validateAnalysis({ summary: "No findings key" }, 2),
+      /did not match the required format \(findings: /,
+    );
   });
 
   test("verification frame references are kept inside the follow-up evidence", () => {
@@ -67,7 +76,10 @@ describe("AI result validation [defect-detection-evidence, repair-verification]"
   });
 
   test("an invalid verdict is rejected", () => {
-    assert.throws(() => validateVerification({ ...verification, verdict: "approved" }, 2), /did not match the required format/);
+    assert.throws(
+      () => validateVerification({ ...verification, verdict: "approved" }, 2),
+      /did not match the required format/,
+    );
   });
 
   test("off-list category labels are normalized", () => {

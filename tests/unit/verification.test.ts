@@ -44,14 +44,20 @@ describe("decideOutcome [repair-verification 3]", () => {
   });
 
   test("low confidence wins over a not-fixed verdict", () => {
-    assert.equal(decideOutcome({ ...good, verdict: "not_fixed", confidence: 0.3 }, ctx).outcome, "human_review_required");
+    assert.equal(
+      decideOutcome({ ...good, verdict: "not_fixed", confidence: 0.3 }, ctx).outcome,
+      "human_review_required",
+    );
   });
 
   test("safety-critical repairs are never verified without a person's approval", () => {
     const d = decideOutcome(good, { ...ctx, safetyCritical: true });
     assert.equal(d.outcome, "human_review_required");
     assert.equal(d.requiresHumanApproval, true);
-    assert.equal(decideOutcome({ ...good, confidence: 0.99 }, { threshold: 0, safetyCritical: true }).status, "requires_human_review");
+    assert.equal(
+      decideOutcome({ ...good, confidence: 0.99 }, { threshold: 0, safetyCritical: true }).status,
+      "requires_human_review",
+    );
   });
 
   test("human decisions map verdicts to outcomes", () => {
@@ -69,13 +75,33 @@ describe("isSafetyCritical", () => {
   });
 
   test("safety keywords in the title count", () => {
-    assert.equal(isSafetyCritical({ severity: "major", category: "installation_issue", title: "Unsealed penetration in rated wall" }), true);
-    assert.equal(isSafetyCritical({ severity: "minor", category: "damaged_surface", title: "Damaged handrail bracket" }), true);
+    assert.equal(
+      isSafetyCritical({
+        severity: "major",
+        category: "installation_issue",
+        title: "Unsealed penetration in rated wall",
+      }),
+      true,
+    );
+    assert.equal(
+      isSafetyCritical({ severity: "minor", category: "damaged_surface", title: "Damaged handrail bracket" }),
+      true,
+    );
   });
 
   test("cosmetic defects are not", () => {
-    assert.equal(isSafetyCritical({ severity: "minor", category: "wall_crack", title: "Hairline crack at drywall tape joint" }), false);
-    assert.equal(isSafetyCritical({ severity: "minor", category: "incomplete_finishing", title: "Paint overspray on window frame" }), false);
+    assert.equal(
+      isSafetyCritical({ severity: "minor", category: "wall_crack", title: "Hairline crack at drywall tape joint" }),
+      false,
+    );
+    assert.equal(
+      isSafetyCritical({
+        severity: "minor",
+        category: "incomplete_finishing",
+        title: "Paint overspray on window frame",
+      }),
+      false,
+    );
   });
 });
 

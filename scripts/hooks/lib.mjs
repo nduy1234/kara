@@ -74,7 +74,9 @@ export function changedFiles(root) {
     const r = spawnSync("git", args, { cwd: root, encoding: "utf8" });
     return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : [];
   };
-  return [...new Set([...run(["diff", "--name-only", "HEAD"]), ...run(["ls-files", "--others", "--exclude-standard"])])];
+  return [
+    ...new Set([...run(["diff", "--name-only", "HEAD"]), ...run(["ls-files", "--others", "--exclude-standard"])]),
+  ];
 }
 
 /** Resolve a binary from the project's node_modules, or null when dependencies are not installed. */

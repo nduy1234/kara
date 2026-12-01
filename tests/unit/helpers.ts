@@ -64,7 +64,16 @@ export function makeInspection(overrides: Partial<Inspection> = {}): Inspection 
     createdAt: "2026-11-20T09:00:00.000Z",
     analyzedAt: "2026-11-20T09:05:00.000Z",
     isSample: false,
-    analyses: [{ at: "2026-11-20T09:05:00.000Z", provider: "demo", model: "demo-v2", summary: "Demo summary", findings: 1, frames: 1 }],
+    analyses: [
+      {
+        at: "2026-11-20T09:05:00.000Z",
+        provider: "demo",
+        model: "demo-v2",
+        summary: "Demo summary",
+        findings: 1,
+        frames: 1,
+      },
+    ],
     closedAt: null,
     ...overrides,
   };
@@ -102,7 +111,9 @@ export function makeVerification(overrides: Partial<Verification> = {}): Verific
 export function makeDb(overrides: Partial<Database> = {}): Database {
   return {
     version: 5,
-    projects: [{ id: "p1", name: "Harbor View Residences", address: "1 Harbor Way", createdAt: "2026-11-01T00:00:00.000Z" }],
+    projects: [
+      { id: "p1", name: "Harbor View Residences", address: "1 Harbor Way", createdAt: "2026-11-01T00:00:00.000Z" },
+    ],
     contractors: [makeContractor()],
     inspections: [makeInspection()],
     defects: [makeDefect({ contractorId: "c1" })],

@@ -11,7 +11,11 @@ export function NoFootage({
     <div className="relative grid grid-cols-1 aspect-video w-full place-items-center overflow-hidden bg-[radial-gradient(circle_at_center,rgb(22_143_255/0.12),transparent_60%)] px-6 text-center">
       <div
         className="absolute inset-0 opacity-40"
-        style={{ backgroundImage: "linear-gradient(rgb(148 163 184/0.08) 1px,transparent 1px),linear-gradient(90deg,rgb(148 163 184/0.08) 1px,transparent 1px)", backgroundSize: "24px 24px" }}
+        style={{
+          backgroundImage:
+            "linear-gradient(rgb(148 163 184/0.08) 1px,transparent 1px),linear-gradient(90deg,rgb(148 163 184/0.08) 1px,transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
         aria-hidden
       />
       <div className="relative">

@@ -13,11 +13,19 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 let dir;
 
 const git = (...args) => {
-  const r = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", ...args],
+    { cwd: dir, encoding: "utf8" },
+  );
   assert.equal(r.status, 0, r.stderr);
 };
 const validate = (...args) => {
-  const r = spawnSync(process.execPath, ["scripts/hooks/validate.mjs", ...args], { cwd: dir, input: JSON.stringify({ hook_event_name: "Stop", cwd: dir }), encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["scripts/hooks/validate.mjs", ...args], {
+    cwd: dir,
+    input: JSON.stringify({ hook_event_name: "Stop", cwd: dir }),
+    encoding: "utf8",
+  });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 };
 const write = (file, text) => {
@@ -26,7 +34,10 @@ const write = (file, text) => {
 };
 
 const spec = (ref) => {
-  write(".kiro/specs/demo/requirements.md", "### Requirement 1: Demo\n\n#### Acceptance Criteria\n\n1. THE SYSTEM SHALL work.\n");
+  write(
+    ".kiro/specs/demo/requirements.md",
+    "### Requirement 1: Demo\n\n#### Acceptance Criteria\n\n1. THE SYSTEM SHALL work.\n",
+  );
   write(".kiro/specs/demo/design.md", "# Design\n");
   write(".kiro/specs/demo/tasks.md", `- [ ] 1. Do it\n  - _Requirements: ${ref}_\n`);
 };
@@ -83,7 +94,12 @@ describe("format-changed.mjs (PostToolUse hook)", () => {
   test("exits 0 quietly without Prettier installed", () => {
     const r = spawnSync(process.execPath, ["scripts/hooks/format-changed.mjs"], {
       cwd: dir,
-      input: JSON.stringify({ hook_event_name: "PostToolUse", cwd: dir, tool_name: "fs_write", tool_input: { path: "src/a.ts" } }),
+      input: JSON.stringify({
+        hook_event_name: "PostToolUse",
+        cwd: dir,
+        tool_name: "fs_write",
+        tool_input: { path: "src/a.ts" },
+      }),
       encoding: "utf8",
     });
     assert.equal(r.status, 0);

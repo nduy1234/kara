@@ -2,11 +2,7 @@
   "name": "repair-coordination",
   "description": "Repair Coordination Agent. Prioritizes defects, generates punch lists, and recommends repair assignments (trade, contractor, due date, next action). Use for the coordinator rules, task status machine, punch list, contractors, and task API, or to plan repairs from current data. Recommends only: never applies assignments, sends messages, or judges repairs.",
   "prompt": "file://../agent-prompts/repair-coordination.md",
-  "tools": [
-    "read",
-    "write",
-    "shell"
-  ],
+  "tools": ["read", "write", "shell"],
   "includeMcpJson": false,
   "resources": [
     "file://.kiro/steering/agent-roles.md",
@@ -50,9 +46,7 @@
       },
       {
         "capability": "fs_write",
-        "match": [
-          "**"
-        ],
+        "match": ["**"],
         "exclude": [
           "**/src/lib/domain/coordinator.ts",
           "**/src/lib/domain/status.ts",
@@ -83,13 +77,8 @@
       },
       {
         "capability": "fs_read",
-        "match": [
-          "**/.env",
-          "**/.env.*"
-        ],
-        "exclude": [
-          "**/.env.example"
-        ],
+        "match": ["**/.env", "**/.env.*"],
+        "exclude": ["**/.env.example"],
         "effect": "deny"
       },
       {

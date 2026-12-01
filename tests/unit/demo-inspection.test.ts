@@ -54,6 +54,10 @@ describe("demo inspection rules [video-inspection-workflow 5]", () => {
   });
 
   test("the catalog covers every defect category", () => {
-    for (const c of DEFECT_CATEGORIES) assert.ok(CATALOG.some((i) => i.category === c), c);
+    for (const c of DEFECT_CATEGORIES)
+      assert.ok(
+        CATALOG.some((i) => i.category === c),
+        c,
+      );
   });
 });

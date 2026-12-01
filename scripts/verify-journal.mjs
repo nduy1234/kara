@@ -12,8 +12,19 @@ const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 // Must match canonicalEvent() in src/lib/domain/journal.ts.
 const canonical = (e) =>
   JSON.stringify([
-    e.seq, e.id, e.at, e.actor, e.action, e.kind, e.entityType, e.entityId,
-    e.projectId, e.inspectionId, e.defectId, e.contractorId, e.message,
+    e.seq,
+    e.id,
+    e.at,
+    e.actor,
+    e.action,
+    e.kind,
+    e.entityType,
+    e.entityId,
+    e.projectId,
+    e.inspectionId,
+    e.defectId,
+    e.contractorId,
+    e.message,
     (e.media ?? []).map((m) => [m.fileName, m.label, m.sha256 ?? null]),
   ]);
 
@@ -21,9 +32,13 @@ let prev = "0".repeat(64);
 for (let i = 0; i < events.length; i++) {
   const e = events[i];
   const problem =
-    e.seq !== i + 1 ? `has sequence number ${e.seq}, expected ${i + 1}` :
-    e.prevHash !== prev ? "does not link to the previous event" :
-    sha256(prev + canonical(e)) !== e.hash ? "was changed after it was recorded" : null;
+    e.seq !== i + 1
+      ? `has sequence number ${e.seq}, expected ${i + 1}`
+      : e.prevHash !== prev
+        ? "does not link to the previous event"
+        : sha256(prev + canonical(e)) !== e.hash
+          ? "was changed after it was recorded"
+          : null;
   if (problem) {
     console.error(`BROKEN  event #${i + 1} (${e.action}) ${problem}.`);
     process.exit(1);

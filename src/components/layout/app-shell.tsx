@@ -20,7 +20,9 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
     <nav aria-label="Main" className="space-y-6">
       {NAV_SECTIONS.map((section) => (
         <div key={section.title}>
-          <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.16em] text-slate-500 uppercase">{section.title}</p>
+          <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.16em] text-slate-500 uppercase">
+            {section.title}
+          </p>
           <ul className="space-y-0.5">
             {section.items.map(({ href, label, icon: Icon, count }) => {
               const active = isActive(pathname, href);
@@ -35,13 +37,27 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
                       active ? "bg-volt-500/10 text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-white",
                     )}
                   >
-                    {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-volt-400 shadow-[0_0_12px_2px_rgb(62_171_255/0.6)]" aria-hidden />}
-                    <Icon className={cn("size-4 shrink-0", active ? "text-volt-300" : "text-slate-500 group-hover:text-slate-300")} aria-hidden />
+                    {active && (
+                      <span
+                        className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-volt-400 shadow-[0_0_12px_2px_rgb(62_171_255/0.6)]"
+                        aria-hidden
+                      />
+                    )}
+                    <Icon
+                      className={cn(
+                        "size-4 shrink-0",
+                        active ? "text-volt-300" : "text-slate-500 group-hover:text-slate-300",
+                      )}
+                      aria-hidden
+                    />
                     <span className="flex-1">{label}</span>
                     {n > 0 && (
                       <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 tabular-nums">
                         {n}
-                        <span className="sr-only"> {count === "openDefects" ? "open" : count === "coordinator" ? "need attention" : "awaiting"}</span>
+                        <span className="sr-only">
+                          {" "}
+                          {count === "openDefects" ? "open" : count === "coordinator" ? "need attention" : "awaiting"}
+                        </span>
                       </span>
                     )}
                   </Link>
@@ -57,9 +73,18 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
 
 function EngineStatus({ label, live }: { label: string; live: boolean }) {
   return (
-    <Link href="/settings" className="block rounded-xl border border-line bg-ink-850/80 px-3 py-2.5 text-xs transition-colors hover:border-volt-500/40">
+    <Link
+      href="/settings"
+      className="block rounded-xl border border-line bg-ink-850/80 px-3 py-2.5 text-xs transition-colors hover:border-volt-500/40"
+    >
       <p className="flex items-center gap-2 font-medium text-white">
-        <span className={cn("size-2 rounded-full", live ? "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153/0.8)]" : "bg-amber-400")} aria-hidden />
+        <span
+          className={cn(
+            "size-2 rounded-full",
+            live ? "bg-emerald-400 shadow-[0_0_8px_rgb(52_211_153/0.8)]" : "bg-amber-400",
+          )}
+          aria-hidden
+        />
         AI engine
       </p>
       <p className="mt-0.5 truncate text-slate-400">{label}</p>
@@ -135,8 +160,17 @@ export function AppShell({
       </header>
       {open && (
         <>
-          <button type="button" className="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-label="Close menu" tabIndex={-1} onClick={() => setOpen(false)} />
-          <div id="mobile-nav" className="fixed inset-x-0 top-[61px] z-40 max-h-[calc(100dvh-61px)] animate-fade-up space-y-5 overflow-y-auto border-b border-line bg-ink-900 px-3 pt-4 pb-6 shadow-2xl lg:hidden">
+          <button
+            type="button"
+            className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+            aria-label="Close menu"
+            tabIndex={-1}
+            onClick={() => setOpen(false)}
+          />
+          <div
+            id="mobile-nav"
+            className="fixed inset-x-0 top-[61px] z-40 max-h-[calc(100dvh-61px)] animate-fade-up space-y-5 overflow-y-auto border-b border-line bg-ink-900 px-3 pt-4 pb-6 shadow-2xl lg:hidden"
+          >
             <NavLinks pathname={pathname} counts={counts} />
             <EngineStatus label={providerLabel} live={providerLive} />
           </div>

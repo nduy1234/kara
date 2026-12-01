@@ -19,7 +19,12 @@ export function ok<T>(data: T, status = 200) {
 export function handleError(err: unknown) {
   if (err instanceof ZodError) {
     return NextResponse.json(
-      { error: { message: "Invalid input", issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })) } },
+      {
+        error: {
+          message: "Invalid input",
+          issues: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        },
+      },
       { status: 400 },
     );
   }

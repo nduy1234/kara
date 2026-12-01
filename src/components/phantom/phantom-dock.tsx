@@ -74,7 +74,12 @@ export function PhantomDock() {
               </p>
               {status && <p className="mt-1 text-xs leading-5 text-slate-300">{status.body}</p>}
             </div>
-            <button type="button" onClick={close} className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white" aria-label="Close Phantom">
+            <button
+              type="button"
+              onClick={close}
+              className="rounded p-1 text-slate-400 hover:bg-white/5 hover:text-white"
+              aria-label="Close Phantom"
+            >
               <X className="size-4" aria-hidden />
             </button>
           </div>

@@ -32,5 +32,7 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-const run = spawnSync(process.execPath, ["--require", "./tests/unit/alias.cjs", "--test", ...files], { stdio: "inherit" });
+const run = spawnSync(process.execPath, ["--require", "./tests/unit/alias.cjs", "--test", ...files], {
+  stdio: "inherit",
+});
 process.exit(run.status ?? 1);

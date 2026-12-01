@@ -25,7 +25,11 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
   const filter = parseDefectFilter(sp);
   const sortParam = first(sp.sort);
   const initialSort = SORTS.find((s) => s === sortParam) ?? "priority";
-  const [defects, allDefects, projects] = await Promise.all([listDefects(filter), listDefects({ projectId: filter.projectId }), listProjects()]);
+  const [defects, allDefects, projects] = await Promise.all([
+    listDefects(filter),
+    listDefects({ projectId: filter.projectId }),
+    listProjects(),
+  ]);
   const qs = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1]))).toString();
 
   const today = new Date().toISOString().slice(0, 10);
@@ -41,7 +45,11 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
     trade: d.contractor?.trade ?? null,
     suggestedTrade: d.suggestedTrade,
     suggestedContractor: d.suggestedContractor?.company ?? null,
-    nextAction: nextAction(d, { today, contractorName: d.contractor?.company ?? null, suggestedName: d.suggestedContractor?.company ?? null }),
+    nextAction: nextAction(d, {
+      today,
+      contractorName: d.contractor?.company ?? null,
+      suggestedName: d.suggestedContractor?.company ?? null,
+    }),
     notes: d.notes.length,
     dueDate: d.dueDate,
     timestampSec: d.timestampSec,
@@ -51,8 +59,21 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
 
   const open = allDefects.filter((d) => OPEN_STATUSES.includes(d.status));
   const overdue = open.filter((d) => isOverdue(d.dueDate)).length;
-  const unassigned = open.filter((d) => ["detected", "awaiting_review", "requires_human_review"].includes(d.status)).length;
-  const chips = (["awaiting_review", "requires_human_review", "assigned", "in_progress", "repair_submitted", "verification_pending", "unresolved", "visually_verified"] as const).map((s) => ({
+  const unassigned = open.filter((d) =>
+    ["detected", "awaiting_review", "requires_human_review"].includes(d.status),
+  ).length;
+  const chips = (
+    [
+      "awaiting_review",
+      "requires_human_review",
+      "assigned",
+      "in_progress",
+      "repair_submitted",
+      "verification_pending",
+      "unresolved",
+      "visually_verified",
+    ] as const
+  ).map((s) => ({
     status: s,
     count: allDefects.filter((d) => d.status === s).length,
   }));
@@ -94,7 +115,13 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
                 ? "I suggested a trade, contractor, and due date for each. Approve them on the task or in the coordinator."
                 : "Watch the deadlines and verify repairs as they come in.",
             steps: overdue
-              ? [{ label: "Sort by deadline", href: `/punch-list?sort=due${filter.projectId ? `&projectId=${filter.projectId}` : ""}` }, { label: "Open coordinator", href: "/coordinator" }]
+              ? [
+                  {
+                    label: "Sort by deadline",
+                    href: `/punch-list?sort=due${filter.projectId ? `&projectId=${filter.projectId}` : ""}`,
+                  },
+                  { label: "Open coordinator", href: "/coordinator" },
+                ]
               : unassigned
                 ? [{ label: "Review suggestions", href: "/coordinator" }]
                 : [],
@@ -106,7 +133,12 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
         <Link
           href={chipHref()}
           aria-current={!filter.status ? "page" : undefined}
-          className={cn("rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors", !filter.status ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white")}
+          className={cn(
+            "rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors",
+            !filter.status
+              ? "bg-volt-500 text-white ring-volt-400"
+              : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
+          )}
         >
           All <span className="opacity-70 tabular-nums">{allDefects.length}</span>
         </Link>
@@ -117,7 +149,9 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
             aria-current={filter.status === c.status ? "page" : undefined}
             className={cn(
               "rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors",
-              filter.status === c.status ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
+              filter.status === c.status
+                ? "bg-volt-500 text-white ring-volt-400"
+                : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
             )}
           >
             {DEFECT_STATUS_LABEL[c.status]} <span className="opacity-70 tabular-nums">{c.count}</span>
@@ -131,7 +165,11 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
 
       <Card>
         {rows.length === 0 ? (
-          <EmptyState mood="happy" title="Punch list is clear." description="No items match the current filters. Not a single ghost in sight." />
+          <EmptyState
+            mood="happy"
+            title="Punch list is clear."
+            description="No items match the current filters. Not a single ghost in sight."
+          />
         ) : (
           <PunchTable key={initialSort} rows={rows} initialSort={initialSort} />
         )}

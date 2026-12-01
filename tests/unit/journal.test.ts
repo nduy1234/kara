@@ -11,10 +11,28 @@ import { clone, makeDb, makeVerification } from "./helpers";
 
 function journal(n = 3): Database {
   const db = makeDb({ verifications: [makeVerification()] });
-  appendEvent(db, { action: "inspection.uploaded", entityType: "inspection", entityId: "i1", message: "Video uploaded", actor: "Inspector" });
-  appendEvent(db, { action: "defect.detected", entityType: "defect", entityId: "d1", message: "Crack detected", actor: "Demo mode" });
+  appendEvent(db, {
+    action: "inspection.uploaded",
+    entityType: "inspection",
+    entityId: "i1",
+    message: "Video uploaded",
+    actor: "Inspector",
+  });
+  appendEvent(db, {
+    action: "defect.detected",
+    entityType: "defect",
+    entityId: "d1",
+    message: "Crack detected",
+    actor: "Demo mode",
+  });
   for (let i = 2; i < n; i++) {
-    appendEvent(db, { action: "task.note_added", entityType: "defect", entityId: "d1", message: `Note ${i}`, actor: "Inspector" });
+    appendEvent(db, {
+      action: "task.note_added",
+      entityType: "defect",
+      entityId: "d1",
+      message: `Note ${i}`,
+      actor: "Inspector",
+    });
   }
   return db;
 }
@@ -123,10 +141,30 @@ describe("linksFor", () => {
   const db = makeDb({ verifications: [makeVerification()] });
 
   test("resolves links from the entity", () => {
-    assert.deepEqual(linksFor(db, "defect", "d1"), { projectId: "p1", inspectionId: "i1", defectId: "d1", contractorId: "c1" });
-    assert.deepEqual(linksFor(db, "verification", "v1"), { projectId: "p1", inspectionId: "i1", defectId: "d1", contractorId: "c1" });
-    assert.deepEqual(linksFor(db, "inspection", "i1"), { projectId: "p1", inspectionId: "i1", defectId: null, contractorId: null });
-    assert.deepEqual(linksFor(db, "settings", "settings"), { projectId: null, inspectionId: null, defectId: null, contractorId: null });
+    assert.deepEqual(linksFor(db, "defect", "d1"), {
+      projectId: "p1",
+      inspectionId: "i1",
+      defectId: "d1",
+      contractorId: "c1",
+    });
+    assert.deepEqual(linksFor(db, "verification", "v1"), {
+      projectId: "p1",
+      inspectionId: "i1",
+      defectId: "d1",
+      contractorId: "c1",
+    });
+    assert.deepEqual(linksFor(db, "inspection", "i1"), {
+      projectId: "p1",
+      inspectionId: "i1",
+      defectId: null,
+      contractorId: null,
+    });
+    assert.deepEqual(linksFor(db, "settings", "settings"), {
+      projectId: null,
+      inspectionId: null,
+      defectId: null,
+      contractorId: null,
+    });
   });
 
   test("keeps the task id for a task that no longer exists", () => {
@@ -157,7 +195,10 @@ describe("recordStatus [audit-journal-history 5]", () => {
   });
 
   test("superseded tasks are ignored", () => {
-    const r = status([{ status: "visually_verified" }, { status: "awaiting_review", supersededAt: "2026-11-21T00:00:00.000Z" }]);
+    const r = status([
+      { status: "visually_verified" },
+      { status: "awaiting_review", supersededAt: "2026-11-21T00:00:00.000Z" },
+    ]);
     assert.equal(r.state, "closed");
     assert.equal(r.total, 1);
   });

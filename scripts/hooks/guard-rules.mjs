@@ -35,9 +35,15 @@ const ALLOW = { decision: "allow", reason: null };
 /** Decide on a file tool call. `write` is false for read-only tools. */
 export function checkPaths(paths, { write }) {
   for (const rel of paths) {
-    if (isSecretFile(rel)) return deny(`${rel} may contain secrets. Agents must not read or write .env files; use .env.example for documentation.`);
+    if (isSecretFile(rel))
+      return deny(
+        `${rel} may contain secrets. Agents must not read or write .env files; use .env.example for documentation.`,
+      );
     if (!write) continue;
-    if (isAppData(rel)) return deny(`${rel} is application data (database, uploads, journal). Change it only through the app or its API so the journal stays append-only.`);
+    if (isAppData(rel))
+      return deny(
+        `${rel} is application data (database, uploads, journal). Change it only through the app or its API so the journal stays append-only.`,
+      );
   }
   if (!write) return ALLOW;
   for (const rel of paths) {
@@ -79,7 +85,8 @@ export function checkCommand(command) {
 
   // Secrets: any reference to a .env file other than the template.
   for (const token of text.split(/[\s'"=<>|;&()]+/)) {
-    if (token && isSecretFile(token.replace(/^\.\//, ""))) return deny(`The command references ${token}, which may contain secrets.`);
+    if (token && isSecretFile(token.replace(/^\.\//, "")))
+      return deny(`The command references ${token}, which may contain secrets.`);
   }
 
   // Writes into .data/ through redirects or tee.
@@ -90,7 +97,11 @@ export function checkCommand(command) {
   let pushes = false;
   for (const seg of segments(text)) {
     const w = words(seg).map(strip);
-    while (w.length && (PREFIXES.has(w[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || (w[0].startsWith("-") && w.length > 1))) w.shift();
+    while (
+      w.length &&
+      (PREFIXES.has(w[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]) || (w[0].startsWith("-") && w.length > 1))
+    )
+      w.shift();
     const cmd = w[0];
     const args = w.slice(1);
 
@@ -106,36 +117,62 @@ export function checkCommand(command) {
       const recursive = /(^|\s)-[a-zA-Z]*[rR]|--recursive/.test(flags);
       const targets = args.filter((a) => !a.startsWith("-")).map((a) => a.replace(/^\.\//, "").replace(/\/+$/, ""));
       if (targets.some((t) => isAppData(t))) return deny("The command deletes application data in .data/.");
-      if (recursive && targets.some((t) => ["/", "~", ".", "..", "*", ".git", ".kiro", "src", ""].includes(t) || t === "/*")) {
+      if (
+        recursive &&
+        targets.some((t) => ["/", "~", ".", "..", "*", ".git", ".kiro", "src", ""].includes(t) || t === "/*")
+      ) {
         return deny(`Refusing recursive delete of ${targets.join(" ")}.`);
       }
     }
 
     if ((cmd === "mv" || cmd === "cp") && args.length) {
-      const dest = args.filter((a) => !a.startsWith("-")).at(-1)?.replace(/^\.\//, "") ?? "";
+      const dest =
+        args
+          .filter((a) => !a.startsWith("-"))
+          .at(-1)
+          ?.replace(/^\.\//, "") ?? "";
       if (isAppData(dest)) return deny("The command writes into .data/ (application data).");
-      if (cmd === "mv" && args.some((a) => isAppData(a.replace(/^\.\//, "").replace(/\/+$/, "")))) return deny("The command moves application data out of .data/.");
+      if (cmd === "mv" && args.some((a) => isAppData(a.replace(/^\.\//, "").replace(/\/+$/, ""))))
+        return deny("The command moves application data out of .data/.");
     }
 
-    if (cmd === "sed" && args.some((a) => /^-[a-zA-Z]*i/.test(a)) && args.some((a) => isAppData(a.replace(/^\.\//, "")))) {
+    if (
+      cmd === "sed" &&
+      args.some((a) => /^-[a-zA-Z]*i/.test(a)) &&
+      args.some((a) => isAppData(a.replace(/^\.\//, "")))
+    ) {
       return deny("The command edits application data in .data/ in place.");
     }
 
     if (cmd === "git") {
       const sub = gitSubcommand(args);
       if (sub === "push") {
-        if (args.some((a) => a === "-f" || a === "--force" || a.startsWith("--force-with-lease") || a.startsWith("--force-if-includes") || /^\+/.test(a))) {
+        if (
+          args.some(
+            (a) =>
+              a === "-f" ||
+              a === "--force" ||
+              a.startsWith("--force-with-lease") ||
+              a.startsWith("--force-if-includes") ||
+              /^\+/.test(a),
+          )
+        ) {
           return deny("Force-pushing rewrites shared history. Push normally, or ask the person to do it.");
         }
         if (args.includes("--delete") || args.includes("-d")) return deny("Deleting a remote branch needs a person.");
         pushes = true;
       }
       if (sub === "reset" && args.includes("--hard")) return deny("git reset --hard discards uncommitted work.");
-      if (sub === "clean" && args.some((a) => /^-[a-zA-Z]*f/.test(a) || a === "--force")) return deny("git clean -f deletes untracked files.");
-      if (sub === "checkout" && args.includes("--") && args.includes(".")) return deny("git checkout -- . discards uncommitted work.");
-      if (sub === "restore" && !args.includes("--staged") && args.includes(".")) return deny("git restore . discards uncommitted work.");
-      if (sub === "branch" && args.includes("-D")) return deny("git branch -D deletes a branch that may not be merged.");
-      if (sub === "config" && !args.some((a) => a.startsWith("--get") || a === "--list" || a === "-l")) return deny("Agents must not change git configuration.");
+      if (sub === "clean" && args.some((a) => /^-[a-zA-Z]*f/.test(a) || a === "--force"))
+        return deny("git clean -f deletes untracked files.");
+      if (sub === "checkout" && args.includes("--") && args.includes("."))
+        return deny("git checkout -- . discards uncommitted work.");
+      if (sub === "restore" && !args.includes("--staged") && args.includes("."))
+        return deny("git restore . discards uncommitted work.");
+      if (sub === "branch" && args.includes("-D"))
+        return deny("git branch -D deletes a branch that may not be merged.");
+      if (sub === "config" && !args.some((a) => a.startsWith("--get") || a === "--list" || a === "-l"))
+        return deny("Agents must not change git configuration.");
       if (args.includes("--no-verify")) return deny("Skipping git hooks with --no-verify is not allowed.");
     }
   }

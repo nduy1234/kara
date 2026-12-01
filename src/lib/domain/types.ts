@@ -28,10 +28,13 @@ export const CATEGORY_DEFINITION: Record<DefectCategory, string> = {
   wall_crack: "cracks in walls, ceilings, drywall joints, plaster, masonry, or concrete",
   water_damage: "water stains, moisture marks, discoloration from leaks, mold, efflorescence, standing water",
   exposed_wiring: "exposed conductors, open junction boxes, missing cover plates, unsecured cables",
-  missing_materials: "components that should be installed but are absent: cover plates, trim, insulation, guardrails, hardware, fixtures",
-  installation_issue: "visibly incorrect installation: misaligned, unsupported, unsealed penetrations, wrong orientation, poor fastening",
+  missing_materials:
+    "components that should be installed but are absent: cover plates, trim, insulation, guardrails, hardware, fixtures",
+  installation_issue:
+    "visibly incorrect installation: misaligned, unsupported, unsealed penetrations, wrong orientation, poor fastening",
   damaged_surface: "dents, gouges, scratches, chips, holes, or broken surfaces on walls, floors, doors, or fixtures",
-  incomplete_finishing: "unfinished or poor finish work: missing paint, overspray, unsanded patches, missing caulk, uneven tile",
+  incomplete_finishing:
+    "unfinished or poor finish work: missing paint, overspray, unsanded patches, missing caulk, uneven tile",
 };
 
 export const INSPECTION_STATUSES = ["uploaded", "analyzing", "completed", "failed"] as const;
@@ -246,13 +249,7 @@ export interface Verification {
   createdAt: string;
 }
 
-export type AuditEntityType =
-  | "project"
-  | "inspection"
-  | "defect"
-  | "contractor"
-  | "verification"
-  | "settings";
+export type AuditEntityType = "project" | "inspection" | "defect" | "contractor" | "verification" | "settings";
 
 /** Journal categories shown and filtered in the inspection record [audit-journal-history 1]. */
 export const JOURNAL_KINDS = [

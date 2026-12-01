@@ -1,12 +1,6 @@
 import "server-only";
 import { OPEN_STATUSES } from "@/lib/domain/status";
-import {
-  DEFECT_STATUSES,
-  effectiveOutcome,
-  SEVERITIES,
-  type DefectStatus,
-  type Severity,
-} from "@/lib/domain/types";
+import { DEFECT_STATUSES, effectiveOutcome, SEVERITIES, type DefectStatus, type Severity } from "@/lib/domain/types";
 import { readDb } from "@/lib/store/json-store";
 import { isOverdue } from "@/lib/utils";
 
@@ -35,7 +29,9 @@ export async function getDashboard() {
   // Daily found vs. resolved for the last TREND_DAYS days (UTC).
   const today = new Date();
   const trend = Array.from({ length: TREND_DAYS }, (_, i) => {
-    const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (TREND_DAYS - 1 - i)));
+    const day = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (TREND_DAYS - 1 - i)),
+    );
     const key = day.toISOString().slice(0, 10);
     return {
       date: key,
@@ -47,7 +43,11 @@ export async function getDashboard() {
   const projects = db.projects.map((p) => {
     const mine = actionable.filter((d) => d.projectId === p.id);
     const inspections = db.inspections.filter((i) => i.projectId === p.id);
-    const last = inspections.map((i) => i.createdAt).sort().at(-1) ?? null;
+    const last =
+      inspections
+        .map((i) => i.createdAt)
+        .sort()
+        .at(-1) ?? null;
     return {
       id: p.id,
       name: p.name,
@@ -75,10 +75,11 @@ export async function getDashboard() {
     })
     .sort((a, b) => b.open - a.open);
 
-  const topCritical = active
-    .filter((d) => d.severity === "critical")
-    .sort((a, b) => b.confidence - a.confidence)
-    .map((d) => ({ id: d.id, title: d.title, location: d.location }))[0] ?? null;
+  const topCritical =
+    active
+      .filter((d) => d.severity === "critical")
+      .sort((a, b) => b.confidence - a.confidence)
+      .map((d) => ({ id: d.id, title: d.title, location: d.location }))[0] ?? null;
 
   return {
     totals: {
@@ -114,6 +115,10 @@ export async function getNavCounts() {
   return {
     openDefects: db.defects.filter((d) => OPEN_STATUSES.includes(d.status)).length,
     awaitingVerification: db.defects.filter((d) => d.status === "repair_submitted").length,
-    coordinator: db.defects.filter((d) => ["detected", "awaiting_review", "requires_human_review", "unresolved"].includes(d.status) || (OPEN_STATUSES.includes(d.status) && isOverdue(d.dueDate))).length,
+    coordinator: db.defects.filter(
+      (d) =>
+        ["detected", "awaiting_review", "requires_human_review", "unresolved"].includes(d.status) ||
+        (OPEN_STATUSES.includes(d.status) && isOverdue(d.dueDate)),
+    ).length,
   };
 }

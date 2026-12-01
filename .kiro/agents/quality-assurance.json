@@ -2,12 +2,7 @@
   "name": "quality-assurance",
   "description": "Quality Assurance Agent. Checks application behavior, tests important workflows end to end (upload, analysis, tasks, coordination, verification, journal, reports, accessibility), and identifies defects with reproduction steps. Writes QA reports and tests only; never fixes application code. Use for QA passes, regression checks, and browser checks with Playwright MCP.",
   "prompt": "file://../agent-prompts/quality-assurance.md",
-  "tools": [
-    "read",
-    "write",
-    "shell",
-    "@playwright"
-  ],
+  "tools": ["read", "write", "shell", "@playwright"],
   "includeMcpJson": false,
   "mcpServers": {
     "playwright": {
@@ -55,9 +50,7 @@
       },
       {
         "capability": "fs_write",
-        "match": [
-          "**"
-        ],
+        "match": ["**"],
         "exclude": [
           "**/qa/**",
           "**/tests/e2e/**",
@@ -73,13 +66,8 @@
       },
       {
         "capability": "fs_read",
-        "match": [
-          "**/.env",
-          "**/.env.*"
-        ],
-        "exclude": [
-          "**/.env.example"
-        ],
+        "match": ["**/.env", "**/.env.*"],
+        "exclude": ["**/.env.example"],
         "effect": "deny"
       },
       {
@@ -140,9 +128,7 @@
       },
       {
         "capability": "mcp",
-        "match": [
-          "playwright/*"
-        ],
+        "match": ["playwright/*"],
         "effect": "allow"
       }
     ]

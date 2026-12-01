@@ -44,7 +44,11 @@ function parseRefs(markdown) {
   markdown.split(/\r?\n/).forEach((line, i) => {
     const m = /_Requirements:\s*([^_]+)_/.exec(line);
     if (!m) return;
-    for (const id of m[1].split(",").map((s) => s.trim()).filter(Boolean)) refs.push({ id, line: i + 1 });
+    for (const id of m[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean))
+      refs.push({ id, line: i + 1 });
   });
   return refs;
 }
@@ -76,7 +80,8 @@ for (const spec of specs) {
     if (!/\bSHALL\b/.test(text)) problems.push(`${spec}: criterion ${id} has no SHALL statement`);
   }
   for (const r of refs) {
-    if (!/^\d+\.\d+$/.test(r.id)) problems.push(`${spec}/tasks.md:${r.line}: malformed requirement reference "${r.id}"`);
+    if (!/^\d+\.\d+$/.test(r.id))
+      problems.push(`${spec}/tasks.md:${r.line}: malformed requirement reference "${r.id}"`);
     else if (!criteria.has(r.id)) problems.push(`${spec}/tasks.md:${r.line}: references ${r.id}, which does not exist`);
   }
   const covered = new Set(refs.map((r) => r.id));
@@ -89,4 +94,6 @@ if (problems.length) {
   for (const p of problems) console.error(`  - ${p}`);
   process.exit(1);
 }
-console.log(`OK  ${specs.length} specs, ${criteriaTotal} acceptance criteria, ${refsTotal} task references, all covered.`);
+console.log(
+  `OK  ${specs.length} specs, ${criteriaTotal} acceptance criteria, ${refsTotal} task references, all covered.`,
+);

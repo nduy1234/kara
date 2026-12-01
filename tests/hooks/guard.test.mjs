@@ -11,7 +11,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const guard = path.join(root, "scripts/hooks/guard.mjs");
 
 function runGuard(event) {
-  const r = spawnSync(process.execPath, [guard], { cwd: root, input: JSON.stringify({ cwd: root, ...event }), encoding: "utf8" });
+  const r = spawnSync(process.execPath, [guard], {
+    cwd: root,
+    input: JSON.stringify({ cwd: root, ...event }),
+    encoding: "utf8",
+  });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
@@ -32,7 +36,13 @@ describe("file rules", () => {
   });
 
   test("hooks, Kiro settings, the lockfile, and the license need confirmation", () => {
-    for (const f of [".kiro/hooks/validate-on-stop.json", "scripts/hooks/guard.mjs", ".kiro/settings/mcp.json", "package-lock.json", "LICENSE"]) {
+    for (const f of [
+      ".kiro/hooks/validate-on-stop.json",
+      "scripts/hooks/guard.mjs",
+      ".kiro/settings/mcp.json",
+      "package-lock.json",
+      "LICENSE",
+    ]) {
       assert.equal(checkPaths([f], { write: true }).decision, "ask", f);
     }
     assert.equal(checkPaths([".kiro/specs/x/tasks.md"], { write: true }).decision, "allow");
@@ -91,14 +101,22 @@ describe("evaluate", () => {
 
 describe("hook protocol", () => {
   test("deny exits 2 with the reason on stderr", () => {
-    const r = runGuard({ hook_event_name: "PreToolUse", tool_name: "fs_write", tool_input: { path: path.join(root, ".data/db.json"), text: "{}" } });
+    const r = runGuard({
+      hook_event_name: "PreToolUse",
+      tool_name: "fs_write",
+      tool_input: { path: path.join(root, ".data/db.json"), text: "{}" },
+    });
     assert.equal(r.code, 2);
     assert.match(r.stderr, /Blocked by guard-protected-files hook: \.data\/db\.json is application data/);
     assert.equal(r.stdout, "");
   });
 
   test("ask exits 0 with a permission decision on stdout", () => {
-    const r = runGuard({ hook_event_name: "PreToolUse", tool_name: "execute_bash", tool_input: { command: "git push origin feat/x" } });
+    const r = runGuard({
+      hook_event_name: "PreToolUse",
+      tool_name: "execute_bash",
+      tool_input: { command: "git push origin feat/x" },
+    });
     assert.equal(r.code, 0);
     const out = JSON.parse(r.stdout);
     assert.equal(out.hookSpecificOutput.permissionDecision, "ask");
@@ -106,7 +124,11 @@ describe("hook protocol", () => {
   });
 
   test("allow exits 0 silently", () => {
-    const r = runGuard({ hook_event_name: "PreToolUse", tool_name: "str_replace", tool_input: { path: "src/app/page.tsx", oldStr: "a", newStr: "b" } });
+    const r = runGuard({
+      hook_event_name: "PreToolUse",
+      tool_name: "str_replace",
+      tool_input: { path: "src/app/page.tsx", oldStr: "a", newStr: "b" },
+    });
     assert.equal(r.code, 0);
     assert.equal(r.stdout, "");
   });

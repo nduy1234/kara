@@ -14,14 +14,21 @@ export const STANDARD_LIMITATIONS = [
 export const DISCLAIMER =
   "PhantomInspect compares images to see whether a visible defect appears addressed. It does not certify building-code compliance, structural safety, electrical safety, or professional inspection approval. Safety-critical repairs need a qualified person's sign-off.";
 
-const SAFETY_TITLE = /fire|firestop|rated|guardrail|handrail|fall|structural|beam|joist|load|electri|energi[sz]ed|conductor|junction|breaker|gas|egress|smoke|sprinkler/i;
+const SAFETY_TITLE =
+  /fire|firestop|rated|guardrail|handrail|fall|structural|beam|joist|load|electri|energi[sz]ed|conductor|junction|breaker|gas|egress|smoke|sprinkler/i;
 
 /** Repairs where a wrong "verified" could hurt someone. These always need human approval. */
 export function isSafetyCritical(d: Pick<Defect, "severity" | "category" | "title">): boolean {
-  return d.severity === "critical" || d.category === "exposed_wiring" || d.category === "missing_materials" || SAFETY_TITLE.test(d.title);
+  return (
+    d.severity === "critical" ||
+    d.category === "exposed_wiring" ||
+    d.category === "missing_materials" ||
+    SAFETY_TITLE.test(d.title)
+  );
 }
 
-const COMPLIANCE_LANGUAGE = /(code[- ]?compliant|compl(y|ies|iance) with|meets (the )?(building )?code|to code\b|certif|passes? inspection|inspection approv|approved by|safe to (use|energi[sz]e|occupy)|structurally (sound|safe)|electrically safe)/i;
+const COMPLIANCE_LANGUAGE =
+  /(code[- ]?compliant|compl(y|ies|iance) with|meets (the )?(building )?code|to code\b|certif|passes? inspection|inspection approv|approved by|safe to (use|energi[sz]e|occupy)|structurally (sound|safe)|electrically safe)/i;
 
 /** Flag provider text that sounds like a compliance or safety certification. */
 export function complianceLanguageWarning(text: string): string | null {
@@ -56,18 +63,36 @@ export function decideOutcome(r: OutcomeInput, ctx: { threshold: number; safetyC
     reasons,
   });
   const pct = `${Math.round(r.confidence * 100)}%`;
-  if (r.sameLocation === "no") return review(["The follow-up does not appear to show the same location as the original evidence."]);
+  if (r.sameLocation === "no")
+    return review(["The follow-up does not appear to show the same location as the original evidence."]);
   if (r.evidenceQuality === "poor") return review(["The follow-up evidence is too unclear to judge."]);
   if (r.verdict === "inconclusive") return review(["The comparison was inconclusive."]);
-  if (r.sameLocation === "unclear") return review(["It could not be confirmed that the follow-up shows the same location."]);
-  if (r.confidence < ctx.threshold) return review([`Confidence ${pct} is below the ${Math.round(ctx.threshold * 100)}% threshold.`]);
+  if (r.sameLocation === "unclear")
+    return review(["It could not be confirmed that the follow-up shows the same location."]);
+  if (r.confidence < ctx.threshold)
+    return review([`Confidence ${pct} is below the ${Math.round(ctx.threshold * 100)}% threshold.`]);
   if (r.verdict === "not_fixed") {
-    return { outcome: "unresolved", status: "unresolved", requiresHumanApproval: false, reasons: [`The original defect still appears visible (${pct} confidence).`] };
+    return {
+      outcome: "unresolved",
+      status: "unresolved",
+      requiresHumanApproval: false,
+      reasons: [`The original defect still appears visible (${pct} confidence).`],
+    };
   }
   if (ctx.safetyCritical) {
-    return review(["The evidence suggests the defect was addressed, but this is a safety-critical repair, so a person must approve it."], true);
+    return review(
+      [
+        "The evidence suggests the defect was addressed, but this is a safety-critical repair, so a person must approve it.",
+      ],
+      true,
+    );
   }
-  return { outcome: "visually_verified", status: "visually_verified", requiresHumanApproval: false, reasons: [`The original defect no longer appears visible (${pct} confidence).`] };
+  return {
+    outcome: "visually_verified",
+    status: "visually_verified",
+    requiresHumanApproval: false,
+    reasons: [`The original defect no longer appears visible (${pct} confidence).`],
+  };
 }
 
 /** Outcome for a human decision (override or approval), which is final. */

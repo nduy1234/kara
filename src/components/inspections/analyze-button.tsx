@@ -35,7 +35,11 @@ export function AnalyzeButton({
 
   return (
     <Button onClick={run} disabled={busy} variant={variant}>
-      {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+      {busy ? (
+        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+      ) : (
+        <Sparkles className="size-4" aria-hidden />
+      )}
       {busy ? "Phantom is inspecting…" : label}
     </Button>
   );

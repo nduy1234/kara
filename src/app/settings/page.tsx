@@ -17,7 +17,9 @@ function KeyRow({ label, configured, env }: { label: string; configured: boolean
       <span className="text-slate-400">
         {label} <code className="ml-1 rounded bg-white/5 px-1 text-[11px] text-slate-300">{env}</code>
       </span>
-      <Badge tone={configured ? "emerald" : "slate"} dot>{configured ? "Configured" : "Not set"}</Badge>
+      <Badge tone={configured ? "emerald" : "slate"} dot>
+        {configured ? "Configured" : "Not set"}
+      </Badge>
     </div>
   );
 }
@@ -27,12 +29,18 @@ export default async function SettingsPage() {
   const live = provider.isRealAI && provider.apiKeyConfigured;
   return (
     <>
-      <PageHeader eyebrow="Settings & AI configuration" title="Settings" description="Choose the AI provider and tune how strict inspections and verifications are." />
+      <PageHeader
+        eyebrow="Settings & AI configuration"
+        title="Settings"
+        description="Choose the AI provider and tune how strict inspections and verifications are."
+      />
       {!provider.isRealAI && <DemoNotice what="inspection and verification results" className="mb-6" />}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="AI configuration" />
-          <CardBody><SettingsForm settings={settings} /></CardBody>
+          <CardBody>
+            <SettingsForm settings={settings} />
+          </CardBody>
         </Card>
         <div className="space-y-6">
           <PhantomCallout
@@ -53,7 +61,9 @@ export default async function SettingsPage() {
             <CardBody className="space-y-3 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-slate-400">Active</span>
-                <Badge tone={live ? "emerald" : "amber"} dot>{PROVIDER_LABEL[provider.active]}</Badge>
+                <Badge tone={live ? "emerald" : "amber"} dot>
+                  {PROVIDER_LABEL[provider.active]}
+                </Badge>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-slate-400">Model</span>
@@ -68,7 +78,9 @@ export default async function SettingsPage() {
                 </div>
               </div>
               <p className="border-t border-line pt-3 text-xs text-slate-400">
-                Keys live only in server environment variables (<code className="rounded bg-white/5 px-1 text-slate-200">.env.local</code>). They are never shown here, stored in the database, or sent to the browser. Restart the server after changing them.
+                Keys live only in server environment variables (
+                <code className="rounded bg-white/5 px-1 text-slate-200">.env.local</code>). They are never shown here,
+                stored in the database, or sent to the browser. Restart the server after changing them.
               </p>
             </CardBody>
           </Card>

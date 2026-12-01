@@ -23,7 +23,13 @@ export function Stepper({ steps, current, failed = false }: { steps: Step[]; cur
                 state === "todo" && "bg-white/5 text-slate-400 ring-line-strong",
               )}
             >
-              {state === "done" ? <Check className="size-3.5" aria-hidden /> : state === "active" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : i + 1}
+              {state === "done" ? (
+                <Check className="size-3.5" aria-hidden />
+              ) : state === "active" ? (
+                <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                i + 1
+              )}
             </span>
             <div className="min-w-0">
               <p className={cn("text-sm font-medium", state === "todo" ? "text-slate-400" : "text-white")}>

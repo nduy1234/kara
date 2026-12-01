@@ -2,11 +2,7 @@
   "name": "verification",
   "description": "Verification Agent. Compares original and follow-up repair evidence and reports visual verification outcomes (Visually verified, Unresolved, Human review required) with reasoning, remaining damage, and limitations. Use for verification rules, the verification prompt, Demo mode verification rules, the verification service, UI, and API, or to compare before/after images. Never certifies code compliance or safety.",
   "prompt": "file://../agent-prompts/verification.md",
-  "tools": [
-    "read",
-    "write",
-    "shell"
-  ],
+  "tools": ["read", "write", "shell"],
   "includeMcpJson": false,
   "resources": [
     "file://.kiro/steering/agent-roles.md",
@@ -38,9 +34,7 @@
       },
       {
         "capability": "fs_write",
-        "match": [
-          "**"
-        ],
+        "match": ["**"],
         "exclude": [
           "**/src/lib/domain/verification.ts",
           "**/src/lib/ai/verification-prompt.ts",
@@ -58,13 +52,8 @@
       },
       {
         "capability": "fs_read",
-        "match": [
-          "**/.env",
-          "**/.env.*"
-        ],
-        "exclude": [
-          "**/.env.example"
-        ],
+        "match": ["**/.env", "**/.env.*"],
+        "exclude": ["**/.env.example"],
         "effect": "deny"
       },
       {
