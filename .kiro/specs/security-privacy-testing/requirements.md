@@ -50,7 +50,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 2. THE SYSTEM SHALL NOT send the `X-Powered-By` header.
 3. IF an unexpected error occurs THEN THE SYSTEM SHALL respond 500 with "Internal server error" and log only the error message server-side.
 4. THE SYSTEM SHALL send a Content-Security-Policy limiting scripts, styles, fonts, and media to `self`. **(Phase 4)**
-5. THE CSV exports SHALL neutralize spreadsheet formula injection.
+5. THE CSV exports (punch list and journal) SHALL neutralize spreadsheet formula injection.
 
 ### Requirement 5: Privacy
 

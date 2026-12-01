@@ -14,7 +14,8 @@ PhantomInspect turns a construction walkthrough video into an evidence-backed pu
 | Punch List | `/punch-list` | Sortable repair tasks above the confidence threshold, CSV export |
 | Contractors | `/contractors` | Contractor directory, assignments, overdue items |
 | Repair Verification | `/verification` | Before/after comparison of the evidence frame and follow-up footage |
-| History & Audit | `/audit` | Inspection history and the full event journal |
+| Project Records | `/projects` | Final status, outstanding issues, and PDF reports per project |
+| Inspection Journal | `/audit` | Hash-chained, append-only timeline with project, defect, contractor, status, type, and date filters |
 | Settings & AI | `/settings` | AI provider, models, confidence threshold, inspection focus |
 
 ## Quick start
@@ -60,6 +61,13 @@ Settings → AI provider selects one explicitly, or `Auto` (Gemini, then OpenAI-
 5. **Verification:** upload a follow-up clip. Its frames are compared with the original evidence frame. A *verified* verdict above the threshold closes the item; *not fixed* sends it back.
 6. **Audit journal:** the full chain from upload to verified repair.
 
+## Inspection record and reports
+
+- Every step (uploads, processing, detections, original evidence, AI recommendations, approvals, assignments, contractor updates, follow-ups, verification results, unresolved defects, final status, reports) is written to an append-only journal.
+- Events are hash-chained with SHA-256. The store rejects any change to past events, verification results, decisions, notes, or original evidence. Human decisions are added next to the original verification result, never written over it.
+- Download a PDF report from a project record or inspection page. Each report's SHA-256 is recorded in the journal.
+- Check a saved database independently: `node scripts/verify-journal.mjs .data/db.json`.
+
 ## Architecture
 
 Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · zod
@@ -71,7 +79,8 @@ src/
   lib/domain/     Types, zod schemas, defect status state machine (pure)
   lib/frames.ts   Browser frame extraction
   lib/services/   Use cases. Every mutation records an audit event
-  lib/store/      JSON-file repository (.data/db.json) with atomic writes and migrations
+  lib/store/      JSON-file repository (.data/db.json): atomic writes, migrations, hash chain, append-only guard
+  lib/reports/    PDF report renderer (pdf-lib)
   lib/ai/         AIProvider interface; Gemini, OpenAI-compatible, and Demo implementations; prompts
 ```
 

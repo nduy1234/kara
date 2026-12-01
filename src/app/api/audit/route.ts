@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Read-only journal [audit-journal-history 2.1, 3]. Filters: projectId, inspectionId, defectId,
+ * Read-only journal [audit-journal-history 2.1, 6.4]. Filters: projectId, inspectionId, defectId,
  * contractorId, kind, status, from, to, q, order, limit. `entityId` is kept for older callers.
  */
 export const GET = route(async (req: NextRequest) => {

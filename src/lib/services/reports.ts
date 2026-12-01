@@ -34,7 +34,7 @@ export interface GeneratedReport {
 }
 
 /**
- * Build a PDF report for a project or one inspection [audit-journal-history 6] and record its
+ * Build a PDF report for a project or one inspection [audit-journal-history 7] and record its
  * SHA-256 in the journal so the file can be matched to this moment in the record.
  */
 export async function generateReport(scope: { projectId: string; inspectionId?: string }): Promise<GeneratedReport> {

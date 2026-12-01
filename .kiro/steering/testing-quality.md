@@ -13,6 +13,8 @@ Strategy: #[[file:.kiro/specs/security-privacy-testing/design.md]]
 2. `npm run build` (Next.js production build, zero warnings expected)
 3. `npm run typecheck` (`tsc --noEmit`, strict)
 4. End-to-end smoke: `npm start` with a temporary `DATA_DIR`, then `node scripts/smoke.mjs`
+4. Journal: `node scripts/verify-journal.mjs` on the smoke database must pass, and must fail on a tampered copy
+4. Browser check downloads a PDF report; `pdftotext` and `pdfimages` check its sections and evidence images
 5. Unit tests with Vitest once added (`npm test`)
 
 Do not merge with a red CI. Do not skip or weaken a check to get green; fix the cause.

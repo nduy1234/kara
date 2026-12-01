@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 
 /**
- * Generate and download a PDF report [audit-journal-history 6]. Uses POST because generating a
+ * Generate and download a PDF report [audit-journal-history 7]. Uses POST because generating a
  * report writes its SHA-256 to the journal.
  */
 export function ReportButton({

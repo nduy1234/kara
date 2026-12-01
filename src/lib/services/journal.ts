@@ -46,7 +46,7 @@ export interface JournalPage {
   integrity: ChainCheck;
 }
 
-/** Filter the journal [audit-journal-history 3]. Read-only. */
+/** Filter the journal [audit-journal-history 6]. Read-only. */
 export async function queryJournal(f: JournalFilter): Promise<JournalPage> {
   const db = await readDb();
   const statusOf = new Map(db.defects.map((d) => [d.id, d.status]));
