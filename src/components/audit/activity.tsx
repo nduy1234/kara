@@ -65,7 +65,7 @@ export function ActivityFeed({ events, showTime = "datetime" }: { events: AuditE
               <Icon className="size-3.5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1 pt-0.5">
-              <p className="text-sm leading-5 text-slate-200">
+              <p className="text-sm leading-5 text-slate-200 [overflow-wrap:anywhere]">
                 {href ? (
                   <Link href={href} className="hover:text-white hover:underline hover:decoration-volt-400/60 hover:underline-offset-4">
                     {e.message}

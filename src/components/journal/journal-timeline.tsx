@@ -51,11 +51,11 @@ export function JournalTimeline({ events, lookups }: { events: AuditEvent[]; loo
               const task = e.defectId ? lookups.tasks.get(e.defectId) : undefined;
               const time = new Date(e.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
               return (
-                <li key={e.id} id={`e${e.seq}`} className="relative pb-6 last:pb-0">
+                <li key={e.id} id={`e${e.seq}`} className="relative min-w-0 pb-6 last:pb-0">
                   <span className={cn("absolute top-0 -left-[41px] grid size-8 place-items-center rounded-full bg-ink-900 ring-1 ring-inset", style.tone)}>
                     <Icon className="size-3.5" aria-hidden />
                   </span>
-                  <article className="rounded-xl border border-line bg-ink-900/50 p-3.5 transition-colors hover:border-line-strong">
+                  <article className="min-w-0 rounded-xl border border-line bg-ink-900/50 p-3.5 transition-colors hover:border-line-strong">
                     <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", style.tone)}>{JOURNAL_KIND_LABEL[e.kind]}</span>
                       <time dateTime={e.at} className="text-slate-300 tabular-nums">{time}</time>
@@ -65,7 +65,7 @@ export function JournalTimeline({ events, lookups }: { events: AuditEvent[]; loo
                         #{e.seq} · {e.hash.slice(0, 10)}
                       </a>
                     </header>
-                    <p className="mt-2 text-sm leading-6 text-slate-100">{e.message}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-100 [overflow-wrap:anywhere]">{e.message}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
                       {e.projectId && lookups.projects.get(e.projectId) && (
                         <Link href={`/projects/${e.projectId}`} className="rounded-md bg-white/[0.04] px-2 py-0.5 text-slate-300 ring-1 ring-line hover:text-white">
