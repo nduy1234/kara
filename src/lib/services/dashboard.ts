@@ -2,7 +2,6 @@ import "server-only";
 import { OPEN_STATUSES } from "@/lib/domain/status";
 import {
   DEFECT_STATUSES,
-  effectiveVerdict,
   SEVERITIES,
   type DefectStatus,
   type Severity,
@@ -26,9 +25,9 @@ export async function getDashboard() {
     DEFECT_STATUSES.map((s) => [s, actionable.filter((d) => d.status === s).length]),
   ) as Record<DefectStatus, number>;
 
-  const verdicts = db.verifications.map(effectiveVerdict);
-  const decided = verdicts.filter((v) => v !== "inconclusive");
-  const passRate = decided.length ? decided.filter((v) => v === "verified").length / decided.length : null;
+  // Pass rate over decided outcomes; human-review results are not counted until someone decides.
+  const decided = db.verifications.map((v) => v.outcome).filter((o) => o !== "human_review_required");
+  const passRate = decided.length ? decided.filter((o) => o === "visually_verified").length / decided.length : null;
   const verified = byStatus.visually_verified;
   const repairProgress = actionable.length ? verified / actionable.length : null;
 

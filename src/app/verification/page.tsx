@@ -1,68 +1,85 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { OverrideForm } from "@/components/defects/override-form";
+import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { VerifyForm } from "@/components/defects/verify-form";
 import { DemoNotice } from "@/components/phantom/demo-notice";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
-import { Badge, SeverityBadge, StatusBadge, VerdictBadge } from "@/components/ui/badge";
+import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { BeforeAfter } from "@/components/verification/before-after";
+import { ComparisonViewer } from "@/components/verification/comparison-viewer";
+import { DefectPicker } from "@/components/verification/defect-picker";
+import { VerificationDisclaimer } from "@/components/verification/disclaimer";
+import { HumanDecision } from "@/components/verification/human-decision";
+import { VerificationResult } from "@/components/verification/verification-result";
 import { DEFECT_STATUS_LABEL, VERIFIABLE_STATUSES } from "@/lib/domain/status";
-import { effectiveVerdict } from "@/lib/domain/types";
-import { verdictMessage } from "@/lib/phantom";
+import { OUTCOME_LABEL, type VerificationOutcome } from "@/lib/domain/types";
+import { isSafetyCritical } from "@/lib/domain/verification";
+import { evidencePath } from "@/lib/media";
+import { outcomeMessage } from "@/lib/phantom";
 import { getDefect } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
-import { listRecentVerifications, listVerificationQueue } from "@/lib/services/verifications";
+import { listRecentVerifications, listVerifiableChoices, listVerificationQueue } from "@/lib/services/verifications";
 import { first, type RawSearchParams } from "@/lib/search-params";
-import { cn, formatDateTime, formatTimestamp, humanize, percent } from "@/lib/utils";
-import { evidencePath } from "@/lib/media";
+import { cn, formatDateTime, formatTimestamp, percent } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Verification Workspace" };
+export const metadata = { title: "Repair Verification" };
+
+const OUTCOME_TONE: Record<VerificationOutcome, "emerald" | "rose" | "orange"> = {
+  visually_verified: "emerald",
+  unresolved: "rose",
+  human_review_required: "orange",
+};
 
 export default async function VerificationPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const sp = await searchParams;
-  const [queue, recent, { provider }] = await Promise.all([
+  const [queue, recent, choices, { settings, provider }] = await Promise.all([
     listVerificationQueue(),
     listRecentVerifications(10),
+    listVerifiableChoices(),
     getSettings(),
   ]);
   const selectedId = first(sp.defect) ?? queue[0]?.id ?? null;
   const selected = selectedId ? await getDefect(selectedId) : null;
   const d = selected?.defect ?? null;
-  const latest = selected?.verifications[0] ?? null;
-  const src = d?.inspection?.video ? `/api/media/${d.inspection.video.fileName}` : null;
-  const poster = d?.evidenceImage ? evidencePath(d.evidenceImage) : null;
+  const history = selected?.verifications ?? [];
+  const v = history.find((x) => x.id === first(sp.v)) ?? history[0] ?? null;
+  const isLatest = v !== null && v.id === history[0]?.id;
+  const canVerify = d ? VERIFIABLE_STATUSES.includes(d.status) && !(d.status === "requires_human_review" && history.length === 0) : false;
+  const safety = d ? isSafetyCritical(d) : false;
+  const before = v?.before ?? (d?.evidenceImage ? { fileName: d.evidenceImage, timestampSec: d.timestampSec } : null);
 
   return (
     <>
       <PageHeader
         eyebrow="AI repair verification"
-        title="Verification workspace"
-        description="Compare the original evidence with follow-up footage. Phantom decides whether the repair is complete, and you have the final word."
+        title="Before and after"
+        description="Select a defect, upload a follow-up video or photos of the repair, and compare it with the original evidence. Every result is saved with its evidence and recorded in the inspection journal."
       />
+      <VerificationDisclaimer className="mb-6" />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-        <Card className="xl:col-span-4">
-          <CardHeader title="Verification queue" description={`${queue.length} task${queue.length === 1 ? "" : "s"}: repair submitted, pending, or needing your decision`} />
-          {queue.length === 0 ? (
-            <EmptyState mood="happy" title="Nothing to verify." description="Items appear here when a contractor reports a repair complete." />
-          ) : (
-            <ul className="space-y-1 p-2">
-              {queue.map((q) => {
-                const active = q.id === selectedId;
-                return (
+        <div className="space-y-6 xl:col-span-4">
+          <Card>
+            <CardHeader title="Select a defect" />
+            <CardBody>
+              <DefectPicker choices={choices} selectedId={selectedId} />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Verification queue" description={`${queue.length} task${queue.length === 1 ? "" : "s"} submitted, pending, or awaiting a decision`} />
+            {queue.length === 0 ? (
+              <EmptyState mood="happy" title="Nothing to verify." description="Tasks appear here when a contractor submits a repair." />
+            ) : (
+              <ul className="space-y-1 p-2">
+                {queue.map((q) => (
                   <li key={q.id}>
                     <Link
                       href={`/verification?defect=${q.id}`}
-                      aria-current={active ? "true" : undefined}
-                      className={cn(
-                        "flex gap-3 rounded-xl p-2.5 transition-colors",
-                        active ? "bg-volt-500/10 ring-1 ring-volt-400/40" : "hover:bg-white/[0.04]",
-                      )}
+                      aria-current={q.id === selectedId ? "true" : undefined}
+                      className={cn("flex gap-3 rounded-xl p-2.5 transition-colors", q.id === selectedId ? "bg-volt-500/10 ring-1 ring-volt-400/40" : "hover:bg-white/[0.04]")}
                     >
                       <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-line">
                         {q.evidenceImage && <img src={evidencePath(q.evidenceImage)} alt="" loading="lazy" className="size-full object-cover" />}
@@ -70,98 +87,142 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-white">{q.title}</span>
                         <span className="block truncate text-xs text-slate-400">{q.contractor?.company ?? "Unassigned"} · @ {formatTimestamp(q.timestampSec)}</span>
-                        <span className="mt-1 flex flex-wrap gap-1"><StatusBadge status={q.status} /><SeverityBadge severity={q.severity} /></span>
+                        <span className="mt-1 flex flex-wrap gap-1">
+                          <StatusBadge status={q.status} />
+                          {isSafetyCritical(q) && <Badge tone="rose">Safety-critical</Badge>}
+                        </span>
                       </span>
                     </Link>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
 
         <div className="space-y-6 xl:col-span-8">
           {!d ? (
             <Card>
-              <EmptyState
-                mood="happy"
-                title="No repair selected."
-                description="When a contractor reports a fix, pick it from the queue to compare before and after."
-                action={<ButtonLink href="/coordinator" variant="secondary">Open the coordinator</ButtonLink>}
-              />
+              <EmptyState mood="happy" title="No defect selected." description="Choose a defect above, or open one from the queue." action={<ButtonLink href="/coordinator" variant="secondary">Open the coordinator</ButtonLink>} />
             </Card>
           ) : (
             <>
-              <Card glow={VERIFIABLE_STATUSES.includes(d.status)}>
+              {(provider.active === "demo" || v?.provider === "demo") && (
+                <DemoNotice what="verification results" sample={d.inspection?.isSample} />
+              )}
+              <Card glow={canVerify}>
                 <CardHeader
                   title={d.title}
-                  description={`${d.location || "No location"} · ${d.contractor ? `${d.contractor.company}` : "Unassigned"}`}
+                  description={`${d.location || "No location"} · ${d.contractor?.company ?? "Unassigned"} · ${d.description}`}
                   action={
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={d.status} />
+                      <SeverityBadge severity={d.severity} />
+                      {safety && <Badge tone="rose" dot>Safety-critical</Badge>}
                       <Link href={`/defects/${d.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-volt-300 hover:text-volt-200">
-                        Details <ArrowUpRight className="size-3.5" aria-hidden />
+                        Task <ArrowUpRight className="size-3.5" aria-hidden />
                       </Link>
                     </div>
                   }
                 />
-                <CardBody className="space-y-5">
-                  <BeforeAfter
-                    before={{ src, timestampSec: d.timestampSec, poster, capturedAt: d.createdAt }}
-                    after={latest ? { src: `/api/media/${latest.video.fileName}`, capturedAt: latest.createdAt, verdict: effectiveVerdict(latest) } : null}
+                <CardBody>
+                  <ComparisonViewer
+                    before={before}
+                    after={v?.frames ?? []}
+                    bestAfterIndex={v?.bestAfterIndex ?? 0}
+                    observations={v?.observations ?? []}
+                    beforeLabel={`Detected ${formatDateTime(d.detectedAt)} · @ ${formatTimestamp(d.timestampSec)}`}
+                    afterLabel={v ? `${v.sourceType === "video" ? "Video" : v.sourceType === "images" ? "Photos" : "Sample"} · ${formatDateTime(v.createdAt)}` : undefined}
                   />
-                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                    <PhantomCallout compact message={verdictMessage(latest ? effectiveVerdict(latest) : null, d.location, latest?.provider === "demo" && !latest.override)} />
-                    {VERIFIABLE_STATUSES.includes(d.status) ? (
-                      <div>
-                        <p className="mb-2 text-xs font-medium tracking-wide text-slate-300">Upload follow-up evidence</p>
-                        <VerifyForm defectId={d.id} location={d.location} isRealAI={provider.isRealAI} />
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-line bg-ink-900/50 p-4 text-sm text-slate-300">
-                        This task is <span className="font-medium text-white">{DEFECT_STATUS_LABEL[d.status]}</span>. Follow-up uploads open when the contractor submits the repair.
-                      </div>
-                    )}
-                  </div>
-                  {latest?.provider === "demo" && <DemoNotice what="verdict" />}
-                  {latest && (
-                    <div className="rounded-xl border border-line bg-ink-900/50 p-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">Latest verdict</span>
-                        <VerdictBadge verdict={effectiveVerdict(latest)} />
-                        {latest.override && <Badge tone="violet">Overridden</Badge>}
-                        <span className="text-xs text-slate-400">{percent(latest.confidence)} · {latest.provider === "demo" ? "Demo mode (simulated)" : latest.model}</span>
-                      </div>
-                      <p className="mt-2 text-sm text-slate-300">{latest.reasoning}</p>
-                      {latest.override && <p className="mt-1 text-xs text-slate-400">Override reason: {latest.override.reason}</p>}
-                      <div className="mt-3"><OverrideForm verificationId={latest.id} /></div>
-                    </div>
-                  )}
                 </CardBody>
               </Card>
+
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <Card>
+                  <CardHeader title={v ? "Verification result" : "No verification yet"} description={v && !isLatest ? "Earlier attempt" : undefined} />
+                  <CardBody>
+                    {v ? (
+                      <VerificationResult v={v} threshold={settings.confidenceThreshold} />
+                    ) : (
+                      <p className="text-sm text-slate-400">Upload follow-up evidence to compare it with the original.</p>
+                    )}
+                  </CardBody>
+                </Card>
+                <div className="space-y-6">
+                  <PhantomCallout
+                    compact
+                    message={outcomeMessage(v?.outcome ?? null, {
+                      isDemo: v?.provider === "demo" && !v.override,
+                      safetyCritical: v?.safetyCritical,
+                      pendingApproval: v?.requiresHumanApproval,
+                      location: d.location,
+                    })}
+                  />
+                  {v && isLatest && (d.status === "requires_human_review" || d.status === "visually_verified" || d.status === "unresolved") && (
+                    <Card glow={d.status === "requires_human_review"}>
+                      <CardHeader title={d.status === "requires_human_review" ? "Human decision required" : "Change the outcome"} icon={<ShieldCheck className="size-4" aria-hidden />} />
+                      <CardBody>
+                        <HumanDecision verificationId={v.id} aiVerdict={v.verdict} safetyCritical={v.safetyCritical} pending={d.status === "requires_human_review"} />
+                      </CardBody>
+                    </Card>
+                  )}
+                  {canVerify ? (
+                    <Card>
+                      <CardHeader title={history.length ? "Upload new follow-up evidence" : "Upload follow-up evidence"} description="Video or up to 8 photos of the repaired area" />
+                      <CardBody>
+                        <VerifyForm defectId={d.id} isRealAI={provider.isRealAI} sampleAvailable={Boolean(d.inspection?.isSample)} />
+                      </CardBody>
+                    </Card>
+                  ) : (
+                    <p className="rounded-xl border border-line bg-ink-900/50 p-4 text-sm text-slate-300">
+                      This task is <span className="font-medium text-white">{DEFECT_STATUS_LABEL[d.status]}</span>. Follow-up uploads open when the contractor submits the repair.{" "}
+                      <Link href={`/defects/${d.id}`} className="font-medium text-volt-300 hover:text-volt-200">Open the task</Link>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {history.length > 0 && (
+                <Card>
+                  <CardHeader title="Verification history" description="Every attempt is kept with its evidence" />
+                  <ul className="divide-y divide-line">
+                    {history.map((h, i) => (
+                      <li key={h.id}>
+                        <Link href={`/verification?defect=${d.id}&v=${h.id}`} aria-current={h.id === v?.id ? "true" : undefined} className={cn("flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]", h.id === v?.id && "bg-white/[0.03]")}>
+                          <span className="font-mono text-xs text-slate-500">#{history.length - i}</span>
+                          <Badge tone={OUTCOME_TONE[h.outcome]} dot>{OUTCOME_LABEL[h.outcome]}</Badge>
+                          {h.override && <Badge tone="violet">Human decision</Badge>}
+                          <span className="text-xs text-slate-400">{percent(h.confidence)} · {h.frames.length} image{h.frames.length === 1 ? "" : "s"} · {h.provider === "demo" ? "Demo mode" : h.model}</span>
+                          <span className="ml-auto text-xs text-slate-400">{formatDateTime(h.createdAt)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
             </>
           )}
         </div>
       </div>
 
       <Card className="mt-6">
-        <CardHeader title="Recent verdicts" description="Latest AI repair checks across all projects" />
+        <CardHeader title="Recent results" description="Latest repair verifications across all projects" />
         {recent.length === 0 ? (
           <CardBody><p className="text-sm text-slate-400">No verifications yet.</p></CardBody>
         ) : (
           <ul className="divide-y divide-line">
-            {recent.map(({ v, d: rd }) => (
-              <li key={v.id}>
-                <Link href={rd ? `/verification?defect=${rd.id}` : "/verification"} className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4">
+            {recent.map(({ v: r, d: rd }) => (
+              <li key={r.id}>
+                <Link href={rd ? `/verification?defect=${rd.id}&v=${r.id}` : "/verification"} className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4">
                   <span className="flex shrink-0 items-center gap-2">
-                    <VerdictBadge verdict={effectiveVerdict(v)} />
-                    {v.override && <Badge tone="violet">Overridden</Badge>}
+                    <Badge tone={OUTCOME_TONE[r.outcome]} dot>{OUTCOME_LABEL[r.outcome]}</Badge>
+                    {r.provider === "demo" && <Badge tone="amber">Demo</Badge>}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-white">{rd?.title ?? "Deleted defect"}</span>
-                    <span className="block truncate text-xs text-slate-400">{v.reasoning}</span>
+                    <span className="block truncate text-sm font-medium text-white">{rd?.title ?? "Deleted task"}</span>
+                    <span className="block truncate text-xs text-slate-400">{r.outcomeReasons[0]}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-slate-400 tabular-nums">{percent(v.confidence)} · {formatDateTime(v.createdAt)}</span>
+                  <span className="shrink-0 text-xs text-slate-400 tabular-nums">{percent(r.confidence)} · {formatDateTime(r.createdAt)}</span>
                 </Link>
               </li>
             ))}

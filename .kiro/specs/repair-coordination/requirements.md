@@ -4,7 +4,7 @@
 
 After an inspection, every detected defect becomes an actionable repair task. A rule-based repair coordinator recommends priorities, trades, contractors, due dates, and the next action, and flags overdue work. The coordinator only recommends. Nothing is assigned, sent, or committed without an explicit inspector action, and every important action is written to the audit journal.
 
-This spec supersedes the status workflow in `punch-list-coordination` (Requirement 3) and the verdict-to-status rules in `repair-verification` (Requirement 3).
+This spec supersedes the status workflow in `punch-list-coordination` (Requirement 3). Verification outcomes are defined in `repair-verification`.
 
 ## Glossary
 
@@ -50,7 +50,7 @@ This spec supersedes the status workflow in `punch-list-coordination` (Requireme
 
 3. THE SYSTEM SHALL set Verification pending only when follow-up evidence is uploaded, and Visually verified only from a verification verdict, an override, or an inspector decision on a task that requires human review.
 4. IF an inspector dismisses a task, or moves a task from Requires human review to Visually verified or Unresolved, without a reason THEN THE SYSTEM SHALL respond 400. The reason SHALL be saved as a task note and in the audit message.
-5. WHEN a verification returns `verified` at or above the threshold THE SYSTEM SHALL set Visually verified; `not_fixed` SHALL set Unresolved; anything else SHALL set Requires human review.
+5. WHEN a verification completes THE SYSTEM SHALL set the status from its outcome (see `repair-verification` Requirement 3): Visually verified, Unresolved, or Requires human review.
 6. IF a verification fails THEN THE SYSTEM SHALL restore the status the task had before Verification pending.
 
 ### Requirement 3: Inspector control

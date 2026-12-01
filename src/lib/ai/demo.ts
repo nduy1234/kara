@@ -93,16 +93,56 @@ export class DemoProvider implements AIProvider {
     };
   }
 
-  async verifyRepair({ after, defect }: VerifyInput): Promise<VerificationResult> {
+  /**
+   * Predictable demo outcomes [repair-verification 6]. Demo mode never looks at the images:
+   * 1. Fewer than 2 follow-up images → inconclusive (insufficient evidence).
+   * 2. Major severity, first attempt → not fixed.
+   * 3. Otherwise → verified (safety-critical repairs are then routed to human approval).
+   */
+  async verifyRepair({ defect, afterCount, attempt, sample }: VerifyInput): Promise<VerificationResult> {
     await sleep(900);
-    const r = rng(hash(defect.id + after.map((f) => f.timestampSec).join(",") + (after[0]?.data.subarray(0, 64).toString("hex") ?? "")))();
     const note = "Demo mode (simulated, not AI analysis):";
-    if (r < 0.7) {
-      return { verdict: "verified", confidence: Math.round((0.8 + r * 0.2) * 100) / 100, reasoning: `${note} sample verdict that the "${defect.title}" repair is complete.` };
+    const limitations = ["Demo mode did not look at the images. This result follows fixed demonstration rules."];
+    const lastIndex = Math.max(0, afterCount - 1);
+    if (afterCount < 2 && !sample) {
+      return {
+        verdict: "inconclusive",
+        confidence: 0.4,
+        reasoning: `${note} only ${afterCount} follow-up image was provided, so the demo rule treats the evidence as insufficient.`,
+        sameLocation: "unclear",
+        evidenceQuality: "poor",
+        bestAfterFrameIndex: 0,
+        observations: [{ afterFrameIndex: 0, finding: "Sample observation: the repaired area is not clearly framed.", kind: "unclear" }],
+        remainingDamage: [],
+        limitations,
+      };
     }
-    if (r < 0.88) {
-      return { verdict: "not_fixed", confidence: 0.78, reasoning: `${note} sample verdict that the "${defect.title}" condition is still present.` };
+    if (defect.severity === "major" && attempt === 1) {
+      return {
+        verdict: "not_fixed",
+        confidence: 0.82,
+        reasoning: `${note} on the first follow-up for a major defect, the demo rule reports that "${defect.title}" is still visible.`,
+        sameLocation: "yes",
+        evidenceQuality: "good",
+        bestAfterFrameIndex: Math.min(1, lastIndex),
+        observations: [
+          { afterFrameIndex: 0, finding: "Sample observation: part of the area has been worked on.", kind: "resolved" },
+          { afterFrameIndex: Math.min(1, lastIndex), finding: `Sample observation: the ${defect.title.toLowerCase()} condition is still visible.`, kind: "remaining_damage" },
+        ],
+        remainingDamage: [`${defect.title} (sample)`],
+        limitations,
+      };
     }
-    return { verdict: "inconclusive", confidence: 0.45, reasoning: `${note} sample verdict that the repaired area is not clearly visible.` };
+    return {
+      verdict: "verified",
+      confidence: 0.9,
+      reasoning: `${note} the demo rule reports that the "${defect.title}" condition no longer appears in the follow-up.`,
+      sameLocation: "yes",
+      evidenceQuality: "good",
+      bestAfterFrameIndex: lastIndex,
+      observations: [{ afterFrameIndex: lastIndex, finding: "Sample observation: the original defect is no longer visible.", kind: "resolved" }],
+      remainingDamage: [],
+      limitations,
+    };
   }
 }

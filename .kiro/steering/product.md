@@ -25,7 +25,7 @@ Primary user: the field inspector, on a phone at the site and a laptop afterward
 
 1. **Evidence first.** Every finding links to the moment in the video where it is visible. No finding without a timestamp.
 2. **The inspector decides.** AI and the coordinator propose; the inspector approves, edits, assigns, dismisses, or overrides, and every decision is recorded. Automation never assigns a contractor, sends a message, or makes a commitment on its own.
-3. **Honest confidence.** Show the AI's confidence. Hold back anything below the threshold.
+3. **Honest confidence.** Show the AI's confidence and limitations. Anything uncertain goes to a person. Visual verification is never a code, safety, or inspection certification.
 4. **Works on stage.** The full flow must run with no API key using Demo AI, clearly labeled.
 5. **Small and complete beats large and partial.** Finish the end-to-end flow before adding modules.
 

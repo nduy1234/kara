@@ -33,6 +33,17 @@ export const SAMPLE_ILLUSTRATION: Record<DefectCategory, string> = {
   incomplete_finishing: "samples/incomplete-finishing.svg",
 };
 
+/** Seeded "after repair" illustrations for Demo-mode sample follow-ups. */
+export const AFTER_ILLUSTRATION: Record<DefectCategory, string> = {
+  wall_crack: "samples/after-wall-crack.svg",
+  water_damage: "samples/after-water-damage.svg",
+  exposed_wiring: "samples/after-exposed-wiring.svg",
+  missing_materials: "samples/after-missing-materials.svg",
+  installation_issue: "samples/after-installation-issue.svg",
+  damaged_surface: "samples/after-damaged-surface.svg",
+  incomplete_finishing: "samples/after-incomplete-finishing.svg",
+};
+
 /**
  * Bring a stored database up to the current shape. Pure and idempotent, so it is
  * safe to run on every load.
@@ -43,7 +54,22 @@ export function migrate(input: unknown): Database {
   const sampleIds = new Set(db.inspections.filter((i) => i.isSample).map((i) => i.id));
 
   for (const i of db.inspections) i.frames ??= [];
-  for (const v of db.verifications) v.frames ??= [];
+  for (const v of db.verifications) {
+    v.frames ??= [];
+    v.sourceType ??= v.video ? "video" : "images";
+    v.before ??= null;
+    v.sameLocation ??= "unclear";
+    v.evidenceQuality ??= "partial";
+    v.bestAfterIndex ??= 0;
+    v.observations ??= [];
+    v.remainingDamage ??= [];
+    v.limitations ??= [];
+    v.safetyCritical ??= false;
+    v.requiresHumanApproval ??= false;
+    const verdict = v.override?.verdict ?? v.verdict;
+    v.outcome ??= verdict === "verified" ? "visually_verified" : verdict === "not_fixed" ? "unresolved" : "human_review_required";
+    v.outcomeReasons ??= ["Recorded before structured verification was introduced."];
+  }
   const load = openLoad(db.defects);
   const today = new Date().toISOString().slice(0, 10);
   for (const d of db.defects) {
@@ -64,6 +90,6 @@ export function migrate(input: unknown): Database {
   for (const e of db.audit) {
     if (e.actor === "Demo AI") e.actor = "Demo mode";
   }
-  db.version = 3;
+  db.version = 4;
   return db;
 }

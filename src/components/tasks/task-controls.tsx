@@ -10,6 +10,7 @@ import { api, jsonInit } from "@/lib/api-client";
 import { PRIORITY_LABEL } from "@/lib/domain/coordinator";
 import { DEFECT_STATUS_LABEL, nextStatuses, requiresReason } from "@/lib/domain/status";
 import { PRIORITIES, SEVERITIES, type Contractor, type Defect, type DefectStatus, type Priority } from "@/lib/domain/types";
+import { isSafetyCritical } from "@/lib/domain/verification";
 import { humanize } from "@/lib/utils";
 
 const ACTION_LABEL: Partial<Record<DefectStatus, string>> = {
@@ -32,6 +33,8 @@ export function TaskControls({ task, contractors, reviewMode = false }: { task: 
   const [recommendation, setRecommendation] = useState(task.recommendation);
   const [pending, setPending] = useState<DefectStatus | null>(null);
   const [reason, setReason] = useState("");
+  const [ack, setAck] = useState(false);
+  const safetyCritical = isSafetyCritical(task);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,8 +144,18 @@ export function TaskControls({ task, contractors, reviewMode = false }: { task: 
               <Field label={`Reason for "${DEFECT_STATUS_LABEL[pending]}"`} htmlFor="reason" hint="Saved as a task note and in the audit journal.">
                 <Textarea id="reason" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
               </Field>
+              {pending === "visually_verified" && safetyCritical && (
+                <label className="flex items-start gap-2 text-xs text-slate-300">
+                  <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 size-4 shrink-0 rounded border-line-strong accent-volt-500" />
+                  This is a safety-critical repair. I understand PhantomInspect does not certify code compliance or safety, and that this sign-off is my decision.
+                </label>
+              )}
               <div className="flex gap-2">
-                <Button size="sm" disabled={!reason.trim() || busy !== null} onClick={() => patch(pending, { status: pending, reason: reason.trim() }, `Moved to ${DEFECT_STATUS_LABEL[pending]}`)}>
+                <Button
+                  size="sm"
+                  disabled={!reason.trim() || busy !== null || (pending === "visually_verified" && safetyCritical && !ack)}
+                  onClick={() => patch(pending, { status: pending, reason: reason.trim(), acknowledgeSafety: ack }, `Moved to ${DEFECT_STATUS_LABEL[pending]}`)}
+                >
                   Confirm
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setPending(null)}>Cancel</Button>

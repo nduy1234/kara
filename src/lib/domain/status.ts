@@ -30,16 +30,6 @@ export function requiresReason(from: DefectStatus, to: DefectStatus): boolean {
 /** Statuses a verification upload may start from. */
 export const VERIFIABLE_STATUSES: readonly DefectStatus[] = ["repair_submitted", "verification_pending", "unresolved", "requires_human_review"];
 
-/**
- * Status after an AI verification [repair-verification 3]:
- * verified ≥ threshold → visually_verified; not_fixed → unresolved; anything else → requires_human_review.
- */
-export function statusAfterVerdict(verdict: Verdict, confidence: number, threshold: number): DefectStatus {
-  if (verdict === "verified" && confidence >= threshold) return "visually_verified";
-  if (verdict === "not_fixed") return "unresolved";
-  return "requires_human_review";
-}
-
 /** Status after an inspector override, which is final regardless of confidence. */
 export function statusAfterOverride(verdict: Verdict): DefectStatus {
   return verdict === "verified" ? "visually_verified" : verdict === "not_fixed" ? "unresolved" : "requires_human_review";

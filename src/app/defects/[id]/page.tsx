@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Clock, MapPin, ShieldCheck, Sparkles, Tag, Wrench } from "lucide-react";
 import { ActivityFeed } from "@/components/audit/activity";
 import { DefectEvidence } from "@/components/defects/defect-evidence";
-import { OverrideForm } from "@/components/defects/override-form";
 import { VerifyForm } from "@/components/defects/verify-form";
 import { DemoNotice } from "@/components/phantom/demo-notice";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
@@ -12,22 +11,24 @@ import { ReminderDraft } from "@/components/tasks/reminder-draft";
 import { StatusStepper } from "@/components/tasks/status-stepper";
 import { TaskControls } from "@/components/tasks/task-controls";
 import { TaskReview } from "@/components/tasks/task-review";
-import { Badge, PriorityBadge, SeverityBadge, StatusBadge, VerdictBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfidenceMeter } from "@/components/ui/confidence";
 import { PageHeader } from "@/components/ui/page-header";
-import { BeforeAfter } from "@/components/verification/before-after";
+import { ComparisonViewer } from "@/components/verification/comparison-viewer";
+import { HumanDecision } from "@/components/verification/human-decision";
+import { VerificationResult } from "@/components/verification/verification-result";
 import { nextAction, overdueDays, PRIORITY_LABEL, recommendPriority } from "@/lib/domain/coordinator";
 import { VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import { CATEGORY_LABEL, effectiveVerdict } from "@/lib/domain/types";
-import { evidencePath } from "@/lib/media";
+import { isSafetyCritical } from "@/lib/domain/verification";
 import { defectMessage } from "@/lib/phantom";
 import { listAudit } from "@/lib/services/audit";
 import { listContractors } from "@/lib/services/contractors";
 import { getDefect } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
-import { formatDate, formatDateTime, formatTimestamp, percent } from "@/lib/utils";
+import { formatDate, formatDateTime, formatTimestamp } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,6 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
   const today = new Date().toISOString().slice(0, 10);
   const video = task.inspection?.video;
   const src = video ? `/api/media/${video.fileName}` : null;
-  const poster = task.evidenceImage ? evidencePath(task.evidenceImage) : null;
   const latest = verifications[0] ?? null;
   const isDemo = task.inspection?.provider === "demo";
   const failed = verifications.filter((v) => effectiveVerdict(v) === "not_fixed").length;
@@ -70,6 +70,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
     isDemo: isDemo || latest?.provider === "demo",
   });
   const inReview = REVIEW_STATUSES.includes(task.status) && !(task.status === "requires_human_review" && latest);
+  const safety = isSafetyCritical(task);
   const steps = toSteps(task.recommendation || "No corrective action specified.");
   // Low-confidence detections are reviewed, not verified; human-review tasks are verifiable only after a repair check.
   const canVerify = VERIFIABLE_STATUSES.includes(task.status) && !(task.status === "requires_human_review" && verifications.length === 0);
@@ -110,6 +111,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
         {task.belowThreshold && <Badge tone="amber">Below confidence threshold</Badge>}
         {late && <Badge tone="rose" dot>{late} day{late === 1 ? "" : "s"} overdue</Badge>}
         {task.approvedAt && <Badge tone="emerald">Approved {formatDate(task.approvedAt)}</Badge>}
+        {safety && <Badge tone="rose" dot>Safety-critical: human sign-off required</Badge>}
       </div>
 
       <Card className="mb-6">
@@ -177,37 +179,22 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
             </Card>
           </div>
 
-          {verifications.length > 0 && (
+          {latest && (
             <Card>
-              <CardHeader title="Before and after" description="Original evidence next to the latest follow-up" />
-              <CardBody>
-                <BeforeAfter
-                  before={{ src, timestampSec: task.timestampSec, poster, capturedAt: task.createdAt }}
-                  after={latest ? { src: `/api/media/${latest.video.fileName}`, capturedAt: latest.createdAt, verdict: effectiveVerdict(latest) } : null}
+              <CardHeader
+                title="Repair verification"
+                description={`${verifications.length} attempt${verifications.length === 1 ? "" : "s"} · latest ${formatDateTime(latest.createdAt)}`}
+                action={<Link href={`/verification?defect=${task.id}`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Open workspace</Link>}
+              />
+              <CardBody className="space-y-6">
+                <ComparisonViewer
+                  before={latest.before ?? (task.evidenceImage ? { fileName: task.evidenceImage, timestampSec: task.timestampSec } : null)}
+                  after={latest.frames}
+                  bestAfterIndex={latest.bestAfterIndex}
+                  observations={latest.observations}
                 />
+                <VerificationResult v={latest} threshold={settings.confidenceThreshold} />
               </CardBody>
-            </Card>
-          )}
-
-          {verifications.length > 0 && (
-            <Card>
-              <CardHeader title="Repair verifications" />
-              <ul className="divide-y divide-line">
-                {verifications.map((v) => (
-                  <li key={v.id} className="space-y-2 px-5 py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <VerdictBadge verdict={effectiveVerdict(v)} />
-                      {v.override && <Badge tone="violet">Overridden</Badge>}
-                      <span className="text-xs text-slate-400">
-                        {formatDateTime(v.createdAt)} · {v.provider === "demo" ? "Demo mode (simulated)" : v.model} · {percent(v.confidence)} confidence
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-300">{v.reasoning}</p>
-                    {v.override && <p className="text-xs text-slate-400">Inspector override: {v.override.reason}</p>}
-                    <OverrideForm verificationId={v.id} />
-                  </li>
-                ))}
-              </ul>
             </Card>
           )}
 
@@ -256,11 +243,20 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
             </CardBody>
           </Card>
 
+          {latest && task.status === "requires_human_review" && (
+            <Card glow>
+              <CardHeader title="Human decision required" icon={<ShieldCheck className="size-4" aria-hidden />} />
+              <CardBody>
+                <HumanDecision verificationId={latest.id} aiVerdict={latest.verdict} safetyCritical={latest.safetyCritical} pending />
+              </CardBody>
+            </Card>
+          )}
+
           {canVerify && (
             <Card glow>
-              <CardHeader title="Verify repair" description="Upload a short follow-up clip of the repaired area" icon={<ShieldCheck className="size-4" aria-hidden />} />
+              <CardHeader title="Verify repair" description="Upload a follow-up video or photos of the repaired area" icon={<ShieldCheck className="size-4" aria-hidden />} />
               <CardBody>
-                <VerifyForm defectId={task.id} location={task.location} isRealAI={provider.isRealAI} />
+                <VerifyForm defectId={task.id} isRealAI={provider.isRealAI} sampleAvailable={Boolean(task.inspection?.isSample)} />
               </CardBody>
             </Card>
           )}

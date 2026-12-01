@@ -32,8 +32,8 @@ export class GeminiProvider implements AIProvider {
   async verifyRepair(input: VerifyInput): Promise<VerificationResult> {
     const parts: Part[] = [{ text: verificationPrompt(input.defect, Boolean(input.before), input.after.length) }];
     if (input.before) parts.push({ text: "BEFORE" }, image(input.before));
-    input.after.forEach((f, i) => parts.push({ text: `AFTER ${i + 1} at ${f.timestampSec.toFixed(1)}s` }, image(f)));
-    return validateVerification(await this.generate(parts));
+    input.after.forEach((f, i) => parts.push({ text: `AFTER ${i}` }, image(f)));
+    return validateVerification(await this.generate(parts), input.after.length);
   }
 
   private async generate(parts: Part[]): Promise<unknown> {

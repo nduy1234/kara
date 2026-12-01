@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ddd7cb"/><stop offset="1" stop-color="#c2bbad"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<rect x="270" y="120" width="100" height="140" rx="8" fill="#f3efe7" stroke="#8f8676" stroke-width="3"/><rect x="292" y="150" width="56" height="34" rx="6" fill="#e5dfd3" stroke="#b4ab9b"/><rect x="292" y="196" width="56" height="34" rx="6" fill="#e5dfd3" stroke="#b4ab9b"/><circle cx="320" cy="140" r="3" fill="#8f8676"/><circle cx="320" cy="240" r="3" fill="#8f8676"/>
+<rect x="12" y="12" width="262" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#34d399" letter-spacing="1">SAMPLE ILLUSTRATION · AFTER</text>
+<rect x="12" y="322" width="179.4" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Cover plate installed</text>
+</svg>

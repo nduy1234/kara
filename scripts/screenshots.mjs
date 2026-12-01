@@ -110,13 +110,48 @@ if (await firstSuggestion.count()) {
   errors.push("Coordinator showed no suggested assignments");
 }
 
+// Verify d0 with a follow-up video through the UI.
+const postVerification = (page) => page.waitForResponse((r) => /\/verifications$/.test(r.url()) && r.request().method() === "POST", { timeout: 120000 });
 await desktop.goto(`${BASE}/verification?defect=${d0.id}`, { waitUntil: "networkidle" });
 await desktop.locator(`#follow-up-${d0.id}`).setInputFiles(process.env.FOLLOWUP ?? "follow.webm");
-await desktop.getByRole("button", { name: /Run demo verification|Verify repair with Phantom/ }).click();
-await desktop.getByText(/Latest verdict/).waitFor({ timeout: 120000 });
+await desktop.getByRole("button", { name: /Run demo verification|Compare and verify/ }).click({ timeout: 60000 });
+let res = await postVerification(desktop);
+if (res.status() !== 201) errors.push(`Video verification returned ${res.status()}`);
+await desktop.waitForLoadState("networkidle");
 const v = (await api(`/api/defects/${d0.id}`)).verifications[0];
-console.log(`follow-up frames extracted in browser: ${v?.frames.length ?? 0}`);
-if (!v || v.frames.length < 1) errors.push("Follow-up verification did not store frames");
+console.log(`follow-up frames extracted in browser: ${v?.frames.length ?? 0}; outcome: ${v?.outcome}`);
+if (!v || v.frames.length < 2) errors.push("Follow-up verification did not store frames");
+await desktop.goto(`${BASE}/verification?defect=${d0.id}`, { waitUntil: "networkidle" });
+await desktop.screenshot({ path: `${OUT}/08-verification-result.png`, fullPage: true });
+await desktop.getByRole("tab", { name: "Slider" }).click();
+await desktop.screenshot({ path: `${OUT}/08b-verification-slider.png` });
+await desktop.getByRole("tab", { name: "Highlight changes" }).click();
+await desktop.getByText(/% of the image changed/).waitFor({ timeout: 15000 }).catch(() => errors.push("Change heatmap did not compute"));
+await desktop.screenshot({ path: `${OUT}/08c-verification-changes.png` });
+
+// Verify d1 with photos through the UI.
+if (d1) {
+  await desktop.goto(`${BASE}/verification?defect=${d1.id}`, { waitUntil: "networkidle" });
+  await desktop.getByRole("tab", { name: "Photos" }).click();
+  await desktop.locator(`#follow-up-${d1.id}`).setInputFiles(["photo1.png", "photo2.png"]);
+  await desktop.getByText(/2 follow-up images/).waitFor({ timeout: 15000 });
+  await desktop.getByRole("button", { name: /Run demo verification|Compare and verify/ }).click();
+  res = await postVerification(desktop);
+  if (res.status() !== 201) errors.push(`Photo verification returned ${res.status()}`);
+  const pv = (await api(`/api/defects/${d1.id}`)).verifications[0];
+  if (!pv || pv.sourceType !== "images" || pv.frames.length !== 2) errors.push("Photo verification did not store 2 images");
+}
+
+// Seeded sample evidence on a sample task (Demo mode).
+const sampleTask = (await api("/api/defects")).find((d) => d.title === "Hairline crack at drywall tape joint" && d.status === "repair_submitted");
+if (sampleTask) {
+  await desktop.goto(`${BASE}/verification?defect=${sampleTask.id}`, { waitUntil: "networkidle" });
+  await desktop.getByRole("button", { name: "Use seeded sample evidence" }).click();
+  res = await postVerification(desktop);
+  if (res.status() !== 201) errors.push(`Sample verification returned ${res.status()}`);
+  await desktop.goto(`${BASE}/verification?defect=${sampleTask.id}`, { waitUntil: "networkidle" });
+  await desktop.screenshot({ path: `${OUT}/08d-verification-sample.png`, fullPage: true });
+}
 
 const shots = [
   ["01-dashboard", "/"],
@@ -128,7 +163,6 @@ const shots = [
   ["05-evidence-gallery", "/defects"],
   ["06-punch-list", "/punch-list"],
   ["07-verification-workspace", `/verification?defect=${d1 ? d1.id : d0.id}`],
-  ["08-verification-before-after", `/verification?defect=${d0.id}`],
   ["09-audit-journal", "/audit"],
   ["10-contractors", "/contractors"],
   ["11-settings", "/settings"],

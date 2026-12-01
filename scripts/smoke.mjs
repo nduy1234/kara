@@ -142,16 +142,65 @@ check((await patch(defectId, { status: "repair_submitted" })).status === 200, "m
 check((await patch(defectId, { status: "verification_pending" })).status === 409, "Verification pending is only set by an upload");
 
 check((await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: upload({ durationSec: 20 }, { frames: [] }) })).status === 400, "verification requires follow-up frames");
-const verification = await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: upload({ durationSec: 20 }, { frames: [2, 6, 10, 14] }) });
-check(verification.status === 201 && ["verified", "not_fixed", "inconclusive"].includes(verification.body.data.verdict), "verification returns a verdict [repair-verification 2.2]");
-check(verification.body.data.frames?.length === 4 && verification.body.data.provider === "demo" && /Demo mode/.test(verification.body.data.reasoning), "demo verdict stores frames and is labeled");
-const afterVerify = (await json(`/api/defects/${defectId}`)).body.data.defect.status;
-const expected = { verified: ["visually_verified", "requires_human_review"], not_fixed: ["unresolved"], inconclusive: ["requires_human_review"] }[verification.body.data.verdict];
-check(expected.includes(afterVerify), `verdict maps to ${afterVerify} [repair-verification 3]`);
+const vForm = upload({ durationSec: 20, source: "video" }, { frames: [2, 6, 10, 14] });
+const verification = await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: vForm });
+const V = verification.body.data;
+check(verification.status === 201 && ["visually_verified", "unresolved", "human_review_required"].includes(V.outcome), `video verification returns one of three outcomes (${V.outcome}) [repair-verification 3]`);
+check(V.frames.length === 4 && V.before?.fileName === taskA.evidenceImage && V.sourceType === "video" && V.video, "original evidence and follow-up frames are saved with the result [repair-verification 1.6]");
+check(V.provider === "demo" && /Demo mode/.test(V.reasoning) && V.limitations.some((l) => /Demo mode/.test(l)), "demo comparison is labeled as simulated [repair-verification 6]");
+check(Array.isArray(V.observations) && V.outcomeReasons.length > 0 && typeof V.safetyCritical === "boolean" && ["yes", "no", "unclear"].includes(V.sameLocation), "result includes observations, reasons, safety flag, and location consistency [repair-verification 2]");
+const statusFor = { visually_verified: "visually_verified", unresolved: "unresolved", human_review_required: "requires_human_review" };
+check((await json(`/api/defects/${defectId}`)).body.data.defect.status === statusFor[V.outcome], "task status follows the outcome [repair-verification 3.4]");
+check(!(V.safetyCritical && V.outcome === "visually_verified"), "safety-critical repairs are never auto-verified [repair-verification 4.3]");
 
-const override = await json(`/api/verifications/${verification.body.data.id}/override`, json2("POST", { verdict: "verified", reason: "Confirmed on site" }));
-check(override.status === 200, "inspector can override verdict [repair-verification 4.2]");
-check((await json(`/api/defects/${defectId}`)).body.data.defect.status === "visually_verified", "override to verified sets Visually verified");
+const override = await json(`/api/verifications/${V.id}/override`, json2("POST", { verdict: "verified", reason: "Confirmed on site", acknowledgeSafety: true }));
+check(override.status === 200, "inspector can decide the outcome [repair-verification 4.2]");
+check((await json(`/api/defects/${defectId}`)).body.data.defect.status === "visually_verified", "inspector decision to verify sets Visually verified");
+
+// Predictable Demo outcomes on seeded sample tasks [repair-verification 6].
+const all = (await json("/api/defects?all=1")).body.data;
+const crack = all.find((d) => d.title === "Hairline crack at drywall tape joint");
+const wiring = all.find((d) => d.title === "Exposed wiring at receptacle with no cover plate");
+const sampleForm = () => { const f = new FormData(); f.set("source", "sample"); return f; };
+const r1 = await json(`/api/defects/${crack.id}/verifications`, { method: "POST", body: sampleForm() });
+check(r1.status === 201 && r1.body.data.outcome === "visually_verified" && r1.body.data.sourceType === "sample" && r1.body.data.frames[0].fileName.startsWith("samples/after-"), "demo rule: minor repair with sample evidence → Visually verified");
+const r2 = await json(`/api/defects/${wiring.id}/verifications`, { method: "POST", body: sampleForm() });
+check(r2.body.data?.outcome === "unresolved" && r2.body.data.remainingDamage.length > 0, "demo rule: major repair, first attempt → Unresolved with remaining damage");
+check((await patch(wiring.id, { status: "repair_submitted" })).status === 200, "unresolved repair can be resubmitted");
+const r3 = await json(`/api/defects/${wiring.id}/verifications`, { method: "POST", body: sampleForm() });
+check(r3.body.data?.outcome === "human_review_required" && r3.body.data.requiresHumanApproval && r3.body.data.safetyCritical, "demo rule: safety-critical repair that looks fixed → Human review required [repair-verification 4.3]");
+check((await json(`/api/verifications/${r3.body.data.id}/override`, json2("POST", { verdict: "verified", reason: "Electrician confirmed" }))).status === 400, "approving a safety-critical repair needs explicit acknowledgment [repair-verification 4.4]");
+check((await json(`/api/verifications/${r2.body.data.id}/override`, json2("POST", { verdict: "verified", reason: "old", acknowledgeSafety: true }))).status === 409, "only the latest verification can be decided");
+const approved = await json(`/api/verifications/${r3.body.data.id}/override`, json2("POST", { verdict: "verified", reason: "Electrician confirmed", acknowledgeSafety: true }));
+check(approved.status === 200 && (await json(`/api/defects/${wiring.id}`)).body.data.defect.status === "visually_verified", "human approval sets Visually verified");
+// Manual verification of a safety-critical task also needs the acknowledgment.
+const criticalTask = (await json("/api/defects")).body.data.find((d) => d.status === "awaiting_review" && d.severity === "critical");
+if (criticalTask) {
+  await patch(criticalTask.id, { status: "requires_human_review" });
+  check((await patch(criticalTask.id, { status: "visually_verified", reason: "Checked in person" })).status === 400, "manual sign-off of a safety-critical task needs acknowledgment");
+  check((await patch(criticalTask.id, { status: "visually_verified", reason: "Checked in person", acknowledgeSafety: true })).status === 200, "manual sign-off with acknowledgment succeeds");
+} else {
+  check(true, "no critical task awaiting review for the manual sign-off check (skipped)");
+}
+
+// Photos: one image is insufficient evidence.
+const photoTask = (await json("/api/defects")).body.data.find((d) => d.status === "assigned" && !d.title.includes("guardrail"));
+if (photoTask) {
+  await patch(photoTask.id, { status: "repair_submitted" });
+  const pf = new FormData();
+  pf.set("source", "images");
+  pf.append("frame:0", jpeg(3), "photo.jpg");
+  const r4 = await json(`/api/defects/${photoTask.id}/verifications`, { method: "POST", body: pf });
+  check(r4.status === 201 && r4.body.data.sourceType === "images" && r4.body.data.video === null && r4.body.data.outcome === "human_review_required", "demo rule: a single photo → Human review required [repair-verification 1.2]");
+} else {
+  check(false, "found an assigned task for the photo check");
+}
+check((await json(`/api/defects/${taskB.id}/verifications`, { method: "POST", body: sampleForm() })).status === 409, "verification is refused for a task that has not been submitted");
+const nonSample = (await json("/api/defects?status=repair_submitted")).body.data.find((d) => !d.inspection?.isSample);
+if (nonSample) check((await json(`/api/defects/${nonSample.id}/verifications`, { method: "POST", body: sampleForm() })).status === 400, "sample evidence is refused for real inspections");
+
+const vAudit = (await json("/api/audit")).body.data.filter((e) => e.action.startsWith("verification."));
+check(vAudit.some((e) => e.action === "verification.completed" && /Visually verified|Unresolved|Human review required/.test(e.message)) && vAudit.some((e) => e.action === "verification.approved"), "results and approvals are recorded in the journal [repair-verification 1.7]");
 
 // Unassigning sends work back to review.
 if (suggestionTarget) {
@@ -163,12 +212,12 @@ if (suggestionTarget) {
 const human = (await json("/api/defects?status=requires_human_review")).body.data.find((d) => ![taskA.id, taskB.id, taskC.id].includes(d.id));
 if (human) {
   check((await patch(human.id, { status: "visually_verified" })).status === 400, "human-review decisions require a reason");
-  check((await patch(human.id, { status: "visually_verified", reason: "Checked in person" })).status === 200, "inspector can visually verify a task that requires human review");
+  check((await patch(human.id, { status: "visually_verified", reason: "Checked in person", acknowledgeSafety: true })).status === 200, "inspector can visually verify a task that requires human review");
 }
 
 const audit = await json("/api/audit");
 const actions = new Set(audit.body.data.map((e) => e.action));
-for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.detected", "task.created", "task.approved", "task.note_added", "coordinator.suggestion_applied", "defect.updated", "verification.started", "verification.completed", "verification.overridden"]) {
+for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.detected", "task.created", "task.approved", "task.note_added", "coordinator.suggestion_applied", "defect.updated", "verification.started", "verification.completed", "verification.approved"]) {
   check(actions.has(a), `audit journal records ${a} [audit-journal-history 1.1]`);
 }
 

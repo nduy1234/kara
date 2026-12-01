@@ -20,8 +20,14 @@ export interface VerifyInput {
   defect: Defect;
   /** The original evidence frame, when available. */
   before: FrameData | null;
-  /** Frames from the follow-up video. */
+  /** Follow-up evidence frames (from a video or uploaded images). Empty for seeded sample evidence. */
   after: FrameData[];
+  /** Number of follow-up frames, including seeded sample evidence that has no bytes. */
+  afterCount: number;
+  /** 1 for the first verification of this task, 2 for the second, … */
+  attempt: number;
+  /** True when the follow-up is seeded sample evidence (Demo mode only). */
+  sample: boolean;
 }
 
 /**

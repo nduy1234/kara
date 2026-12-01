@@ -52,6 +52,7 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 - Never add code that sends email, SMS, chat, webhooks, or any external message. Reminders are drafts the user copies or opens in their own mail client.
 - Never assign a contractor, set a due date, or change priority on the user's behalf. Bulk changes go through `POST /api/coordinator/apply` with explicit IDs after a confirmation screen.
 - Every important action writes an audit event in the same mutation.
+- Never present a verification result as a certification of code compliance or safety. Safety-critical sign-off requires the user's explicit acknowledgment (`acknowledgeSafety`).
 
 ## Accepted gaps (hackathon)
 

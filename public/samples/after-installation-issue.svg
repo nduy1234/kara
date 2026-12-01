@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ddd7cb"/><stop offset="1" stop-color="#c2bbad"/></linearGradient></defs>
+<rect width="640" height="360" fill="url(#w)"/>
+<rect y="300" width="640" height="60" fill="#8a7d6b"/>
+<rect y="296" width="640" height="6" fill="#efe9dd"/>
+<rect x="0" y="0" width="640" height="300" fill="#c7c0b2"/><circle cx="320" cy="150" r="54" fill="#b91c1c" opacity="0.85"/><circle cx="320" cy="150" r="30" fill="#9ca3af" stroke="#6b7280" stroke-width="5"/><path d="M0 150 H290 M350 150 H640" stroke="#9ca3af" stroke-width="24"/><rect x="380" y="90" width="110" height="26" rx="4" fill="#fde68a"/><text x="390" y="108" font-family="Arial" font-size="12" fill="#7c2d12">FIRESTOP LABEL</text>
+<rect x="12" y="12" width="262" height="26" rx="6" fill="#05080f" opacity="0.85"/>
+<text x="24" y="30" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#34d399" letter-spacing="1">SAMPLE ILLUSTRATION · AFTER</text>
+<rect x="12" y="322" width="290.40000000000003" height="26" rx="6" fill="#05080f" opacity="0.8"/>
+<text x="24" y="340" font-family="Arial, sans-serif" font-size="13" fill="#e2e8f0">Firestop sealant applied and labeled</text>
+</svg>
