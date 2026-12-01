@@ -1,25 +1,47 @@
 import { notFound } from "next/navigation";
+import { ClipboardList, Film } from "lucide-react";
+import { ActivityFeed } from "@/components/audit/activity";
+import { AnalysisWatcher } from "@/components/inspections/analysis-watcher";
 import { AnalyzeButton } from "@/components/inspections/analyze-button";
-import { EvidencePlayer } from "@/components/inspections/evidence-player";
-import { InspectionStatusBadge, SeverityBadge } from "@/components/ui/badge";
+import { EvidenceCapturer } from "@/components/inspections/evidence-capturer";
+import { InspectionWorkspace } from "@/components/inspections/inspection-workspace";
+import { PhantomCallout } from "@/components/phantom/phantom-callout";
+import { Badge, InspectionStatusBadge, SeverityBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { SEVERITIES } from "@/lib/domain/types";
+import { inspectionMessage } from "@/lib/phantom";
 import { listAudit } from "@/lib/services/audit";
 import { getInspection } from "@/lib/services/inspections";
 import { getSettings } from "@/lib/services/settings";
-import { formatBytes, formatDateTime, formatTimestamp, humanize } from "@/lib/utils";
+import { formatBytes, formatDateTime, formatTimestamp } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function InspectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, { settings }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ entityId: id })]);
+  const [result, { settings, provider }, audit] = await Promise.all([getInspection(id), getSettings(), listAudit({ entityId: id })]);
   if (!result) notFound();
   const { inspection, defects, project } = result;
+  const threshold = settings.confidenceThreshold;
   const src = inspection.video ? `/api/media/${inspection.video.fileName}` : null;
-  const counted = defects.filter((d) => d.status !== "dismissed" && d.confidence >= settings.confidenceThreshold);
+  const findings = defects.map((d) => ({
+    id: d.id,
+    title: d.title,
+    description: d.description,
+    severity: d.severity,
+    status: d.status,
+    category: d.category,
+    location: d.location,
+    timestampSec: d.timestampSec,
+    confidence: d.confidence,
+    belowThreshold: d.confidence < threshold,
+    evidenceImage: d.evidenceImage ?? null,
+  }));
+  const actionable = findings.filter((f) => f.status !== "dismissed" && !f.belowThreshold);
+  const message = inspectionMessage(inspection, findings.filter((f) => f.status !== "dismissed"));
+  const captureTargets = findings.filter((f) => !f.evidenceImage).map((f) => ({ id: f.id, timestampSec: f.timestampSec }));
 
   return (
     <>
@@ -29,79 +51,90 @@ export default async function InspectionDetailPage({ params }: { params: Promise
         description={`${inspection.location || "No location"} · Uploaded ${formatDateTime(inspection.createdAt)} by ${inspection.inspector}`}
         actions={
           <>
-            <ButtonLink href="/inspections" variant="secondary">All inspections</ButtonLink>
-            <ButtonLink href="/punch-list">Open punch list</ButtonLink>
+            <ButtonLink href="/inspections" variant="secondary">
+              <Film className="size-4" aria-hidden /> All inspections
+            </ButtonLink>
+            {inspection.status === "completed" && inspection.video && (
+              <AnalyzeButton inspectionId={inspection.id} label="Re-run analysis" variant="secondary" />
+            )}
+            <ButtonLink href={project ? `/punch-list?projectId=${project.id}` : "/punch-list"}>
+              <ClipboardList className="size-4" aria-hidden /> Punch list
+            </ButtonLink>
           </>
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+      <div className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-300">
         <InspectionStatusBadge status={inspection.status} />
-        {inspection.provider && <span>Analyzed by {inspection.provider === "demo" ? "Demo AI" : `Gemini (${inspection.model})`}</span>}
+        {inspection.provider && <Badge tone="volt">{inspection.provider === "demo" ? "Demo AI" : `Gemini · ${inspection.model}`}</Badge>}
         {inspection.video && (
-          <span>
+          <Badge>
             {formatBytes(inspection.video.sizeBytes)}
             {inspection.video.durationSec ? ` · ${formatTimestamp(inspection.video.durationSec)}` : ""}
-          </span>
+          </Badge>
+        )}
+        {src && inspection.status === "completed" && captureTargets.length > 0 && (
+          <EvidenceCapturer inspectionId={inspection.id} src={src} targets={captureTargets} />
         )}
       </div>
 
-      {inspection.status === "failed" && (
-        <Card className="mb-6 border-red-200">
-          <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-red-700">Analysis failed: {inspection.error}</p>
-            <AnalyzeButton inspectionId={inspection.id} label="Retry analysis" />
-          </CardBody>
-        </Card>
-      )}
-      {inspection.status === "uploaded" && (
-        <Card className="mb-6">
-          <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-600">This video has not been analyzed yet.</p>
-            <AnalyzeButton inspectionId={inspection.id} />
-          </CardBody>
-        </Card>
-      )}
-      {inspection.status === "analyzing" && (
-        <Card className="mb-6">
+      <div className="grid gap-6 lg:grid-cols-3">
+        <PhantomCallout message={message} className="lg:col-span-2" />
+        <Card>
           <CardBody>
-            <p className="text-sm text-slate-600">AI analysis is running. Refresh in a moment to see results.</p>
+            <p className="text-xs font-medium tracking-wide text-slate-400 uppercase">Punch list impact</p>
+            <p className="mt-2 font-display text-3xl font-semibold text-white tabular-nums">{actionable.length}</p>
+            <p className="text-xs text-slate-400">actionable findings at ≥ {Math.round(threshold * 100)}% confidence</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {SEVERITIES.map((s) => (
+                <span key={s} className="flex items-center gap-1.5 text-sm text-slate-300">
+                  <SeverityBadge severity={s} />
+                  <span className="tabular-nums">{actionable.filter((d) => d.severity === s).length}</span>
+                </span>
+              ))}
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+
+      {inspection.status === "analyzing" && (
+        <Card className="mt-6" glow>
+          <CardHeader title="Processing" description="Phantom is analyzing this walkthrough" />
+          <CardBody>
+            <AnalysisWatcher inspectionId={inspection.id} />
+          </CardBody>
+        </Card>
+      )}
+      {(inspection.status === "uploaded" || inspection.status === "failed") && (
+        <Card className="mt-6">
+          <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-300">
+              {inspection.status === "failed" ? `Analysis failed: ${inspection.error}` : "This video has not been analyzed yet."}
+            </p>
+            <AnalyzeButton inspectionId={inspection.id} label={inspection.status === "failed" ? "Retry analysis" : "Run AI analysis"} />
           </CardBody>
         </Card>
       )}
 
-      <Card>
-        <CardHeader title="Video evidence" description="Click a timestamp to jump to the frame where the defect is visible." />
+      <Card className="mt-6">
+        <CardHeader title="AI findings" description="Click a thumbnail or a timeline marker to jump to the evidence frame." />
         <CardBody>
-          <EvidencePlayer src={src} defects={defects} threshold={settings.confidenceThreshold} />
+          <InspectionWorkspace src={src} durationSec={inspection.video?.durationSec ?? null} findings={findings} threshold={threshold} />
         </CardBody>
       </Card>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="AI summary" />
+          <CardHeader title="AI summary" description={provider.active === "demo" && inspection.provider === "demo" ? "Generated by Demo AI" : undefined} />
           <CardBody>
-            <p className="text-sm leading-6 text-slate-700">{inspection.summary ?? "No summary yet."}</p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              {SEVERITIES.map((s) => (
-                <div key={s} className="flex items-center gap-2 text-sm text-slate-600">
-                  <SeverityBadge severity={s} />
-                  {counted.filter((d) => d.severity === s).length}
-                </div>
-              ))}
-            </div>
+            <p className="text-sm leading-6 text-slate-300">{inspection.summary ?? "No summary yet."}</p>
           </CardBody>
         </Card>
         <Card>
           <CardHeader title="Inspection journal" />
-          <ul className="divide-y divide-slate-100">
-            {audit.map((e) => (
-              <li key={e.id} className="px-5 py-3">
-                <p className="text-sm text-slate-800">{e.message}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{formatDateTime(e.at)} · {e.actor} · {humanize(e.action.split(".")[1] ?? e.action)}</p>
-              </li>
-            ))}
-          </ul>
+          <CardBody>
+            {audit.length ? <ActivityFeed events={audit} /> : <p className="text-sm text-slate-400">No events yet.</p>}
+          </CardBody>
         </Card>
       </div>
     </>

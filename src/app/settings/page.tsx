@@ -1,5 +1,7 @@
-import { CircleCheck, CircleAlert } from "lucide-react";
+import { KeyRound } from "lucide-react";
+import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { SettingsForm } from "@/components/settings/settings-form";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSettings } from "@/lib/services/settings";
@@ -9,36 +11,37 @@ export const metadata = { title: "Settings & AI" };
 
 export default async function SettingsPage() {
   const { settings, provider } = await getSettings();
+  const live = provider.active === "gemini" && provider.apiKeyConfigured;
   return (
     <>
-      <PageHeader eyebrow="Settings & AI Configuration" title="Settings" description="Choose the AI engine and tune how strict inspections and verifications are." />
+      <PageHeader eyebrow="Settings & AI configuration" title="Settings" description="Choose the AI engine and tune how strict inspections and verifications are." />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="AI configuration" />
           <CardBody><SettingsForm settings={settings} /></CardBody>
         </Card>
-        <Card className="h-fit">
-          <CardHeader title="Provider status" />
-          <CardBody className="space-y-3 text-sm">
-            <div className="flex items-center gap-2">
-              {provider.active === "gemini" && provider.apiKeyConfigured ? (
-                <CircleCheck className="size-4 text-emerald-600" aria-hidden />
-              ) : (
-                <CircleAlert className="size-4 text-amber-600" aria-hidden />
-              )}
-              <span className="font-medium text-slate-900">
-                Active: {provider.active === "gemini" ? `Gemini (${provider.model})` : "Demo AI"}
-              </span>
-            </div>
-            <p className="text-slate-600">{provider.reason}</p>
-            <p className="text-slate-600">
-              API key: <span className="font-medium">{provider.apiKeyConfigured ? "configured on server" : "not configured"}</span>
-            </p>
-            <p className="text-xs text-slate-500">
-              Set <code className="rounded bg-slate-100 px-1">GEMINI_API_KEY</code> in <code className="rounded bg-slate-100 px-1">.env.local</code> and restart the server. Keys are never shown or sent to the browser.
-            </p>
-          </CardBody>
-        </Card>
+        <div className="space-y-6">
+          <PhantomCallout
+            compact
+            message={{
+              mood: live ? "happy" : "idle",
+              title: live ? `Running on Gemini (${provider.model}).` : provider.active === "gemini" ? "Gemini selected, but no key." : "Running in Demo mode.",
+              body: provider.reason,
+              steps: [],
+            }}
+          />
+          <Card>
+            <CardHeader title="Provider status" icon={<KeyRound className="size-4" aria-hidden />} />
+            <CardBody className="space-y-3 text-sm">
+              <div className="flex items-center justify-between"><span className="text-slate-400">Active engine</span><Badge tone={live ? "emerald" : "amber"} dot>{provider.active === "gemini" ? "Gemini" : "Demo AI"}</Badge></div>
+              <div className="flex items-center justify-between"><span className="text-slate-400">Model</span><span className="font-mono text-xs text-white">{provider.model}</span></div>
+              <div className="flex items-center justify-between"><span className="text-slate-400">API key</span><span className="text-white">{provider.apiKeyConfigured ? "Configured on server" : "Not configured"}</span></div>
+              <p className="border-t border-line pt-3 text-xs text-slate-400">
+                Set <code className="rounded bg-white/5 px-1 text-slate-200">GEMINI_API_KEY</code> in <code className="rounded bg-white/5 px-1 text-slate-200">.env.local</code> and restart. Keys are never shown or sent to the browser.
+              </p>
+            </CardBody>
+          </Card>
+        </div>
       </div>
     </>
   );

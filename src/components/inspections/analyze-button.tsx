@@ -4,21 +4,29 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FormError } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api-client";
 
-export function AnalyzeButton({ inspectionId, label = "Run AI analysis" }: { inspectionId: string; label?: string }) {
+export function AnalyzeButton({
+  inspectionId,
+  label = "Run AI analysis",
+  variant = "primary",
+}: {
+  inspectionId: string;
+  label?: string;
+  variant?: "primary" | "secondary";
+}) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function run() {
     setBusy(true);
-    setError(null);
     try {
       await api(`/api/inspections/${inspectionId}/analyze`, { method: "POST" });
+      toast({ kind: "success", title: "Analysis complete", body: "Phantom refreshed the findings." });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Analysis failed.");
+      toast({ kind: "error", title: "Analysis failed", body: err instanceof Error ? err.message : "Unknown error." });
     } finally {
       setBusy(false);
       router.refresh();
@@ -26,12 +34,9 @@ export function AnalyzeButton({ inspectionId, label = "Run AI analysis" }: { ins
   }
 
   return (
-    <div className="space-y-2">
-      <Button onClick={run} disabled={busy}>
-        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
-        {busy ? "Analyzing…" : label}
-      </Button>
-      <FormError message={error} />
-    </div>
+    <Button onClick={run} disabled={busy} variant={variant}>
+      {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+      {busy ? "Phantom is inspecting…" : label}
+    </Button>
   );
 }

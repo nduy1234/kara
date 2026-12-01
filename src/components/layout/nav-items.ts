@@ -10,19 +10,37 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+export type NavCountKey = "openDefects" | "awaitingVerification";
+
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  count?: NavCountKey;
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Executive Dashboard", icon: LayoutDashboard },
-  { href: "/inspections", label: "AI Video Inspection", icon: ScanSearch },
-  { href: "/defects", label: "Defects & Evidence", icon: TriangleAlert },
-  { href: "/punch-list", label: "Punch List", icon: ClipboardList },
-  { href: "/contractors", label: "Contractors", icon: Users },
-  { href: "/verification", label: "Repair Verification", icon: ShieldCheck },
-  { href: "/audit", label: "History & Audit", icon: History },
-  { href: "/settings", label: "Settings & AI", icon: Settings },
+export const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
+  { title: "Overview", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Inspect",
+    items: [
+      { href: "/inspections", label: "Inspections", icon: ScanSearch },
+      { href: "/defects", label: "Defects & evidence", icon: TriangleAlert },
+    ],
+  },
+  {
+    title: "Repair",
+    items: [
+      { href: "/punch-list", label: "Punch list", icon: ClipboardList, count: "openDefects" },
+      { href: "/contractors", label: "Contractors", icon: Users },
+      { href: "/verification", label: "Verification", icon: ShieldCheck, count: "awaitingVerification" },
+    ],
+  },
+  {
+    title: "Records",
+    items: [
+      { href: "/audit", label: "Audit journal", icon: History },
+      { href: "/settings", label: "Settings & AI", icon: Settings },
+    ],
+  },
 ];

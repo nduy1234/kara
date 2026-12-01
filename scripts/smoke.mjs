@@ -45,6 +45,19 @@ const detail = await json(`/api/inspections/${inspectionId}`);
 const defects = detail.body.data.defects;
 check(defects.length >= 3 && defects.every((d) => d.timestampSec >= 0 && d.timestampSec <= 90), "defects stored with timestamps [defect-detection-evidence 1.1]");
 
+// Evidence frames: valid JPEG accepted and served, non-JPEG rejected.
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(256).fill(1)]);
+const evidenceForm = new FormData();
+evidenceForm.set(defects[0].id, new Blob([jpeg], { type: "image/jpeg" }), "frame.jpg");
+const evidence = await json(`/api/inspections/${inspectionId}/evidence`, { method: "POST", body: evidenceForm });
+check(evidence.status === 201 && evidence.body.data.saved === 1, "stores evidence frame [defect-detection-evidence 4.6]");
+const withImage = (await json(`/api/defects/${defects[0].id}`)).body.data.defect;
+const img = await fetch(`${BASE}/api/media/${withImage.evidenceImage}`);
+check(img.status === 200 && img.headers.get("content-type") === "image/jpeg", "serves evidence frame as JPEG");
+const fakeForm = new FormData();
+fakeForm.set(defects[0].id, new Blob([new Uint8Array(64).fill(7)], { type: "image/jpeg" }), "fake.jpg");
+check((await json(`/api/inspections/${inspectionId}/evidence`, { method: "POST", body: fakeForm })).status === 400, "rejects non-JPEG evidence [security-privacy-testing 2.5]");
+
 const contractors = await json("/api/contractors");
 const contractorId = contractors.body.data[0].id;
 const defectId = defects[0].id;
@@ -86,9 +99,10 @@ check((await fetch(`${BASE}/api/media/..%2Fdb.json`)).status === 404, "media blo
 const csv = await fetch(`${BASE}/api/punch-list/export`);
 check(csv.status === 200 && (await csv.text()).startsWith("ID,Project,Title"), "punch list CSV export [punch-list-coordination 2.1]");
 
-for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", `/defects/${defectId}`, "/punch-list", "/contractors", "/verification", "/audit", "/settings"]) {
+for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", "/defects?all=1", `/defects/${defectId}`, "/punch-list", "/punch-list?sort=due", "/contractors", "/verification", `/verification?defect=${defectId}`, "/audit", "/audit?type=defect", "/settings", "/does-not-exist"]) {
   const res = await fetch(BASE + page);
-  check(res.status === 200, `page ${page} renders`);
+  const expected = page === "/does-not-exist" ? 404 : 200;
+  check(res.status === expected, `page ${page} returns ${expected}`);
 }
 
 console.log(failures ? `\n${failures} check(s) failed` : "\nAll smoke checks passed");

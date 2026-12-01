@@ -5,24 +5,25 @@ import { useState, type FormEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { api, jsonInit } from "@/lib/api-client";
 import type { Settings } from "@/lib/domain/types";
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const router = useRouter();
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [threshold, setThreshold] = useState(settings.confidenceThreshold);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const payload = Object.fromEntries(new FormData(e.currentTarget));
     setBusy(true);
     setError(null);
-    setSaved(false);
     try {
       await api("/api/settings", jsonInit("PUT", payload));
-      setSaved(true);
+      toast({ kind: "success", title: "Settings saved", body: "Phantom will use the new configuration from now on." });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save settings.");
@@ -44,24 +45,31 @@ export function SettingsForm({ settings }: { settings: Settings }) {
         <Field label="Gemini model" htmlFor="model" hint="Any Gemini model that accepts video input.">
           <Input id="model" name="model" defaultValue={settings.model} required maxLength={80} />
         </Field>
-        <Field label="Confidence threshold" htmlFor="confidenceThreshold" hint="Findings and verdicts below this are held for manual review (0–1).">
-          <Input id="confidenceThreshold" name="confidenceThreshold" type="number" min={0} max={1} step={0.05} defaultValue={settings.confidenceThreshold} required />
-        </Field>
-        <Field label="Max upload size (MB)" htmlFor="maxUploadMb">
-          <Input id="maxUploadMb" name="maxUploadMb" type="number" min={1} max={1024} step={1} defaultValue={settings.maxUploadMb} required />
-        </Field>
       </div>
+      <Field label={`Confidence threshold: ${Math.round(threshold * 100)}%`} htmlFor="confidenceThreshold" hint="Findings and verdicts below this are held for your review.">
+        <input
+          id="confidenceThreshold"
+          name="confidenceThreshold"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={threshold}
+          onChange={(e) => setThreshold(Number(e.target.value))}
+          className="w-full accent-volt-500"
+        />
+      </Field>
+      <Field label="Max upload size (MB)" htmlFor="maxUploadMb">
+        <Input id="maxUploadMb" name="maxUploadMb" type="number" min={1} max={1024} step={1} defaultValue={settings.maxUploadMb} required className="sm:w-40" />
+      </Field>
       <Field label="Inspection focus" htmlFor="inspectionFocus" hint="Added to every inspection prompt. Describe the project phase and what matters most.">
         <Textarea id="inspectionFocus" name="inspectionFocus" rows={4} maxLength={1000} defaultValue={settings.inspectionFocus} />
       </Field>
       <FormError message={error} />
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={busy}>
-          {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-          Save settings
-        </Button>
-        {saved && <span className="text-sm text-emerald-700" aria-live="polite">Saved</span>}
-      </div>
+      <Button type="submit" disabled={busy}>
+        {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+        Save settings
+      </Button>
     </form>
   );
 }

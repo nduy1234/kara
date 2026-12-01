@@ -1,0 +1,133 @@
+// Visual check: drives a real browser through the app with real video files and
+// saves screenshots. Fails on uncaught page errors.
+// Usage: BASE_URL=http://localhost:3000 WALKTHROUGH=walk.webm FOLLOWUP=follow.webm node scripts/screenshots.mjs
+import { readFile, mkdir, writeFile } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const OUT = process.env.OUT_DIR ?? "screenshots";
+await mkdir(OUT, { recursive: true });
+
+async function api(path, init) {
+  const res = await fetch(BASE + path, init);
+  const body = await res.json();
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${JSON.stringify(body)}`);
+  return body.data;
+}
+const patch = (id, payload) => api(`/api/defects/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+async function videoForm(file, fields = {}) {
+  const form = new FormData();
+  form.set("video", new Blob([await readFile(file)], { type: "video/webm" }), file);
+  for (const [k, v] of Object.entries(fields)) form.set(k, String(v));
+  return form;
+}
+
+// Real data: one analyzed walkthrough with real video.
+const [project] = await api("/api/projects");
+const inspection = await api("/api/inspections", {
+  method: "POST",
+  body: await videoForm(process.env.WALKTHROUGH ?? "walk.webm", { title: "Level 4 framing and MEP walkthrough", projectId: project.id, location: "Level 4, Units 401–404", durationSec: 45 }),
+});
+await api(`/api/inspections/${inspection.id}/analyze`, { method: "POST" });
+
+const browser = await chromium.launch();
+const errors = [];
+const log = [];
+
+async function newPage(viewport) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`${page.url()}: ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && log.push(`${page.url()}: ${m.text()}`));
+  return page;
+}
+
+const desktop = await newPage({ width: 1440, height: 900 });
+
+// Opening the inspection triggers in-browser evidence frame capture.
+await desktop.goto(`${BASE}/inspections/${inspection.id}`, { waitUntil: "networkidle" });
+let defects = [];
+for (let i = 0; i < 30; i++) {
+  defects = (await api(`/api/inspections/${inspection.id}`)).defects;
+  if (defects.length && defects.every((d) => d.evidenceImage)) break;
+  await new Promise((r) => setTimeout(r, 1000));
+}
+const captured = defects.filter((d) => d.evidenceImage).length;
+console.log(`evidence frames captured in browser: ${captured}/${defects.length}`);
+if (captured === 0) errors.push("No evidence frames were captured in the browser");
+
+// Move defects through the workflow so every screen has content.
+const [contractor] = await api("/api/contractors");
+const [d0, d1, d2] = defects;
+for (const d of [d0, d1].filter(Boolean)) {
+  await patch(d.id, { contractorId: contractor.id, dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) });
+  await patch(d.id, { status: "in_progress" });
+  await patch(d.id, { status: "ready_for_verification" });
+}
+if (d2) await patch(d2.id, { contractorId: contractor.id, dueDate: "2026-01-15" });
+await api(`/api/defects/${d0.id}/verifications`, { method: "POST", body: await videoForm(process.env.FOLLOWUP ?? "follow.webm", { durationSec: 12 }) });
+
+const shots = [
+  ["01-dashboard", "/"],
+  ["02-inspection-workspace", `/inspections/${inspection.id}`],
+  ["03-inspections", "/inspections"],
+  ["04-defect-details", `/defects/${d0.id}`],
+  ["05-evidence-gallery", "/defects"],
+  ["06-punch-list", "/punch-list"],
+  ["07-verification-workspace", `/verification?defect=${d1 ? d1.id : d0.id}`],
+  ["08-verification-before-after", `/verification?defect=${d0.id}`],
+  ["09-audit-journal", "/audit"],
+  ["10-contractors", "/contractors"],
+  ["11-settings", "/settings"],
+];
+for (const [name, path] of shots) {
+  await desktop.goto(BASE + path, { waitUntil: "networkidle" });
+  await desktop.waitForTimeout(600);
+  await desktop.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+}
+
+// Phantom dock open, and keyboard: Escape closes it.
+await desktop.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await desktop.getByRole("button", { name: "Ask Phantom" }).click();
+await desktop.getByRole("dialog", { name: "Phantom assistant" }).waitFor();
+await desktop.waitForTimeout(800);
+await desktop.screenshot({ path: `${OUT}/12-phantom-dock.png` });
+await desktop.keyboard.press("Escape");
+if (await desktop.getByRole("dialog", { name: "Phantom assistant" }).count()) errors.push("Escape did not close the Phantom dock");
+
+// Sorting the punch list by deadline.
+await desktop.goto(`${BASE}/punch-list`, { waitUntil: "networkidle" });
+await desktop.getByRole("button", { name: /Deadline/ }).click();
+const sortState = await desktop.locator("th", { hasText: "Deadline" }).getAttribute("aria-sort");
+if (sortState !== "ascending") errors.push(`Deadline sort state was ${sortState}`);
+
+// Tablet and mobile layouts.
+const tablet = await newPage({ width: 820, height: 1180 });
+for (const [name, path] of [["20-tablet-dashboard", "/"], ["21-tablet-punch-list", "/punch-list"]]) {
+  await tablet.goto(BASE + path, { waitUntil: "networkidle" });
+  await tablet.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+}
+const mobile = await newPage({ width: 390, height: 844 });
+for (const [name, path] of [["30-mobile-dashboard", "/"], ["31-mobile-inspection", `/inspections/${inspection.id}`], ["32-mobile-defect", `/defects/${d0.id}`]]) {
+  await mobile.goto(BASE + path, { waitUntil: "networkidle" });
+  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 1) errors.push(`${path} scrolls horizontally on mobile by ${overflow}px`);
+  await mobile.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
+}
+await mobile.goto(`${BASE}/`, { waitUntil: "networkidle" });
+await mobile.getByRole("button", { name: "Open menu" }).click();
+await mobile.waitForTimeout(300);
+await mobile.screenshot({ path: `${OUT}/33-mobile-menu.png` });
+await mobile.keyboard.press("Escape");
+if (await mobile.locator("#mobile-nav").count()) errors.push("Escape did not close the mobile menu");
+
+await browser.close();
+await writeFile(`${OUT}/console.log`, log.join("\n"));
+console.log(`console errors: ${log.length}`);
+log.slice(0, 20).forEach((l) => console.log("  " + l));
+if (errors.length) {
+  console.log("\nFAILURES:");
+  errors.forEach((e) => console.log("  " + e));
+  process.exit(1);
+}
+console.log("Screenshots saved to", OUT);

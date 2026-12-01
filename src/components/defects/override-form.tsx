@@ -2,8 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Gavel } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormError, Input, Select } from "@/components/ui/field";
+import { useToast } from "@/components/ui/toast";
 import { api, jsonInit } from "@/lib/api-client";
 import { VERDICTS } from "@/lib/domain/types";
 import { humanize } from "@/lib/utils";
@@ -11,6 +13,7 @@ import { humanize } from "@/lib/utils";
 /** Inspector override of an AI verdict [repair-verification 4]. */
 export function OverrideForm({ verificationId }: { verificationId: string }) {
   const router = useRouter();
+  const toast = useToast();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +25,7 @@ export function OverrideForm({ verificationId }: { verificationId: string }) {
     setError(null);
     try {
       await api(`/api/verifications/${verificationId}/override`, jsonInit("POST", { verdict: form.get("verdict"), reason: form.get("reason") }));
+      toast({ kind: "success", title: "Override recorded", body: `Verdict set to ${humanize(String(form.get("verdict")))}.` });
       setOpen(false);
       router.refresh();
     } catch (err) {
@@ -33,8 +37,8 @@ export function OverrideForm({ verificationId }: { verificationId: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-brand-600 hover:text-brand-700">
-        Override verdict
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-xs font-medium text-volt-300 hover:text-volt-200">
+        <Gavel className="size-3.5" aria-hidden /> Override verdict
       </button>
     );
   }

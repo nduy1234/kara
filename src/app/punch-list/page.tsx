@@ -1,82 +1,128 @@
 import Link from "next/link";
-import { ClipboardList, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { FilterBar } from "@/components/defects/filter-bar";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { PhantomCallout } from "@/components/phantom/phantom-callout";
+import { PunchTable, type PunchRow, type SortKey } from "@/components/punch-list/punch-table";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { DEFECT_STATUS_LABEL, OPEN_STATUSES } from "@/lib/domain/status";
+import { countWord } from "@/lib/phantom";
 import { listProjects } from "@/lib/services/contractors";
 import { listDefects } from "@/lib/services/defects";
-import { parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
-import { cn, formatDate, formatTimestamp, isOverdue } from "@/lib/utils";
+import { first, parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
+import { cn, isOverdue } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Punch List" };
 
+const SORTS: SortKey[] = ["item", "priority", "status", "assignee", "due", "confidence"];
+
 export default async function PunchListPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
-  const filter = parseDefectFilter(await searchParams);
-  const [defects, projects] = await Promise.all([listDefects(filter), listProjects()]);
+  const sp = await searchParams;
+  const filter = parseDefectFilter(sp);
+  const sortParam = first(sp.sort);
+  const initialSort = SORTS.find((s) => s === sortParam) ?? "priority";
+  const [defects, allDefects, projects] = await Promise.all([listDefects(filter), listDefects({ projectId: filter.projectId }), listProjects()]);
   const qs = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1]))).toString();
+
+  const rows: PunchRow[] = defects.map((d) => ({
+    id: d.id,
+    title: d.title,
+    project: d.project?.name ?? "—",
+    location: d.location,
+    severity: d.severity,
+    status: d.status,
+    contractor: d.contractor?.company ?? null,
+    trade: d.contractor?.trade ?? null,
+    dueDate: d.dueDate,
+    timestampSec: d.timestampSec,
+    confidence: d.confidence,
+    evidenceImage: d.evidenceImage ?? null,
+  }));
+
+  const open = allDefects.filter((d) => OPEN_STATUSES.includes(d.status));
+  const overdue = open.filter((d) => isOverdue(d.dueDate)).length;
+  const unassigned = open.filter((d) => !d.contractorId).length;
+  const chips = (["open", "assigned", "in_progress", "ready_for_verification", "verified"] as const).map((s) => ({
+    status: s,
+    count: allDefects.filter((d) => d.status === s).length,
+  }));
+  const chipHref = (status?: string) => {
+    const p = new URLSearchParams();
+    if (status) p.set("status", status);
+    if (filter.projectId) p.set("projectId", filter.projectId);
+    const s = p.toString();
+    return s ? `/punch-list?${s}` : "/punch-list";
+  };
 
   return (
     <>
       <PageHeader
-        eyebrow="Punch List Management"
+        eyebrow="Punch list management"
         title="Punch list"
-        description="Evidence-backed items above the AI confidence threshold. Dismissed findings are hidden."
+        description="Evidence-backed repair tasks above the AI confidence threshold. Dismissed findings are hidden."
         actions={
           <a href={`/api/punch-list/export${qs ? `?${qs}` : ""}`} className={buttonClass("secondary")}>
             <Download className="size-4" aria-hidden /> Export CSV
           </a>
         }
       />
+
+      {open.length > 0 && (
+        <PhantomCallout
+          compact
+          className="mb-5"
+          message={{
+            mood: overdue ? "alert" : unassigned ? "idle" : "happy",
+            title: overdue
+              ? `${countWord(overdue, "item")} ${overdue === 1 ? "is" : "are"} overdue. They will not fix themselves.`
+              : unassigned
+                ? `${countWord(unassigned, "item")} still need${unassigned === 1 ? "s" : ""} an owner.`
+                : "Every open item has an owner. Nicely haunted.",
+            body: overdue
+              ? "Sort by deadline to see the oldest first, then nudge the contractor."
+              : unassigned
+                ? "Open an item to assign a contractor and due date."
+                : "Watch the deadlines and verify repairs as they come in.",
+            steps: overdue ? [{ label: "Sort by deadline", href: `/punch-list?sort=due${filter.projectId ? `&projectId=${filter.projectId}` : ""}` }] : [],
+          }}
+        />
+      )}
+
+      <nav aria-label="Filter by status" className="mb-4 flex flex-wrap gap-2">
+        <Link
+          href={chipHref()}
+          aria-current={!filter.status ? "page" : undefined}
+          className={cn("rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors", !filter.status ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white")}
+        >
+          All <span className="opacity-70 tabular-nums">{allDefects.length}</span>
+        </Link>
+        {chips.map((c) => (
+          <Link
+            key={c.status}
+            href={chipHref(c.status)}
+            aria-current={filter.status === c.status ? "page" : undefined}
+            className={cn(
+              "rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors",
+              filter.status === c.status ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
+            )}
+          >
+            {DEFECT_STATUS_LABEL[c.status]} <span className="opacity-70 tabular-nums">{c.count}</span>
+          </Link>
+        ))}
+      </nav>
+
       <div className="mb-5">
-        <FilterBar action="/punch-list" projects={projects} values={filter} />
+        <FilterBar action="/punch-list" projects={projects} values={filter} extra={{ sort: sortParam }} />
       </div>
 
       <Card>
-        {defects.length === 0 ? (
-          <EmptyState icon={ClipboardList} title="Punch list is clear" description="No items match the current filters." />
+        {rows.length === 0 ? (
+          <EmptyState mood="happy" title="Punch list is clear." description="No items match the current filters. Not a single ghost in sight." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th scope="col" className="px-5 py-3 font-medium">Item</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Severity</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Status</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Contractor</th>
-                  <th scope="col" className="px-3 py-3 font-medium">Due</th>
-                  <th scope="col" className="px-5 py-3 font-medium">Evidence</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {defects.map((d) => {
-                  const overdue = d.status !== "verified" && isOverdue(d.dueDate);
-                  return (
-                    <tr key={d.id} className="hover:bg-slate-50">
-                      <td className="px-5 py-3">
-                        <Link href={`/defects/${d.id}`} className="font-medium text-slate-900 hover:text-brand-700">{d.title}</Link>
-                        <p className="text-xs text-slate-500">{d.project?.name} · {d.location || "No location"}</p>
-                      </td>
-                      <td className="px-3 py-3"><SeverityBadge severity={d.severity} /></td>
-                      <td className="px-3 py-3"><StatusBadge status={d.status} /></td>
-                      <td className="px-3 py-3 text-slate-700">{d.contractor ? d.contractor.company : <span className="text-slate-400">Unassigned</span>}</td>
-                      <td className={cn("px-3 py-3 tabular-nums", overdue ? "font-medium text-red-600" : "text-slate-600")}>
-                        {formatDate(d.dueDate)}
-                      </td>
-                      <td className="px-5 py-3">
-                        <Link href={`/defects/${d.id}`} className="font-mono text-xs text-brand-600 hover:text-brand-700">
-                          ▶ {formatTimestamp(d.timestampSec)}
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <PunchTable key={initialSort} rows={rows} initialSort={initialSort} />
         )}
       </Card>
     </>

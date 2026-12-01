@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { resolveProvider } from "@/lib/ai/provider";
 import type { Defect, Inspection } from "@/lib/domain/types";
-import { resolveVideo, saveVideo } from "@/lib/files";
+import { resolveVideo, saveEvidenceImage, saveVideo } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { recordAudit } from "./audit";
@@ -152,4 +152,36 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
     });
     throw new HttpError(502, `AI analysis failed: ${message}`);
   }
+}
+
+/**
+ * Attach still frames captured in the browser to an inspection's defects
+ * [defect-detection-evidence 4.6]. One audit event per batch keeps the journal readable.
+ */
+export async function saveEvidenceFrames(
+  inspectionId: string,
+  frames: Array<{ defectId: string; file: File }>,
+): Promise<number> {
+  const db = await readDb();
+  if (!db.inspections.some((i) => i.id === inspectionId)) throw new HttpError(404, "Inspection not found.");
+  const valid = frames.filter((f) => db.defects.some((d) => d.id === f.defectId && d.inspectionId === inspectionId));
+  if (valid.length === 0) throw new HttpError(400, "No frames matched this inspection's defects.");
+
+  const saved: Array<{ defectId: string; fileName: string }> = [];
+  for (const f of valid) saved.push({ defectId: f.defectId, fileName: await saveEvidenceImage(f.file) });
+
+  return mutateDb((m) => {
+    for (const { defectId, fileName } of saved) {
+      const d = m.defects.find((x) => x.id === defectId);
+      if (d) d.evidenceImage = fileName;
+    }
+    recordAudit(m, {
+      action: "inspection.evidence_captured",
+      entityType: "inspection",
+      entityId: inspectionId,
+      actor: "Phantom",
+      message: `Captured ${saved.length} evidence frame${saved.length === 1 ? "" : "s"} from the walkthrough video.`,
+    });
+    return saved.length;
+  });
 }

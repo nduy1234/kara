@@ -90,6 +90,8 @@ export interface Defect {
   status: DefectStatus;
   contractorId: string | null;
   dueDate: string | null;
+  /** Still frame captured from the source video at `timestampSec` (`<uuid>.jpg`). */
+  evidenceImage?: string | null;
   createdAt: string;
   updatedAt: string;
 }

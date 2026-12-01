@@ -1,110 +1,121 @@
 import Link from "next/link";
-import { History } from "lucide-react";
-import { Badge, InspectionStatusBadge } from "@/components/ui/badge";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Lock } from "lucide-react";
+import { ActivityFeed } from "@/components/audit/activity";
+import { InspectionStatusBadge } from "@/components/ui/badge";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import type { AuditEntityType } from "@/lib/domain/types";
+import type { AuditEntityType, AuditEvent } from "@/lib/domain/types";
 import { listAudit } from "@/lib/services/audit";
 import { listInspections } from "@/lib/services/inspections";
 import { first, type RawSearchParams } from "@/lib/search-params";
-import { cn, formatDate, formatDateTime, humanize } from "@/lib/utils";
+import { cn, formatDate, humanize } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "History & Audit" };
+export const metadata = { title: "Audit Journal" };
 
 const TYPES: AuditEntityType[] = ["inspection", "defect", "verification", "contractor", "settings"];
+const TYPE_LABEL: Record<AuditEntityType, string> = {
+  inspection: "Inspections",
+  defect: "Assignments & repairs",
+  verification: "Verifications",
+  contractor: "Contractors",
+  settings: "Settings",
+  project: "Projects",
+};
 
-function entityHref(type: AuditEntityType, id: string): string | null {
-  if (type === "inspection") return `/inspections/${id}`;
-  if (type === "defect") return `/defects/${id}`;
-  return null;
+function groupByDay(events: AuditEvent[]) {
+  const groups: Array<{ day: string; events: AuditEvent[] }> = [];
+  for (const e of events) {
+    const day = e.at.slice(0, 10);
+    const g = groups.at(-1);
+    if (g && g.day === day) g.events.push(e);
+    else groups.push({ day, events: [e] });
+  }
+  return groups;
+}
+
+function dayLabel(day: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  if (day === today) return "Today";
+  if (day === yesterday) return "Yesterday";
+  return new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 }
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const raw = first((await searchParams).type);
   const type = TYPES.find((t) => t === raw);
-  const [events, inspections] = await Promise.all([listAudit({ entityType: type, limit: 500 }), listInspections()]);
+  const [events, allEvents, inspections] = await Promise.all([listAudit({ entityType: type, limit: 500 }), listAudit({}), listInspections()]);
+  const groups = groupByDay(events);
+  const counts = Object.fromEntries(TYPES.map((t) => [t, allEvents.filter((e) => e.entityType === t).length])) as Record<AuditEntityType, number>;
 
   return (
     <>
       <PageHeader
-        eyebrow="Inspection History & Audit Journal"
+        eyebrow="Inspection history & audit journal"
         title="Audit journal"
-        description="Append-only record of every upload, AI decision, assignment, verification, and override."
+        description="Every upload, AI decision, assignment, repair, verification, and override, in order. Append-only."
       />
 
-      <Card className="mb-6">
-        <CardHeader title="Inspection history" />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th scope="col" className="px-5 py-3 font-medium">Inspection</th>
-                <th scope="col" className="px-3 py-3 font-medium">Project</th>
-                <th scope="col" className="px-3 py-3 font-medium">Date</th>
-                <th scope="col" className="px-3 py-3 font-medium">Defects</th>
-                <th scope="col" className="px-5 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {inspections.map((i) => (
-                <tr key={i.id} className="hover:bg-slate-50">
-                  <td className="px-5 py-3"><Link href={`/inspections/${i.id}`} className="font-medium text-slate-900 hover:text-brand-700">{i.title}</Link></td>
-                  <td className="px-3 py-3 text-slate-600">{i.projectName}</td>
-                  <td className="px-3 py-3 text-slate-600">{formatDate(i.createdAt)}</td>
-                  <td className="px-3 py-3 tabular-nums text-slate-600">{i.defectCount}</td>
-                  <td className="px-5 py-3"><InspectionStatusBadge status={i.status} /></td>
-                </tr>
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Card className="xl:col-span-8">
+          <CardHeader
+            title="Chronological history"
+            description={`${events.length} event${events.length === 1 ? "" : "s"}${type ? ` · ${TYPE_LABEL[type].toLowerCase()}` : ""}`}
+            icon={<Lock className="size-4" aria-hidden />}
+          />
+          <nav aria-label="Filter events" className="flex flex-wrap gap-1.5 border-b border-line px-5 py-3">
+            {[undefined, ...TYPES].map((t) => (
+              <Link
+                key={t ?? "all"}
+                href={t ? `/audit?type=${t}` : "/audit"}
+                aria-current={t === type ? "page" : undefined}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition-colors",
+                  t === type ? "bg-volt-500 text-white ring-volt-400" : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
+                )}
+              >
+                {t ? TYPE_LABEL[t] : "All"} <span className="opacity-70 tabular-nums">{t ? counts[t] : allEvents.length}</span>
+              </Link>
+            ))}
+          </nav>
+          {events.length === 0 ? (
+            <EmptyState title="No events of this type yet." />
+          ) : (
+            <CardBody className="space-y-7">
+              {groups.map((g) => (
+                <section key={g.day} aria-labelledby={`day-${g.day}`}>
+                  <h3 id={`day-${g.day}`} className="sticky top-14 z-10 mb-3 inline-block rounded-full bg-ink-800/95 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-300 uppercase ring-1 ring-line backdrop-blur lg:top-2">
+                    {dayLabel(g.day)}
+                  </h3>
+                  <ActivityFeed events={g.events} showTime="time" />
+                </section>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+            </CardBody>
+          )}
+        </Card>
 
-      <Card>
-        <CardHeader
-          title="Event log"
-          description={`${events.length} event${events.length === 1 ? "" : "s"}`}
-          action={
-            <nav aria-label="Filter events" className="flex flex-wrap gap-1">
-              {[undefined, ...TYPES].map((t) => (
-                <Link
-                  key={t ?? "all"}
-                  href={t ? `/audit?type=${t}` : "/audit"}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium",
-                    t === type ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
-                  )}
-                >
-                  {t ? humanize(t) : "All"}
-                </Link>
-              ))}
-            </nav>
-          }
-        />
-        {events.length === 0 ? (
-          <EmptyState icon={History} title="No events" />
-        ) : (
-          <ol className="divide-y divide-slate-100">
-            {events.map((e) => {
-              const href = entityHref(e.entityType, e.entityId);
-              return (
-                <li key={e.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-start sm:gap-4">
-                  <time dateTime={e.at} className="w-36 shrink-0 text-xs tabular-nums text-slate-500">{formatDateTime(e.at)}</time>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm text-slate-800">
-                      {href ? <Link href={href} className="hover:text-brand-700">{e.message}</Link> : e.message}
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">{e.actor}</p>
+        <Card className="h-fit xl:col-span-4">
+          <CardHeader title="Inspection history" description={`${inspections.length} walkthroughs`} />
+          <ul className="divide-y divide-line">
+            {inspections.map((i) => (
+              <li key={i.id}>
+                <Link href={`/inspections/${i.id}`} className="block px-5 py-3 transition-colors hover:bg-white/[0.03]">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-white">{i.title}</p>
+                    <InspectionStatusBadge status={i.status} />
                   </div>
-                  <Badge className="self-start">{e.action}</Badge>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </Card>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {i.projectName} · {formatDate(i.createdAt)} · {i.defectCount} defect{i.defectCount === 1 ? "" : "s"}
+                    {i.provider ? ` · ${humanize(i.provider)}` : ""}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
     </>
   );
 }

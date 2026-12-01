@@ -13,7 +13,10 @@ const ALLOWED: Record<string, string> = {
   "video/webm": "webm",
 };
 const EXT_TO_MIME: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+const MEDIA_MIME: Record<string, string> = { ...EXT_TO_MIME, jpg: "image/jpeg" };
 const FILE_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm)$/;
+const MEDIA_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$/;
+const MAX_IMAGE_BYTES = 1.5 * 1024 * 1024;
 
 export interface StoredVideo extends VideoRef {
   absolutePath: string;
@@ -45,14 +48,29 @@ export async function saveVideo(
   return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec };
 }
 
+/** Validate and persist a JPEG evidence frame. Checks the JPEG signature, not just the MIME type. */
+export async function saveEvidenceImage(file: File): Promise<string> {
+  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+    throw new HttpError(400, "Evidence images must be JPEG files under 1.5 MB.");
+  }
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
+    throw new HttpError(400, "Evidence images must be JPEG files.");
+  }
+  await fs.mkdir(uploadsDir, { recursive: true });
+  const fileName = `${randomUUID()}.jpg`;
+  await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffer);
+  return fileName;
+}
+
 export function resolveVideo(video: VideoRef): StoredVideo {
   if (!FILE_NAME_RE.test(video.fileName)) throw new HttpError(400, "Invalid media file name.");
   return { ...video, absolutePath: path.join(uploadsDir, video.fileName) };
 }
 
-/** Build a streaming Response for a stored video, honoring HTTP Range requests. */
+/** Build a streaming Response for stored media, honoring HTTP Range requests. */
 export async function streamVideo(fileName: string, rangeHeader: string | null): Promise<Response> {
-  if (!FILE_NAME_RE.test(fileName)) return new Response("Not found", { status: 404 });
+  if (!MEDIA_NAME_RE.test(fileName)) return new Response("Not found", { status: 404 });
   const filePath = path.join(uploadsDir, fileName);
   let size: number;
   try {
@@ -60,7 +78,7 @@ export async function streamVideo(fileName: string, rangeHeader: string | null):
   } catch {
     return new Response("Not found", { status: 404 });
   }
-  const mime = EXT_TO_MIME[fileName.split(".").pop()!]!;
+  const mime = MEDIA_MIME[fileName.split(".").pop()!]!;
   const common = { "Content-Type": mime, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600" };
 
   const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
