@@ -32,7 +32,7 @@ Open http://localhost:3000. Sample data with illustrated, clearly labeled sample
 
 ## How the inspection engine works
 
-1. **Upload.** The browser validates the file (MP4, MOV, or WebM; the size limit from Settings; up to 30 minutes) and shows a preview with playback controls.
+1. **Upload.** The browser validates the file (MP4 or M4V, MOV, or WebM; the size limit from Settings; up to 30 minutes) and shows a preview with playback controls.
 2. **Extract frames.** The browser decodes the video locally and extracts up to 24 representative JPEG frames with timestamps, skipping near-duplicates where the camera stood still.
 3. **Upload video and frames.** The server checks each frame's JPEG signature, size, and timestamp, then stores the video and frames.
 4. **Analyze.** The server sends the frames to the configured multimodal provider. The model must return strict JSON, and each finding names the frame where the defect is clearest.
@@ -84,7 +84,21 @@ src/
   lib/ai/         AIProvider interface; Gemini, OpenAI-compatible, and Demo implementations; prompts
 ```
 
-Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live in [`.kiro/specs/`](.kiro/specs/), one folder per feature. Steering documents for product, architecture, design system, AI, security, and testing live in [`.kiro/steering/`](.kiro/steering/).
+Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live in [`.kiro/specs/`](.kiro/specs/), one folder per feature. Steering documents for product, architecture, design system, AI, security, testing, and agent roles live in [`.kiro/steering/`](.kiro/steering/).
+
+## Kiro agents, hooks, and MCP
+
+Four custom agents split the work: **phantom-inspection** (video evidence to structured findings), **repair-coordination** (priorities, punch lists, assignment recommendations), **verification** (before/after comparison and outcomes), and **quality-assurance** (workflow testing and defect reports). Each can write only its own files. Hooks guard secrets and app data, format edited files, and validate changes before the agent finishes. The QA agent has a pinned Playwright MCP server.
+
+[`docs/kiro-workflow.md`](docs/kiro-workflow.md) explains each part and says which Kiro capabilities were actually used, which are configured but were not exercised in the build environment, and why.
+
+## Development checks
+
+```bash
+npm run check   # Prettier, TypeScript, unit tests (node:test), hook tests, spec traceability, Kiro config
+```
+
+CI also runs the production build, the API smoke test, journal tamper checks, and a Playwright browser walkthrough.
 
 ## Configuration
 
