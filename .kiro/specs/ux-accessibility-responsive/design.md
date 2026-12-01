@@ -2,7 +2,7 @@
 
 ## Overview
 
-A light B2B SaaS look: dark "phantom" indigo sidebar, light slate canvas, white cards. Tailwind v4 tokens in `src/app/globals.css`, primitives in `src/components/ui`. The full rule set for contributors is in `.kiro/steering/design-system.md`.
+A premium dark construction-tech look: navy and charcoal surfaces, white text, electric-blue ("volt") accents, a faint blueprint grid, and Phantom the ghost inspector as a guide. Tailwind v4 tokens in `src/app/globals.css`, primitives in `src/components/ui`, Phantom in `src/components/phantom`. The full rule set for contributors is in `.kiro/steering/design-system.md`.
 
 ## Layout
 
@@ -25,21 +25,21 @@ Breakpoints follow Tailwind defaults: `sm` 640, `lg` 1024, `xl` 1280. Grids: sta
 
 | Token | Value | Use |
 |-------|-------|-----|
-| `brand-50…950` | `#f1f0ff` … `#150b38` | Primary actions, focus, nav background (`brand-950`) |
-| `canvas` | `#f6f7fb` | Page background |
-| `ink` | `#0f172a` | Default text |
-| slate scale | Tailwind | Borders `slate-200`, secondary text `slate-500` |
+| `ink-950…600` | `#05080f` … `#2e3b5a` | Page, sidebar, cards, raised surfaces |
+| `line`, `line-strong` | `#1a2440`, `#26324f` | Borders |
+| `volt-100…700` | `#e0f1ff` … `#0a59b0` | Accent, primary actions, focus |
+| Fonts | Inter, Space Grotesk (display), JetBrains Mono | Body, headings and numbers, timestamps |
 
 ## Semantic Colors
 
 | Meaning | Badge tone |
 |---------|------------|
-| Severity critical / major / minor | red / amber / sky |
-| Status open / assigned / in_progress / ready_for_verification / verified / dismissed | slate / brand / violet / amber / green / slate |
-| Inspection uploaded / analyzing / completed / failed | slate / brand / green / red |
-| Verdict verified / not_fixed / inconclusive | green / red / amber |
+| Severity critical / major / minor | rose / amber / indigo (with P1 / P2 / P3) |
+| Status open / assigned / in_progress / ready_for_verification / verified / dismissed | slate / volt / violet / amber / emerald / slate (struck through) |
+| Inspection uploaded / analyzing / completed / failed | slate / volt / emerald / rose |
+| Verdict verified / not_fixed / inconclusive | emerald / rose / amber |
 
-Defined once in `components/ui/badge.tsx` (`SeverityBadge`, `StatusBadge`, `InspectionStatusBadge`, `VerdictBadge`).
+Defined once in `components/ui/badge.tsx`.
 
 ## Primitives
 
@@ -58,13 +58,14 @@ Defined once in `components/ui/badge.tsx` (`SeverityBadge`, `StatusBadge`, `Insp
 - Global `:focus-visible` outline in `globals.css` (2 px, `brand-500`, offset 2).
 - Mobile menu button: `aria-expanded`, `aria-controls="mobile-nav"`, label toggles "Open menu" / "Close menu".
 - Evidence timestamp buttons: `aria-label="Play evidence at m:ss"`.
-- Phase 4 additions:
-  - Skip link: `<a href="#main" class="sr-only focus:not-sr-only …">Skip to content</a>` in `AppShell`, `id="main"` on `<main>`.
-  - Escape handler on the mobile drawer, focus returned via a ref.
-  - `motion-reduce:animate-none` on spinners, `motion-reduce:transition-none` on cards.
-  - `app/loading.tsx` skeleton and `app/error.tsx` boundary.
+- Skip link to `#main` is the first focusable element in `AppShell`.
+- Mobile drawer and Phantom dock close on Escape and return focus to their trigger.
+- A global `prefers-reduced-motion` rule disables animations and transitions.
+- `app/loading.tsx` skeleton and `app/error.tsx` boundary with Phantom.
+- Charts are SVG with an equivalent visually hidden data table.
 
 ## Testing Strategy
 
 - Manual checklist per release: keyboard-only pass through the demo script; VoiceOver or NVDA pass on the inspection and defect pages; 360 px, 768 px, 1280 px screenshots of every page.
-- Automated (Phase 4): axe-core scan of every route in CI via Playwright, failing on serious or critical violations.
+- Automated: `scripts/screenshots.mjs` (Playwright, CI) captures every screen at 1440, 820, and 390 px, fails on uncaught page errors, horizontal overflow, Escape not closing the dock or menu, and broken punch-list sorting.
+- Planned: axe-core scan of every route in CI, failing on serious or critical violations.

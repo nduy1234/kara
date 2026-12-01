@@ -18,10 +18,10 @@
 - [x] 6. `/verification` queue and recent verdicts
   - _Requirements: 5.1, 5.2_
 
-- [ ] 7. Before / After component on the defect page
-  - [ ] 7.1 `BeforeAfter` client component, responsive grid
+- [x] 7. Before / After component on the defect page and verification workspace
+  - [x] 7.1 `BeforeAfter` client component, responsive grid
     - _Requirements: 6.1, 6.3_
-  - [ ] 7.2 Use evidence thumbnail as poster (depends on defect-detection-evidence task 8)
+  - [x] 7.2 Use evidence thumbnail as poster (depends on defect-detection-evidence task 8)
     - _Requirements: 6.2_
 
 - [ ] 8. Unit tests for `statusAfterVerdict`

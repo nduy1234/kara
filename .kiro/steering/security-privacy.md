@@ -26,7 +26,8 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 ## Files and media
 
 - Uploads: allow-listed types only (MP4, MOV, WebM), size checked against `maxUploadMb`, saved as `<uuid>.<ext>`. Never use client file names on disk.
-- Media route: serve only names matching `^[0-9a-f-]{36}\.(mp4|mov|webm)$` from the uploads folder; anything else is 404.
+- Evidence images: JPEG only, signature `FF D8 FF` checked, max 1.5 MB.
+- Media route: serve only names matching `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$` from the uploads folder; anything else is 404.
 - Never build a file path from unvalidated input.
 
 ## Output safety

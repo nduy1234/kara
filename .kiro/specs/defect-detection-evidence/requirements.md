@@ -53,6 +53,8 @@ Defines what the AI must return for each finding, how confidence is applied, and
 3. WHEN the browser requests the video with a `Range` header THE SYSTEM SHALL respond 206 with the requested bytes, so seeking works without downloading the whole file.
 4. WHEN a defect belongs to a sample inspection with no video THE SYSTEM SHALL show a placeholder that explains no video is attached.
 5. THE SYSTEM SHALL display timestamps as `m:ss`.
+6. WHEN an analyzed inspection with video is opened THE SYSTEM SHALL capture a still frame at each defect timestamp that has none, store it as a JPEG evidence image, and show it on findings, gallery cards, the punch list, and the verification "Before" pane.
+7. WHEN the browser cannot decode the video THE SYSTEM SHALL skip frame capture without an error and keep timestamp playback working.
 
 ### Requirement 5: Inspector review
 

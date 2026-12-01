@@ -27,8 +27,8 @@
 - [x] 6. Provider resolution (`auto`, `gemini`, `mock`)
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 7. Upload progress
-  - Replace `fetch` with `XMLHttpRequest` in the upload form to show a percentage bar during upload
+- [x] 7. Upload progress
+  - `uploadWithProgress` (XHR) drives a percentage bar and the processing stepper
   - _Requirements: 2.1_
 
 - [ ] 8. Validate Gemini on real footage

@@ -36,7 +36,8 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL store uploads under server-generated `<uuid>.<ext>` names.
-2. WHEN a media request's file name does not match `^[0-9a-f-]{36}\.(mp4|mov|webm)$` THE SYSTEM SHALL respond 404.
+2. WHEN a media request's file name does not match `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$` THE SYSTEM SHALL respond 404.
+4. WHEN an evidence image is uploaded THE SYSTEM SHALL require the JPEG signature `FF D8 FF` and a size of at most 1.5 MB.
 3. THE SYSTEM SHALL serve media with its stored MIME type and `X-Content-Type-Options: nosniff`.
 
 ### Requirement 4: HTTP hardening

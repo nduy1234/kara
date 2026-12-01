@@ -26,14 +26,14 @@
 - [x] 7. Defect gallery with URL filters and severity sort
   - _Requirements: 6.1, 6.2, 6.3_
 
-- [ ] 8. Evidence thumbnails
-  - [ ] 8.1 Add `evidenceImage: string | null` to `Defect`
-  - [ ] 8.2 Client frame capture at each timestamp after analysis
-  - [ ] 8.3 `POST /api/defects/:id/evidence` (JPEG only, max 1 MB) and media route support for `.jpg`
-  - [ ] 8.4 Show thumbnails on gallery cards and punch list rows
-  - _Requirements: 4.1, 6.1_
+- [x] 8. Evidence thumbnails
+  - [x] 8.1 Add `evidenceImage: string | null` to `Defect`
+  - [x] 8.2 Client frame capture at each timestamp after analysis
+  - [x] 8.3 `POST /api/inspections/:id/evidence` (JPEG signature checked, max 1.5 MB, one audit event per batch) and media route support for `.jpg`
+  - [x] 8.4 Show thumbnails on gallery cards and punch list rows
+  - _Requirements: 4.1, 4.6, 4.7, 6.1_
 
-- [ ] 9. Timeline markers under the evidence player
+- [x] 9. Timeline markers under the evidence player
   - _Requirements: 4.1_
 
 - [ ] 10. Unit tests for `FindingSchema` and Demo provider determinism

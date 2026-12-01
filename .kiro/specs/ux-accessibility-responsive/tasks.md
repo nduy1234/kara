@@ -15,21 +15,21 @@
 - [x] 5. Labels, aria attributes, focus outline, text-labeled badges, table headers
   - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6_
 
-- [ ] 6. Accessibility completion
-  - [ ] 6.1 Skip-to-content link
+- [x] 6. Accessibility completion
+  - [x] 6.1 Skip-to-content link
     - _Requirements: 4.7_
-  - [ ] 6.2 Escape closes mobile menu and restores focus
+  - [x] 6.2 Escape closes mobile menu and restores focus
     - _Requirements: 4.8_
-  - [ ] 6.3 Reduced-motion variants
+  - [x] 6.3 Reduced-motion variants
     - _Requirements: 4.9_
-  - [ ] 6.4 Contrast check of all badge tones and `slate-400` text; replace any below 4.5:1
+  - [x] 6.4 Contrast check of all badge tones and `slate-400` text; replace any below 4.5:1
     - _Requirements: 4.4_
 
-- [ ] 7. `app/loading.tsx` skeleton and `app/error.tsx` boundary
+- [x] 7. `app/loading.tsx` skeleton and `app/error.tsx` boundary
   - _Requirements: 3.5, 3.6_
 
-- [ ] 8. Responsive verification
-  - Screenshot every route at 360, 768, and 1280 px and fix any horizontal page scroll
+- [x] 8. Responsive verification
+  - CI screenshots every screen at 390, 820, and 1440 px and fails on horizontal page scroll
   - _Requirements: 2.1_
 
 - [ ] 9. axe-core scan of every route in CI
