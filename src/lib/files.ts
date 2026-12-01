@@ -8,6 +8,8 @@ import { HttpError } from "@/lib/http";
 
 const ALLOWED: Record<string, string> = {
   "video/mp4": "mp4",
+  // M4V is an MPEG-4 container; it is stored and served as MP4 [video-inspection-workflow 1.2].
+  "video/x-m4v": "mp4",
   "video/quicktime": "mov",
   "video/webm": "webm",
 };
@@ -17,17 +19,27 @@ const MEDIA_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$/;
 
 function extFromName(name: string): string | null {
   const ext = name.split(".").pop()?.toLowerCase();
+  if (ext === "m4v") return "mp4";
   return ext && ext in EXT_TO_MIME ? ext : null;
 }
 
-/** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
-export async function saveVideo(file: File, maxUploadMb: number, durationSec: number | null): Promise<VideoRef> {
+/**
+ * Check an uploaded video's type and size without writing anything. Returns the stored extension.
+ * Call it before saving frames so a rejected upload stores nothing [video-inspection-workflow 1.3–1.4].
+ */
+export function checkVideo(file: File, maxUploadMb: number): string {
   const ext = ALLOWED[file.type] ?? extFromName(file.name);
-  if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, MOV, or WebM video.");
+  if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, M4V, MOV, or WebM video.");
   if (file.size === 0) throw new HttpError(400, "The uploaded file is empty.");
   if (file.size > maxUploadMb * 1024 * 1024) {
     throw new HttpError(413, `Video exceeds the ${maxUploadMb} MB upload limit.`);
   }
+  return ext;
+}
+
+/** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
+export async function saveVideo(file: File, maxUploadMb: number, durationSec: number | null): Promise<VideoRef> {
+  const ext = checkVideo(file, maxUploadMb);
 
   await fs.mkdir(uploadsDir, { recursive: true });
   const fileName = `${randomUUID()}.${ext}`;

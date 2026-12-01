@@ -13,6 +13,9 @@
   --color-ink-750: #18223a;
   --color-ink-700: #212c47;
   --color-ink-600: #2e3b5a;
+  /* Lightened from Tailwind's #62748e so slate-500 text meets 4.5:1 on ink-750 and darker
+     (5.0:1 on ink-800) [ux-accessibility-responsive 4.4]. */
+  --color-slate-500: #7a8ba5;
   --color-line: #1a2440;
   --color-line-strong: #26324f;
 

@@ -19,7 +19,7 @@ import {
   type Inspection,
 } from "@/lib/domain/types";
 import { formatTimestamp } from "@/lib/utils";
-import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
+import { checkVideo, loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { recordAudit } from "./audit";
@@ -59,6 +59,7 @@ export async function createInspection(input: {
   if (!projects.some((p) => p.id === input.projectId)) throw new HttpError(400, "Unknown project.");
 
   const durationSec = input.durationSec ?? null;
+  checkVideo(input.file, settings.maxUploadMb); // before any file is written
   const frames = await saveFrames(input.frames, FRAME_LIMITS.inspection, durationSec);
   const video = await saveVideo(input.file, settings.maxUploadMb, durationSec);
 

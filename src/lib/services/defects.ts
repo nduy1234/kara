@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PRIORITY_LABEL, recommendPriority, suggestDueDate } from "@/lib/domain/coordinator";
 import type { ApproveTaskInput, DefectFilter, UpdateDefectInput } from "@/lib/domain/schemas";
 import { effectiveVerdict } from "@/lib/domain/types";
-import { canTransition, DEFECT_STATUS_LABEL, requiresReason } from "@/lib/domain/status";
+import { canTransition, DEFECT_STATUS_LABEL, OPEN_STATUSES, requiresReason } from "@/lib/domain/status";
 import { isSafetyCritical } from "@/lib/domain/verification";
 import type {
   Contractor,
@@ -122,6 +122,10 @@ function assignContractor(db: Database, d: Defect, contractorId: string | null, 
 export async function updateDefect(id: string, input: UpdateDefectInput): Promise<Defect> {
   return mutateDb((db) => {
     const d = findTask(db, id);
+    // Verified work is closed: only notes can be added [repair-coordination 3.3, QA-7].
+    if (d.status === "visually_verified") {
+      throw new HttpError(409, "This repair is visually verified and closed. Add a note instead of editing it.");
+    }
     const changes: string[] = [];
     const before = d.status;
     const previousContractor = d.contractorId;
@@ -184,6 +188,22 @@ export async function updateDefect(id: string, input: UpdateDefectInput): Promis
       }
       if (requiresReason(d.status, input.status) && !input.reason) {
         throw new HttpError(400, `Give a reason for moving to "${DEFECT_STATUS_LABEL[input.status]}".`);
+      }
+      // After a verification, the human decision is recorded on that verification so the comparison,
+      // the decision, and any safety acknowledgment stay together [repair-verification 4.5, QA-2].
+      if (
+        d.status === "requires_human_review" &&
+        (input.status === "visually_verified" || input.status === "unresolved")
+      ) {
+        const latest = db.verifications
+          .filter((v) => v.defectId === d.id)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        if (latest) {
+          throw new HttpError(
+            409,
+            `This task has a verification waiting for a decision. Record it with the Human decision panel (POST /api/verifications/${latest.id}/override) so it stays with the comparison.`,
+          );
+        }
       }
       if (input.status === "assigned") d.approvedAt ??= new Date().toISOString();
       changes.push(`status ${DEFECT_STATUS_LABEL[d.status]} → ${DEFECT_STATUS_LABEL[input.status]}`);
@@ -315,6 +335,10 @@ export async function applySuggestions(ids: string[], kind: "assign" | "priority
           message: `Approved coordinator suggestion for "${d.title}": assigned to ${c.name} (${c.company}), due ${d.dueDate}.`,
         });
       } else {
+        if (!OPEN_STATUSES.includes(d.status)) {
+          skipped.push({ id, reason: `status is ${DEFECT_STATUS_LABEL[d.status]}` });
+          continue;
+        }
         const rec = recommendPriority(d, {
           today,
           threshold: db.settings.confidenceThreshold,

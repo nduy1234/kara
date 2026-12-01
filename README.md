@@ -66,7 +66,7 @@ Settings → AI provider selects one explicitly, or `Auto` (Gemini, then OpenAI-
 - Every step (uploads, processing, detections, original evidence, AI recommendations, approvals, assignments, contractor updates, follow-ups, verification results, unresolved defects, final status, reports) is written to an append-only journal.
 - Events are hash-chained with SHA-256. The store rejects any change to past events, verification results, decisions, notes, or original evidence. Human decisions are added next to the original verification result, never written over it.
 - Download a PDF report from a project record or inspection page. Each report's SHA-256 is recorded in the journal.
-- Check a saved database independently: `node scripts/verify-journal.mjs .data/db.json`.
+- Check a saved database independently: `node scripts/verify-journal.mjs .data/db.json`. Add `--head <hash>` with a head hash you recorded earlier (from the journal page or a PDF report) to also detect removal of the newest events.
 
 ## Architecture
 

@@ -114,6 +114,33 @@ check(
   "rejects more than 24 frames",
 );
 
+// A rejected upload stores nothing, not even its frames [video-inspection-workflow 1.3, QA-4].
+if (process.env.DATA_DIR) {
+  const { readdir } = await import("node:fs/promises");
+  const uploadsDir = `${process.env.DATA_DIR}/uploads`;
+  const count = async () => (await readdir(uploadsDir).catch(() => [])).length;
+  const beforeReject = await count();
+  await json("/api/inspections", {
+    method: "POST",
+    body: upload({ title: "Rejected", projectId, durationSec: 90 }, { type: "text/plain", name: "notes.txt" }),
+  });
+  check((await count()) === beforeReject, "a rejected video upload leaves no files in uploads [QA-4]");
+} else {
+  check(true, "DATA_DIR not set; upload-folder check skipped");
+}
+const m4v = await json("/api/inspections", {
+  method: "POST",
+  body: upload({ title: "M4V walkthrough", projectId, durationSec: 90 }, { type: "video/x-m4v", name: "walk.m4v" }),
+});
+check(
+  m4v.status === 201 && m4v.body.data.video?.fileName.endsWith(".mp4"),
+  "accepts .m4v video, stored as MP4 [video-inspection-workflow 1.2, QA-3]",
+);
+check(
+  (await patch("not-a-uuid", { priority: 2 })).status === 400,
+  "a malformed record id is rejected with 400 [security-privacy-testing 2.2, QA-8]",
+);
+
 const created = await json("/api/inspections", {
   method: "POST",
   body: upload({ title: "Smoke walkthrough", projectId, location: "Level 1", durationSec: 90 }),
@@ -461,6 +488,74 @@ check(
   approved.status === 200 && (await json(`/api/defects/${wiring.id}`)).body.data.defect.status === "visually_verified",
   "human approval sets Visually verified",
 );
+check(
+  (await patch(wiring.id, { priority: 1 })).status === 409 &&
+    (await patch(wiring.id, { contractorId: contractors[1]?.id ?? contractorId })).status === 409,
+  "a visually verified task is closed to edits [repair-coordination 3.3, QA-7]",
+);
+
+// Decisions after a verification are recorded on the verification, and a task that became
+// safety-critical after it was verified still needs the acknowledgment [repair-verification 4.4–4.5, QA-1, QA-2].
+const SAFETY_TITLE =
+  /fire|firestop|rated|guardrail|handrail|fall|structural|beam|joist|load|electri|energi[sz]ed|conductor|junction|breaker|gas|egress|smoke|sprinkler/i;
+let plain = null;
+const reviewFirst = (d) => (["detected", "awaiting_review"].includes(d.status) ? 0 : 1);
+for (const d of (await json("/api/defects")).body.data.sort((a, b) => reviewFirst(a) - reviewFirst(b))) {
+  const safety =
+    d.severity === "critical" ||
+    ["exposed_wiring", "missing_materials"].includes(d.category) ||
+    SAFETY_TITLE.test(d.title);
+  if (safety || !["detected", "awaiting_review", "assigned", "in_progress"].includes(d.status)) continue;
+  if ((await json(`/api/defects/${d.id}`)).body.data.verifications.length === 0) {
+    plain = d;
+    break;
+  }
+}
+if (plain) {
+  if (["detected", "awaiting_review"].includes(plain.status)) {
+    await json(`/api/defects/${plain.id}/approve`, json2("POST", { contractorId }));
+  }
+  if ((await json(`/api/defects/${plain.id}`)).body.data.defect.status === "assigned") {
+    await patch(plain.id, { status: "in_progress" });
+  }
+  await patch(plain.id, { status: "repair_submitted" });
+  const one = new FormData();
+  one.set("source", "images");
+  one.append("frame:0", jpeg(9), "photo.jpg");
+  const pv = await json(`/api/defects/${plain.id}/verifications`, { method: "POST", body: one });
+  check(
+    pv.status === 201 && pv.body.data.outcome === "human_review_required" && pv.body.data.safetyCritical === false,
+    "one photo of a non-safety repair → Human review required",
+  );
+  check(
+    (await patch(plain.id, { status: "visually_verified", reason: "Checked in person", acknowledgeSafety: true }))
+      .status === 409,
+    "a task with a verification is decided on that verification, not by a status edit [QA-2]",
+  );
+  check((await patch(plain.id, { severity: "critical" })).status === 200, "severity can be raised during review");
+  check(
+    (
+      await json(
+        `/api/verifications/${pv.body.data.id}/override`,
+        json2("POST", { verdict: "verified", reason: "Checked in person" }),
+      )
+    ).status === 400,
+    "a repair that became safety-critical after verification still needs acknowledgment [QA-1]",
+  );
+  const signed = await json(
+    `/api/verifications/${pv.body.data.id}/override`,
+    json2("POST", { verdict: "verified", reason: "Checked in person", acknowledgeSafety: true }),
+  );
+  const after = (await json(`/api/defects/${plain.id}`)).body.data;
+  check(
+    signed.status === 200 &&
+      after.defect.status === "visually_verified" &&
+      after.verifications[0].decisions.at(-1)?.acknowledgedSafety === true,
+    "the acknowledged decision is recorded on the verification [repair-verification 4.5]",
+  );
+} else {
+  check(false, "found a non-safety task without verifications for the decision checks");
+}
 // Manual verification of a safety-critical task also needs the acknowledgment.
 const criticalTask = (await json("/api/defects")).body.data.find(
   (d) => d.status === "awaiting_review" && d.severity === "critical",
@@ -535,9 +630,15 @@ if (suggestionTarget) {
 }
 
 // Human review decision needs a reason.
-const human = (await json("/api/defects?status=requires_human_review")).body.data.find(
-  (d) => ![taskA.id, taskB.id, taskC.id].includes(d.id),
-);
+// A task in human review without a verification (for example a low-confidence finding).
+let human = null;
+for (const d of (await json("/api/defects?status=requires_human_review")).body.data) {
+  if ([taskA.id, taskB.id, taskC.id].includes(d.id)) continue;
+  if ((await json(`/api/defects/${d.id}`)).body.data.verifications.length === 0) {
+    human = d;
+    break;
+  }
+}
 if (human) {
   check(
     (await patch(human.id, { status: "visually_verified" })).status === 400,

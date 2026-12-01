@@ -358,7 +358,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
               }
             />
             <CardBody>
-              <TaskControls task={task} contractors={contractors} reviewMode={inReview} />
+              <TaskControls task={task} contractors={contractors} reviewMode={inReview} hasVerification={!!latest} />
             </CardBody>
           </Card>
 
@@ -369,7 +369,7 @@ export default async function RepairTaskPage({ params }: { params: Promise<{ id:
                 <HumanDecision
                   verificationId={latest.id}
                   aiVerdict={latest.verdict}
-                  safetyCritical={latest.safetyCritical}
+                  safetyCritical={latest.safetyCritical || safety}
                   pending
                 />
               </CardBody>

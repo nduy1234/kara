@@ -36,10 +36,13 @@ export function TaskControls({
   task,
   contractors,
   reviewMode = false,
+  hasVerification = false,
 }: {
   task: Defect;
   contractors: Contractor[];
   reviewMode?: boolean;
+  /** True when the task has a verification; its human decision is then made in the decision panel. */
+  hasVerification?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -73,9 +76,14 @@ export function TaskControls({
 
   const locked = task.status === "visually_verified";
   // In review mode, assignment happens through the approval form.
+  const decidedOnVerification =
+    hasVerification && task.status === "requires_human_review"
+      ? (s: DefectStatus) => s === "visually_verified" || s === "unresolved"
+      : () => false;
   const transitions = nextStatuses(task.status).filter(
     (s) =>
-      (s !== "verification_pending" && s !== "assigned") || (s === "assigned" && !!task.contractorId && !reviewMode),
+      !decidedOnVerification(s) &&
+      ((s !== "verification_pending" && s !== "assigned") || (s === "assigned" && !!task.contractorId && !reviewMode)),
   );
   const assignmentUnchanged = contractorId === (task.contractorId ?? "") && dueDate === (task.dueDate ?? "");
 

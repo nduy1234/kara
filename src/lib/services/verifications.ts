@@ -18,7 +18,7 @@ import {
   isSafetyCritical,
   outcomeForVerdict,
 } from "@/lib/domain/verification";
-import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
+import { checkVideo, loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { AFTER_ILLUSTRATION } from "@/lib/store/migrate";
@@ -67,6 +67,7 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
     frames = [{ fileName: AFTER_ILLUSTRATION[defect.category], timestampSec: 0 }];
   } else {
     const duration = evidence.kind === "video" ? evidence.durationSec : null;
+    if (evidence.kind === "video") checkVideo(evidence.file, settings.maxUploadMb); // before any file is written
     frames = await saveFrames(evidence.frames, FRAME_LIMITS.verification, duration);
     if (evidence.kind === "video") video = await saveVideo(evidence.file, settings.maxUploadMb, duration);
   }
@@ -195,7 +196,9 @@ export async function overrideVerification(
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
     if (latest?.id !== v.id) throw new HttpError(409, "Only the latest verification for a task can be decided.");
 
-    if (verdict === "verified" && v.safetyCritical && !acknowledgeSafety) {
+    // Safety-critical at verification time, or now (severity or category may have changed since) [QA-1].
+    const safetyCritical = v.safetyCritical || isSafetyCritical(defect);
+    if (verdict === "verified" && safetyCritical && !acknowledgeSafety) {
       throw new HttpError(
         400,
         "Marking a safety-critical repair visually verified needs your explicit acknowledgment that PhantomInspect does not certify safety or compliance.",
@@ -237,7 +240,7 @@ export async function overrideVerification(
       entityType: "verification",
       entityId: v.id,
       message: approval
-        ? `Inspector approved the ${OUTCOME_LABEL[outcome].toLowerCase()} result for "${defect.title}"${v.safetyCritical ? " (safety-critical, acknowledged)" : ""}: ${reason}. Original result kept: ${OUTCOME_LABEL[v.outcome]}. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`
+        ? `Inspector approved the ${OUTCOME_LABEL[outcome].toLowerCase()} result for "${defect.title}"${safetyCritical ? " (safety-critical, acknowledged)" : ""}: ${reason}. Original result kept: ${OUTCOME_LABEL[v.outcome]}. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`
         : `Inspector overrode the result for "${defect.title}" (${OUTCOME_LABEL[v.outcome]} → ${OUTCOME_LABEL[outcome]}): ${reason}. Original result kept on record. Status → ${DEFECT_STATUS_LABEL[defect.status]}.`,
     });
     afterStatusChange(db, defect, from, "the inspector decided the defect is still present");

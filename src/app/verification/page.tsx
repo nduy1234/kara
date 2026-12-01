@@ -220,7 +220,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                           <HumanDecision
                             verificationId={v.id}
                             aiVerdict={v.verdict}
-                            safetyCritical={v.safetyCritical}
+                            safetyCritical={v.safetyCritical || safety}
                             pending={d.status === "requires_human_review"}
                             current={d.status === "visually_verified" || d.status === "unresolved" ? d.status : null}
                           />

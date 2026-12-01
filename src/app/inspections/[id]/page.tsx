@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InspectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [result, { settings }, audit] = await Promise.all([
+  const [result, { settings, provider }, audit] = await Promise.all([
     getInspection(id),
     getSettings(),
     listAudit({ inspectionId: id, limit: 12 }),
@@ -51,6 +51,8 @@ export default async function InspectionDetailPage({ params }: { params: Promise
   }));
   const actionable = findings.filter((f) => f.status !== "dismissed" && !f.belowThreshold);
   const isDemo = inspection.provider === "demo";
+  // The provider that a (re-)run would use now. Demo mode is never presented as AI analysis [video-inspection-workflow 5.5].
+  const runsDemo = !provider.isRealAI;
   const message = inspectionMessage(
     inspection,
     findings.filter((f) => f.status !== "dismissed"),
@@ -69,7 +71,12 @@ export default async function InspectionDetailPage({ params }: { params: Promise
               <Film className="size-4" aria-hidden /> All inspections
             </ButtonLink>
             {inspection.status === "completed" && inspection.video && (
-              <AnalyzeButton inspectionId={inspection.id} label="Re-run analysis" variant="secondary" />
+              <AnalyzeButton
+                inspectionId={inspection.id}
+                label={runsDemo ? "Re-run demo analysis" : "Re-run analysis"}
+                variant="secondary"
+                simulated={runsDemo}
+              />
             )}
             <ReportButton
               href={`/api/inspections/${inspection.id}/report`}
@@ -105,7 +112,13 @@ export default async function InspectionDetailPage({ params }: { params: Promise
         )}
       </div>
 
-      {isDemo && inspection.status === "completed" && <DemoNotice sample={inspection.isSample} className="mb-6" />}
+      {((isDemo && inspection.status === "completed") || (runsDemo && inspection.status !== "completed")) && (
+        <DemoNotice
+          what={inspection.status === "completed" ? "findings" : "analysis results"}
+          sample={inspection.isSample}
+          className="mb-6"
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <PhantomCallout message={message} className="lg:col-span-2" />
@@ -144,7 +157,16 @@ export default async function InspectionDetailPage({ params }: { params: Promise
             </p>
             <AnalyzeButton
               inspectionId={inspection.id}
-              label={inspection.status === "failed" ? "Retry analysis" : "Run AI analysis"}
+              label={
+                runsDemo
+                  ? inspection.status === "failed"
+                    ? "Retry demo analysis"
+                    : "Run demo analysis (simulated)"
+                  : inspection.status === "failed"
+                    ? "Retry analysis"
+                    : "Run AI analysis"
+              }
+              simulated={runsDemo}
             />
           </CardBody>
         </Card>

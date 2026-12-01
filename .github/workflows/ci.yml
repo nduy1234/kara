@@ -44,6 +44,11 @@ jobs:
           node scripts/verify-journal.mjs "$DB"
           node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync(process.argv[1]));d.audit[4].message+=" (edited)";fs.writeFileSync("tampered.json",JSON.stringify(d))' "$DB"
           if node scripts/verify-journal.mjs tampered.json; then echo "Tampering was not detected"; exit 1; else echo "Tampering detected as expected"; fi
+          # Removing the newest events is caught against a head hash recorded earlier.
+          HEAD_HASH=$(node -e 'const d=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(d.audit[d.audit.length-3].hash)' "$DB")
+          node -e 'const fs=require("fs");const d=JSON.parse(fs.readFileSync(process.argv[1]));d.audit.splice(-3);fs.writeFileSync("truncated.json",JSON.stringify(d))' "$DB"
+          node scripts/verify-journal.mjs truncated.json
+          if node scripts/verify-journal.mjs truncated.json --head "$HEAD_HASH"; then echo "Truncation was not detected"; exit 1; else echo "Truncation detected as expected"; fi
       - name: Browser check, screenshots, and PDF report (real video)
         env:
           DATA_DIR: ${{ runner.temp }}/phantominspect-ui

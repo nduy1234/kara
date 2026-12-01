@@ -131,6 +131,19 @@ describe("hash-chained journal [audit-journal-history 2]", () => {
       const bad = path.join(dir, "bad.json");
       writeFileSync(bad, JSON.stringify(tampered));
       assert.throws(() => execFileSync(process.execPath, [script, bad], { stdio: "pipe" }));
+
+      // Removing the newest events keeps the chain valid; a recorded head hash catches it.
+      const head = db.audit[4]!.hash;
+      const truncated = clone(db);
+      truncated.audit.splice(4);
+      const short = path.join(dir, "short.json");
+      writeFileSync(short, JSON.stringify(truncated));
+      assert.match(execFileSync(process.execPath, [script, short], { encoding: "utf8" }), /OK {2}4 events verified/);
+      assert.throws(() => execFileSync(process.execPath, [script, short, "--head", head], { stdio: "pipe" }));
+      assert.match(
+        execFileSync(process.execPath, [script, ok, "--head", head], { encoding: "utf8" }),
+        /recorded head is event #5; 1 event\(s\) were added after it/,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

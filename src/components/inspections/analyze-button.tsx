@@ -11,10 +11,13 @@ export function AnalyzeButton({
   inspectionId,
   label = "Run AI analysis",
   variant = "primary",
+  simulated = false,
 }: {
   inspectionId: string;
   label?: string;
   variant?: "primary" | "secondary";
+  /** True when the active provider is Demo mode: copy must not present the result as AI analysis. */
+  simulated?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -24,7 +27,15 @@ export function AnalyzeButton({
     setBusy(true);
     try {
       await api(`/api/inspections/${inspectionId}/analyze`, { method: "POST" });
-      toast({ kind: "success", title: "Analysis complete", body: "Phantom refreshed the findings." });
+      toast(
+        simulated
+          ? {
+              kind: "success",
+              title: "Demo findings attached",
+              body: "Demo mode (simulated): sample findings, not AI analysis.",
+            }
+          : { kind: "success", title: "Analysis complete", body: "Phantom refreshed the findings." },
+      );
     } catch (err) {
       toast({ kind: "error", title: "Analysis failed", body: err instanceof Error ? err.message : "Unknown error." });
     } finally {
@@ -40,7 +51,7 @@ export function AnalyzeButton({
       ) : (
         <Sparkles className="size-4" aria-hidden />
       )}
-      {busy ? "Phantom is inspecting…" : label}
+      {busy ? (simulated ? "Attaching demo findings…" : "Phantom is inspecting…") : label}
     </Button>
   );
 }

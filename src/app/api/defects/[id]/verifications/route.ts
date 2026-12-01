@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { framesFromForm } from "@/lib/files";
-import { HttpError, ok, route } from "@/lib/http";
+import { HttpError, ok, route, routeId } from "@/lib/http";
 import { verifyRepair, type FollowUpEvidence } from "@/lib/services/verifications";
 
 export const runtime = "nodejs";
@@ -15,7 +15,7 @@ export const maxDuration = 300;
  * `source=sample`: seeded sample evidence (Demo mode, sample tasks only).
  */
 export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
-  const { id } = await ctx.params;
+  const id = await routeId(ctx.params);
   let form: FormData;
   try {
     form = await req.formData();

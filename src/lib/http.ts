@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 
 export class HttpError extends Error {
   constructor(
@@ -44,4 +44,11 @@ export function route<A extends unknown[]>(handler: (...args: A) => Promise<Resp
       return handleError(err);
     }
   };
+}
+
+const RouteIdSchema = z.object({ id: z.string().uuid() });
+
+/** Read a record id from route params and reject anything that is not a UUID with 400 [security-privacy-testing 2.2]. */
+export async function routeId(params: Promise<{ id: string }>): Promise<string> {
+  return RouteIdSchema.parse(await params).id;
 }
