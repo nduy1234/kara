@@ -15,16 +15,16 @@
 - [x] 5. Assignment with due date, auto-move to `assigned`
   - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 6. Unassign moves `assigned` / `in_progress` back to `open`
+- [x] 6. Unassign moves Assigned / In progress back to Awaiting review
   - Update `updateDefect` step 1 and add a smoke check
   - _Requirements: 5.4_
 
-- [ ] 7. Suggested assignment
-  - [ ] 7.1 `suggestContractor` and `suggestDueDate` in `lib/domain/suggest.ts`
+- [x] 7. Suggested assignment (see repair-coordination)
+  - [x] 7.1 `suggestContractor` and `suggestDueDate` in `lib/domain/suggest.ts`
     - _Requirements: 6.1, 6.2, 6.3_
-  - [ ] 7.2 Pre-fill `DefectActions` with suggestions and label them "Suggested"
+  - [x] 7.2 Pre-fill `DefectActions` with suggestions and label them "Suggested"
     - _Requirements: 6.1, 6.3, 6.5_
-  - [ ] 7.3 `POST /api/inspections/:id/assign-suggested` and "Assign all suggested" button
+  - [x] 7.3 Explicit select → review → confirm via `POST /api/coordinator/apply` (replaces "Assign all suggested")
     - _Requirements: 6.4, 6.5_
 
 - [ ] 8. Unit tests: transition table, `csvCell`, suggestion functions

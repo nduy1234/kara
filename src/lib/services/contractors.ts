@@ -22,7 +22,7 @@ export async function listContractors(): Promise<ContractorWorkload[]> {
         ...c,
         open,
         overdue: open.filter((d) => isOverdue(d.dueDate)).length,
-        verified: mine.filter((d) => d.status === "verified").length,
+        verified: mine.filter((d) => d.status === "visually_verified").length,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));

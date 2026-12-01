@@ -10,11 +10,12 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { BeforeAfter } from "@/components/verification/before-after";
+import { DEFECT_STATUS_LABEL, VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import { effectiveVerdict } from "@/lib/domain/types";
 import { verdictMessage } from "@/lib/phantom";
-import { getDefect, listDefects } from "@/lib/services/defects";
+import { getDefect } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
-import { listRecentVerifications } from "@/lib/services/verifications";
+import { listRecentVerifications, listVerificationQueue } from "@/lib/services/verifications";
 import { first, type RawSearchParams } from "@/lib/search-params";
 import { cn, formatDateTime, formatTimestamp, humanize, percent } from "@/lib/utils";
 import { evidencePath } from "@/lib/media";
@@ -25,7 +26,7 @@ export const metadata = { title: "Verification Workspace" };
 export default async function VerificationPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const sp = await searchParams;
   const [queue, recent, { provider }] = await Promise.all([
-    listDefects({ status: "ready_for_verification", includeLowConfidence: true }),
+    listVerificationQueue(),
     listRecentVerifications(10),
     getSettings(),
   ]);
@@ -46,7 +47,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <Card className="xl:col-span-4">
-          <CardHeader title="Ready for verification" description={`${queue.length} repair${queue.length === 1 ? "" : "s"} reported complete`} />
+          <CardHeader title="Verification queue" description={`${queue.length} task${queue.length === 1 ? "" : "s"}: repair submitted, pending, or needing your decision`} />
           {queue.length === 0 ? (
             <EmptyState mood="happy" title="Nothing to verify." description="Items appear here when a contractor reports a repair complete." />
           ) : (
@@ -69,7 +70,7 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-white">{q.title}</span>
                         <span className="block truncate text-xs text-slate-400">{q.contractor?.company ?? "Unassigned"} · @ {formatTimestamp(q.timestampSec)}</span>
-                        <span className="mt-1 block"><SeverityBadge severity={q.severity} /></span>
+                        <span className="mt-1 flex flex-wrap gap-1"><StatusBadge status={q.status} /><SeverityBadge severity={q.severity} /></span>
                       </span>
                     </Link>
                   </li>
@@ -86,12 +87,12 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                 mood="happy"
                 title="No repair selected."
                 description="When a contractor reports a fix, pick it from the queue to compare before and after."
-                action={<ButtonLink href="/punch-list?status=in_progress" variant="secondary">See repairs in progress</ButtonLink>}
+                action={<ButtonLink href="/coordinator" variant="secondary">Open the coordinator</ButtonLink>}
               />
             </Card>
           ) : (
             <>
-              <Card glow={d.status === "ready_for_verification"}>
+              <Card glow={VERIFIABLE_STATUSES.includes(d.status)}>
                 <CardHeader
                   title={d.title}
                   description={`${d.location || "No location"} · ${d.contractor ? `${d.contractor.company}` : "Unassigned"}`}
@@ -111,14 +112,14 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                   />
                   <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                     <PhantomCallout compact message={verdictMessage(latest ? effectiveVerdict(latest) : null, d.location, latest?.provider === "demo" && !latest.override)} />
-                    {d.status === "ready_for_verification" ? (
+                    {VERIFIABLE_STATUSES.includes(d.status) ? (
                       <div>
                         <p className="mb-2 text-xs font-medium tracking-wide text-slate-300">Upload follow-up evidence</p>
                         <VerifyForm defectId={d.id} location={d.location} isRealAI={provider.isRealAI} />
                       </div>
                     ) : (
                       <div className="rounded-xl border border-line bg-ink-900/50 p-4 text-sm text-slate-300">
-                        This defect is <span className="font-medium text-white">{humanize(d.status)}</span>. Verification uploads open again when it is marked ready.
+                        This task is <span className="font-medium text-white">{DEFECT_STATUS_LABEL[d.status]}</span>. Follow-up uploads open when the contractor submits the repair.
                       </div>
                     )}
                   </div>

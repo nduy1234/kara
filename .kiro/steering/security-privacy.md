@@ -46,6 +46,13 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 - Prompts ask only about construction defects, never about people.
 - `.data/` is gitignored. Never commit sample client footage; demo clips must be our own recordings.
 
+## Automation limits
+
+- The repair coordinator (`src/lib/domain/coordinator.ts`) is advisory. It has no I/O and must never be called from code that writes data without an inspector request.
+- Never add code that sends email, SMS, chat, webhooks, or any external message. Reminders are drafts the user copies or opens in their own mail client.
+- Never assign a contractor, set a due date, or change priority on the user's behalf. Bulk changes go through `POST /api/coordinator/apply` with explicit IDs after a confirmation screen.
+- Every important action writes an audit event in the same mutation.
+
 ## Accepted gaps (hackathon)
 
 No authentication, no rate limiting, local disk storage. These are documented in the README. Do not present the demo as production-ready.

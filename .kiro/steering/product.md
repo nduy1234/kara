@@ -24,22 +24,26 @@ Primary user: the field inspector, on a phone at the site and a laptop afterward
 ## Product principles
 
 1. **Evidence first.** Every finding links to the moment in the video where it is visible. No finding without a timestamp.
-2. **The inspector decides.** AI proposes; the inspector can dismiss, re-rate, or override anything, and the override is recorded.
+2. **The inspector decides.** AI and the coordinator propose; the inspector approves, edits, assigns, dismisses, or overrides, and every decision is recorded. Automation never assigns a contractor, sends a message, or makes a commitment on its own.
 3. **Honest confidence.** Show the AI's confidence. Hold back anything below the threshold.
 4. **Works on stage.** The full flow must run with no API key using Demo AI, clearly labeled.
 5. **Small and complete beats large and partial.** Finish the end-to-end flow before adding modules.
 
 ## Modules (fixed set)
 
-Executive Dashboard · AI Video Inspection · Defect Detection & Evidence · Punch List Management · Contractor & Repair Coordination · AI Repair Verification · Inspection History & Audit Journal · Settings & AI Configuration.
+Executive Dashboard · AI Video Inspection · Defect Detection & Evidence · Repair Coordinator · Punch List Management · Contractor & Repair Coordination · AI Repair Verification · Inspection History & Audit Journal · Settings & AI Configuration.
+
+## Repair task statuses
+
+Detected → Awaiting review → Assigned → In progress → Repair submitted → Verification pending → Visually verified, with Unresolved, Requires human review, and Dismissed as side states. The allow-list is in `src/lib/domain/status.ts`; the spec is `repair-coordination`.
 
 ## Out of scope for the hackathon
 
-Authentication and roles, multi-tenant data, contractor portal, notifications, cloud storage, background job queues, native mobile apps. Do not add these without the user's explicit request.
+Authentication and roles, multi-tenant data, contractor portal, sending notifications or messages of any kind, cloud storage, background job queues, native mobile apps. Do not add these without the user's explicit request.
 
 ## Specs
 
 Each feature has a spec in `.kiro/specs/<name>/` with `requirements.md`, `design.md`, and `tasks.md`:
-`product-requirements`, `architecture-and-data`, `video-inspection-workflow`, `defect-detection-evidence`, `punch-list-coordination`, `repair-verification`, `audit-journal-history`, `ux-accessibility-responsive`, `security-privacy-testing`.
+`product-requirements`, `architecture-and-data`, `video-inspection-workflow`, `defect-detection-evidence`, `repair-coordination`, `punch-list-coordination`, `repair-verification`, `audit-journal-history`, `ux-accessibility-responsive`, `security-privacy-testing`.
 
 Before implementing a feature, read its spec, implement against its acceptance criteria, and tick the matching task in `tasks.md`. If behavior must change, update the spec in the same commit.

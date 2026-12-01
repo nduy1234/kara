@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Search } from "lucide-react";
-import { SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/field";
-import type { DefectStatus, Severity } from "@/lib/domain/types";
+import type { DefectStatus, Priority, Severity } from "@/lib/domain/types";
 import { cn, formatDate, formatTimestamp } from "@/lib/utils";
 import { evidencePath } from "@/lib/media";
 
@@ -15,19 +15,32 @@ export interface PunchRow {
   project: string;
   location: string;
   severity: Severity;
+  priority: Priority;
   status: DefectStatus;
   contractor: string | null;
   trade: string | null;
+  suggestedTrade: string;
+  suggestedContractor: string | null;
+  nextAction: { label: string; kind: string };
+  notes: number;
   dueDate: string | null;
   timestampSec: number;
   confidence: number;
   evidenceImage: string | null;
 }
 
-export type SortKey = "item" | "priority" | "status" | "assignee" | "due" | "confidence";
+export type SortKey = "item" | "priority" | "status" | "assignee" | "due" | "action";
 
 const SEVERITY_RANK: Record<Severity, number> = { critical: 0, major: 1, minor: 2 };
-const STATUS_RANK: Record<DefectStatus, number> = { open: 0, assigned: 1, in_progress: 2, ready_for_verification: 3, verified: 4, dismissed: 5 };
+const STATUS_RANK: Record<DefectStatus, number> = {
+  requires_human_review: 0, detected: 1, awaiting_review: 2, unresolved: 3, assigned: 4, in_progress: 5,
+  repair_submitted: 6, verification_pending: 7, visually_verified: 8, dismissed: 9,
+};
+const ACTION_RANK: Record<string, number> = { follow_up: 0, decide: 1, send_back: 2, verify: 3, approve_assign: 4, review: 5, wait: 6, none: 7 };
+const ACTION_TONE: Record<string, string> = {
+  follow_up: "text-rose-300", decide: "text-orange-300", send_back: "text-rose-300", verify: "text-cyan-300",
+  approve_assign: "text-indigo-300", review: "text-indigo-300", wait: "text-slate-400", none: "text-slate-500",
+};
 
 function daysUntil(date: string, today: string): number {
   return Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
@@ -51,21 +64,21 @@ function Deadline({ date, done }: { date: string | null; done: boolean }) {
 /** Sortable, searchable punch list [punch-list-coordination 1]. */
 export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[]; initialSort?: SortKey }) {
   const [sort, setSort] = useState<SortKey>(initialSort);
-  const [dir, setDir] = useState<"asc" | "desc">(initialSort === "confidence" ? "desc" : "asc");
+  const [dir, setDir] = useState<"asc" | "desc">("asc");
   const [q, setQ] = useState("");
 
   const sorted = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const filtered = needle
-      ? rows.filter((r) => [r.title, r.location, r.project, r.contractor ?? "", r.trade ?? ""].some((s) => s.toLowerCase().includes(needle)))
+      ? rows.filter((r) => [r.title, r.location, r.project, r.contractor ?? "", r.trade ?? "", r.suggestedTrade, r.nextAction.label].some((s) => s.toLowerCase().includes(needle)))
       : rows;
     const cmp: Record<SortKey, (a: PunchRow, b: PunchRow) => number> = {
       item: (a, b) => a.title.localeCompare(b.title),
-      priority: (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
+      priority: (a, b) => a.priority - b.priority || SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
       status: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status],
       assignee: (a, b) => (a.contractor ?? "~").localeCompare(b.contractor ?? "~"),
       due: (a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"),
-      confidence: (a, b) => a.confidence - b.confidence,
+      action: (a, b) => (ACTION_RANK[a.nextAction.kind] ?? 9) - (ACTION_RANK[b.nextAction.kind] ?? 9),
     };
     const f = cmp[sort];
     return [...filtered].sort((a, b) => (dir === "asc" ? f(a, b) : f(b, a)) || SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
@@ -75,7 +88,7 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
     if (sort === key) setDir((d) => (d === "asc" ? "desc" : "asc"));
     else {
       setSort(key);
-      setDir(key === "confidence" ? "desc" : "asc");
+      setDir("asc");
     }
   }
 
@@ -104,7 +117,7 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
         </p>
       </div>
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[960px] text-left text-sm">
+        <table className="w-full min-w-[1080px] text-left text-sm">
           <thead className="text-[11px] tracking-wide text-slate-400 uppercase">
             <tr className="border-b border-line">
               {header("item", "Repair task", "pl-5")}
@@ -112,7 +125,7 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
               {header("status", "Status")}
               {header("assignee", "Assignee")}
               {header("due", "Deadline")}
-              {header("confidence", "Confidence")}
+              {header("action", "Next action")}
               <th scope="col" className="w-10 px-3 py-2.5"><span className="sr-only">Open</span></th>
             </tr>
           </thead>
@@ -131,7 +144,9 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-3 whitespace-nowrap"><SeverityBadge severity={r.severity} withPriority /></td>
+                <td className="px-3 py-3 whitespace-nowrap">
+                  <span className="flex flex-col items-start gap-1"><PriorityBadge priority={r.priority} /><SeverityBadge severity={r.severity} /></span>
+                </td>
                 <td className="px-3 py-3 whitespace-nowrap"><StatusBadge status={r.status} /></td>
                 <td className="px-3 py-3">
                   {r.contractor ? (
@@ -140,11 +155,19 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
                       <span className="text-[11px] text-slate-500">{r.trade}</span>
                     </span>
                   ) : (
-                    <Link href={`/defects/${r.id}`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Assign →</Link>
+                    <span className="block whitespace-nowrap">
+                      <span className="block text-xs text-slate-300">{r.suggestedContractor ? `Suggested: ${r.suggestedContractor}` : "No match on file"}</span>
+                      <span className="text-[11px] text-slate-500">{r.suggestedTrade}</span>
+                    </span>
                   )}
                 </td>
-                <td className="px-3 py-3 text-xs whitespace-nowrap"><Deadline date={r.dueDate} done={r.status === "verified"} /></td>
-                <td className="px-3 py-3 text-xs text-slate-300 tabular-nums">{Math.round(r.confidence * 100)}%</td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap"><Deadline date={r.dueDate} done={r.status === "visually_verified"} /></td>
+                <td className="px-3 py-3 text-xs">
+                  <Link href={r.nextAction.kind === "verify" ? `/verification?defect=${r.id}` : `/defects/${r.id}`} className={cn("font-medium hover:underline", ACTION_TONE[r.nextAction.kind])}>
+                    {r.nextAction.label}
+                  </Link>
+                  {r.notes > 0 && <span className="block text-[11px] text-slate-500">{r.notes} note{r.notes === 1 ? "" : "s"}</span>}
+                </td>
                 <td className="px-3 py-3">
                   <Link href={`/defects/${r.id}`} aria-label={`Open ${r.title}`} className="text-slate-500 group-hover:text-volt-300">
                     <ChevronRight className="size-4" aria-hidden />

@@ -37,15 +37,31 @@ export const CATEGORY_DEFINITION: Record<DefectCategory, string> = {
 export const INSPECTION_STATUSES = ["uploaded", "analyzing", "completed", "failed"] as const;
 export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
 
+/** Repair task lifecycle [repair-coordination 2]. `dismissed` is kept for rejected false positives. */
 export const DEFECT_STATUSES = [
-  "open",
+  "detected",
+  "awaiting_review",
   "assigned",
   "in_progress",
-  "ready_for_verification",
-  "verified",
+  "repair_submitted",
+  "verification_pending",
+  "visually_verified",
+  "unresolved",
+  "requires_human_review",
   "dismissed",
 ] as const;
 export type DefectStatus = (typeof DEFECT_STATUSES)[number];
+
+/** 1 = do now … 4 = when convenient. */
+export const PRIORITIES = [1, 2, 3, 4] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+export interface TaskNote {
+  id: string;
+  at: string;
+  author: string;
+  text: string;
+}
 
 export const VERDICTS = ["verified", "not_fixed", "inconclusive"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -128,6 +144,15 @@ export interface Defect {
   status: DefectStatus;
   contractorId: string | null;
   dueDate: string | null;
+  /** Repair priority set by the coordinator at task creation; the inspector can change it. */
+  priority: Priority;
+  /** Coordinator suggestions, stored so they are stable and auditable. Never applied without approval. */
+  suggestedTrade: string;
+  suggestedContractorId: string | null;
+  suggestedDueDate: string | null;
+  /** When an inspector approved the AI-generated task. */
+  approvedAt: string | null;
+  notes: TaskNote[];
   /** Evidence image: a frame file name in uploads, or `samples/<name>.svg` for seeded sample data. */
   evidenceImage: string | null;
   detectedAt: string;
@@ -185,7 +210,7 @@ export interface Settings {
 }
 
 export interface Database {
-  version: 2;
+  version: 3;
   projects: Project[];
   contractors: Contractor[];
   inspections: Inspection[];

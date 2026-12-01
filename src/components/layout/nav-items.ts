@@ -3,6 +3,7 @@ import {
   History,
   LayoutDashboard,
   ScanSearch,
+  Sparkles,
   Settings,
   ShieldCheck,
   TriangleAlert,
@@ -10,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type NavCountKey = "openDefects" | "awaitingVerification";
+export type NavCountKey = "openDefects" | "awaitingVerification" | "coordinator";
 
 export interface NavItem {
   href: string;
@@ -31,6 +32,7 @@ export const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Repair",
     items: [
+      { href: "/coordinator", label: "Coordinator", icon: Sparkles, count: "coordinator" },
       { href: "/punch-list", label: "Punch list", icon: ClipboardList, count: "openDefects" },
       { href: "/contractors", label: "Contractors", icon: Users },
       { href: "/verification", label: "Verification", icon: ShieldCheck, count: "awaitingVerification" },

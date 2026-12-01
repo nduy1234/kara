@@ -13,6 +13,12 @@
 | `inspection.analyzed` | inspection | Demo AI / AI (model) | `analyzeInspection` |
 | `inspection.analysis_failed` | inspection | System | `analyzeInspection` |
 | `inspection.evidence_captured` | inspection | Phantom | `saveEvidenceFrames` |
+| `defect.detected` | defect | AI (model) / Demo mode | `convertToTasks` |
+| `task.created` | defect | Repair coordinator | `convertToTasks` |
+| `task.approved` | defect | Lead Inspector | `approveTask` |
+| `task.note_added` | defect | Lead Inspector | `addTaskNote` |
+| `coordinator.suggestion_applied` | defect | Lead Inspector | `applySuggestions` |
+| `verification.started` | defect | Lead Inspector | `verifyRepair` |
 | `defect.updated` | defect | Lead Inspector | `updateDefect` |
 | `verification.completed` | verification | Demo AI / AI (model) | `verifyRepair` |
 | `verification.failed` | defect | System | `verifyRepair` |

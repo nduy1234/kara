@@ -14,5 +14,5 @@ export const GET = route(async (req: NextRequest) => {
     category: sp.get("category") || undefined,
     projectId: sp.get("projectId") || undefined,
   });
-  return ok(await listDefects({ ...filter, includeLowConfidence: sp.get("all") === "1" }));
+  return ok(await listDefects({ ...filter, includeDismissed: sp.get("all") === "1" }));
 });

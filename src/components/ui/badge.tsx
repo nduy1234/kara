@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { DEFECT_STATUS_LABEL } from "@/lib/domain/status";
-import type { DefectStatus, InspectionStatus, Severity, Verdict } from "@/lib/domain/types";
+import type { DefectStatus, InspectionStatus, Priority, Severity, Verdict } from "@/lib/domain/types";
 import { cn, humanize } from "@/lib/utils";
 
-export type Tone = "slate" | "rose" | "amber" | "indigo" | "emerald" | "volt" | "violet";
+export type Tone = "slate" | "rose" | "amber" | "indigo" | "emerald" | "volt" | "violet" | "cyan" | "orange";
 
 const tones: Record<Tone, string> = {
   slate: "bg-slate-400/10 text-slate-300 ring-slate-400/20",
@@ -13,6 +13,8 @@ const tones: Record<Tone, string> = {
   emerald: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/30",
   volt: "bg-volt-500/10 text-volt-300 ring-volt-400/30",
   violet: "bg-violet-400/10 text-violet-300 ring-violet-400/30",
+  cyan: "bg-cyan-400/10 text-cyan-300 ring-cyan-400/30",
+  orange: "bg-orange-400/10 text-orange-300 ring-orange-400/30",
 };
 
 const dots: Record<Tone, string> = {
@@ -23,6 +25,8 @@ const dots: Record<Tone, string> = {
   emerald: "bg-emerald-400",
   volt: "bg-volt-400",
   violet: "bg-violet-400",
+  cyan: "bg-cyan-400",
+  orange: "bg-orange-400",
 };
 
 export function Badge({
@@ -63,13 +67,37 @@ export function SeverityBadge({ severity, withPriority = false }: { severity: Se
 }
 
 export const STATUS_TONE: Record<DefectStatus, Tone> = {
-  open: "slate",
+  detected: "slate",
+  awaiting_review: "indigo",
   assigned: "volt",
   in_progress: "violet",
-  ready_for_verification: "amber",
-  verified: "emerald",
+  repair_submitted: "cyan",
+  verification_pending: "amber",
+  visually_verified: "emerald",
+  unresolved: "rose",
+  requires_human_review: "orange",
   dismissed: "slate",
 };
+
+/** CSS colors matching STATUS_TONE, for charts. */
+export const STATUS_COLOR: Record<DefectStatus, string> = {
+  detected: "#64748b",
+  awaiting_review: "#818cf8",
+  assigned: "#168fff",
+  in_progress: "#a78bfa",
+  repair_submitted: "#22d3ee",
+  verification_pending: "#fbbf24",
+  visually_verified: "#34d399",
+  unresolved: "#fb7185",
+  requires_human_review: "#fb923c",
+  dismissed: "#475569",
+};
+
+const PRIORITY_TONE: Record<Priority, Tone> = { 1: "rose", 2: "amber", 3: "volt", 4: "slate" };
+const PRIORITY_TEXT: Record<Priority, string> = { 1: "P1 Urgent", 2: "P2 High", 3: "P3 Normal", 4: "P4 Low" };
+export function PriorityBadge({ priority }: { priority: Priority }) {
+  return <Badge tone={PRIORITY_TONE[priority]}>{PRIORITY_TEXT[priority]}</Badge>;
+}
 export function StatusBadge({ status }: { status: DefectStatus }) {
   return (
     <Badge tone={STATUS_TONE[status]} className={status === "dismissed" ? "line-through decoration-slate-500" : undefined}>

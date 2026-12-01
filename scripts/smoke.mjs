@@ -68,7 +68,7 @@ check(
   defects.every((d) =>
     d.id && d.projectId === projectId && d.inspectionId === inspectionId && CATEGORIES.includes(d.category) && d.description &&
     ["critical", "major", "minor"].includes(d.severity) && d.confidence >= 0 && d.confidence <= 1 &&
-    frameTimes.has(d.timestampSec) && frameNames.has(d.evidenceImage) && d.recommendation && d.status === "open" && d.detectedAt),
+    frameTimes.has(d.timestampSec) && frameNames.has(d.evidenceImage) && d.recommendation && d.detectedAt),
   "every finding has all required fields, evidence frame, and frame timestamp [defect-detection-evidence 1.1]",
 );
 const frameImg = await fetch(`${BASE}/api/media/${defects[0].evidenceImage}`);
@@ -77,32 +77,98 @@ check(frameImg.status === 200 && frameImg.headers.get("content-type") === "image
 const audit0 = (await json(`/api/audit?entityId=${inspectionId}`)).body.data;
 check(audit0.some((e) => e.action === "inspection.analyzed" && e.actor === "Demo mode" && /simulated/.test(e.message)), "audit labels demo analysis as simulated");
 
-const contractors = await json("/api/contractors");
-const contractorId = contractors.body.data[0].id;
-const defectId = defects[0].id;
+// ---------- Repair tasks [repair-coordination] ----------
+const threshold = (await json("/api/settings")).body.data.settings.confidenceThreshold;
+check(
+  defects.every((d) => (d.confidence < threshold ? d.status === "requires_human_review" : d.status === "awaiting_review")),
+  "findings become tasks: Awaiting review, or Requires human review below threshold [repair-coordination 1.3]",
+);
+check(defects.every((d) => [1, 2, 3, 4].includes(d.priority) && d.suggestedTrade && /^\d{4}-\d{2}-\d{2}$/.test(d.suggestedDueDate)), "tasks carry priority, suggested trade, and suggested due date [repair-coordination 1.2]");
+check(defects.every((d) => d.contractorId === null && d.approvedAt === null && d.dueDate === null), "no task is assigned without approval [repair-coordination 5.3]");
+const auditAfterAnalysis = (await json("/api/audit")).body.data;
+check(defects.every((d) => auditAfterAnalysis.some((e) => e.action === "task.created" && e.entityId === d.id) && auditAfterAnalysis.some((e) => e.action === "defect.detected" && e.entityId === d.id)), "detection and task creation are journaled per task");
 
-check((await patch(defectId, { status: "ready_for_verification" })).status === 409, "rejects illegal status transition [punch-list-coordination 3.2]");
-const assigned = await patch(defectId, { contractorId, dueDate: "2026-12-10" });
-check(assigned.status === 200 && assigned.body.data.status === "assigned", "assignment moves defect to assigned [punch-list-coordination 5.1]");
-check((await patch(defectId, { status: "in_progress" })).status === 200, "moves to in progress");
-check((await patch(defectId, { status: "ready_for_verification" })).status === 200, "moves to ready for verification");
+// Coordinator is read-only.
+const snapshot = JSON.stringify((await json("/api/defects?all=1")).body.data);
+const auditCount = auditAfterAnalysis.length;
+const plan = await json("/api/coordinator");
+check(plan.status === 200 && plan.body.data.queue.length > 0 && plan.body.data.queue.every((i) => i.action?.label && typeof i.action.urgency === "number"), "coordinator ranks tasks with a next action [repair-coordination 4.1]");
+check(plan.body.data.overdue.length >= 1 && plan.body.data.overdue.every((i) => i.overdueDays > 0), "coordinator identifies overdue repairs [repair-coordination 4.2]");
+check(JSON.stringify((await json("/api/defects?all=1")).body.data) === snapshot && (await json("/api/audit")).body.data.length === auditCount, "reading the coordinator changes nothing [repair-coordination 5.2]");
+
+const contractors = (await json("/api/contractors")).body.data;
+const contractorId = contractors[0].id;
+// Explicitly approved coordinator suggestion.
+const suggestionTarget = plan.body.data.awaitingApproval.find((i) => i.suggestedContractor);
+const pool = (await json("/api/defects")).body.data.filter((d) => ["awaiting_review", "requires_human_review"].includes(d.status) && d.id !== suggestionTarget?.defectId);
+const [taskA, taskB, taskC] = pool;
+check(pool.length >= 4, `enough tasks under review for the workflow checks (${pool.length})`);
+if (suggestionTarget) {
+  const applied = await json("/api/coordinator/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defectIds: [suggestionTarget.defectId], kind: "assign" }) });
+  const after = (await json(`/api/defects/${suggestionTarget.defectId}`)).body.data.defect;
+  check(applied.status === 200 && applied.body.data.applied.length === 1 && after.status === "assigned" && after.contractorId === suggestionTarget.suggestedContractor.id && after.dueDate, "applying a selected suggestion assigns the suggested contractor [repair-coordination 5.2]");
+} else {
+  check(true, "no suggested contractor to apply (skipped)");
+}
+check((await json("/api/coordinator/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ defectIds: [], kind: "assign" }) })).status === 400, "applying requires an explicit selection");
+
+// Approval without and with a contractor.
+const json2 = (method, payload) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+const approvedOnly = await json(`/api/defects/${taskB.id}/approve`, json2("POST", { recommendation: "Edited: replace the board and repaint.", priority: 2 }));
+check(approvedOnly.status === 200 && approvedOnly.body.data.approvedAt && approvedOnly.body.data.status === "awaiting_review" && approvedOnly.body.data.recommendation.startsWith("Edited"), "approve without assigning keeps the task in review with edits [repair-coordination 3.1]");
+const approvedAssigned = await json(`/api/defects/${taskA.id}/approve`, json2("POST", { contractorId, dueDate: "2026-12-10" }));
+check(approvedAssigned.status === 200 && approvedAssigned.body.data.status === "assigned" && approvedAssigned.body.data.contractorId === contractorId, "approve and assign moves the task to Assigned [repair-coordination 3.2]");
+
+const defectId = taskA.id;
+check((await patch(defectId, { status: "visually_verified" })).status === 409, "rejects illegal status transition [repair-coordination 2.2]");
+check((await patch(taskC.id, { status: "dismissed" })).status === 400, "dismissing requires a reason [repair-coordination 2.4]");
+const dismissed = await patch(taskC.id, { status: "dismissed", reason: "Shadow, not a crack" });
+check(dismissed.status === 200 && dismissed.body.data.notes.some((n) => n.text.includes("Shadow")), "reason is saved as a task note");
+check((await patch(taskC.id, { status: "awaiting_review" })).body.data?.status === "awaiting_review", "dismissed task can be reopened");
+
+check((await patch(defectId, { dueDate: "2026-12-12", priority: 1 })).status === 200, "inspector updates deadline and priority [repair-coordination 3.3]");
+const note = await json(`/api/defects/${defectId}/notes`, json2("POST", { text: "Contractor on site Thursday." }));
+check(note.status === 201 && note.body.data.text === "Contractor on site Thursday.", "notes can be added [repair-coordination 1.2]");
+check((await json(`/api/defects/${defectId}/notes`, json2("POST", { text: "" }))).status === 400, "empty notes are rejected");
+
+const auditBeforeDraft = (await json("/api/audit")).body.data.length;
+const draft = await json(`/api/defects/${defectId}/reminder`);
+check(draft.status === 200 && draft.body.data.body.includes(taskA.title) && draft.body.data.to.includes("@"), "coordinator drafts a follow-up message");
+check((await json("/api/audit")).body.data.length === auditBeforeDraft, "drafting a message sends and records nothing [repair-coordination 5.1]");
+
+check((await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: upload({ durationSec: 20 }, { frames: [2, 6] }) })).status === 409, "cannot verify before a repair is submitted");
+check((await patch(defectId, { status: "in_progress" })).status === 200, "moves to In progress");
+check((await patch(defectId, { status: "repair_submitted" })).status === 200, "moves to Repair submitted");
+check((await patch(defectId, { status: "verification_pending" })).status === 409, "Verification pending is only set by an upload");
 
 check((await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: upload({ durationSec: 20 }, { frames: [] }) })).status === 400, "verification requires follow-up frames");
 const verification = await json(`/api/defects/${defectId}/verifications`, { method: "POST", body: upload({ durationSec: 20 }, { frames: [2, 6, 10, 14] }) });
 check(verification.status === 201 && ["verified", "not_fixed", "inconclusive"].includes(verification.body.data.verdict), "verification returns a verdict [repair-verification 2.2]");
 check(verification.body.data.frames?.length === 4 && verification.body.data.provider === "demo" && /Demo mode/.test(verification.body.data.reasoning), "demo verdict stores frames and is labeled");
+const afterVerify = (await json(`/api/defects/${defectId}`)).body.data.defect.status;
+const expected = { verified: ["visually_verified", "requires_human_review"], not_fixed: ["unresolved"], inconclusive: ["requires_human_review"] }[verification.body.data.verdict];
+check(expected.includes(afterVerify), `verdict maps to ${afterVerify} [repair-verification 3]`);
 
-const override = await json(`/api/verifications/${verification.body.data.id}/override`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ verdict: "verified", reason: "Confirmed on site" }),
-});
+const override = await json(`/api/verifications/${verification.body.data.id}/override`, json2("POST", { verdict: "verified", reason: "Confirmed on site" }));
 check(override.status === 200, "inspector can override verdict [repair-verification 4.2]");
-check((await json(`/api/defects/${defectId}`)).body.data.defect.status === "verified", "override to verified closes the defect");
+check((await json(`/api/defects/${defectId}`)).body.data.defect.status === "visually_verified", "override to verified sets Visually verified");
+
+// Unassigning sends work back to review.
+if (suggestionTarget) {
+  const back = await patch(suggestionTarget.defectId, { contractorId: null });
+  check(back.status === 200 && back.body.data.status === "awaiting_review", "removing the contractor returns the task to review [punch-list-coordination 5.4]");
+}
+
+// Human review decision needs a reason.
+const human = (await json("/api/defects?status=requires_human_review")).body.data.find((d) => ![taskA.id, taskB.id, taskC.id].includes(d.id));
+if (human) {
+  check((await patch(human.id, { status: "visually_verified" })).status === 400, "human-review decisions require a reason");
+  check((await patch(human.id, { status: "visually_verified", reason: "Checked in person" })).status === 200, "inspector can visually verify a task that requires human review");
+}
 
 const audit = await json("/api/audit");
 const actions = new Set(audit.body.data.map((e) => e.action));
-for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.updated", "verification.completed", "verification.overridden"]) {
+for (const a of ["inspection.uploaded", "inspection.analyzed", "defect.detected", "task.created", "task.approved", "task.note_added", "coordinator.suggestion_applied", "defect.updated", "verification.started", "verification.completed", "verification.overridden"]) {
   check(actions.has(a), `audit journal records ${a} [audit-journal-history 1.1]`);
 }
 
@@ -123,7 +189,7 @@ const csv = await fetch(`${BASE}/api/punch-list/export?category=${defects[0].cat
 const csvText = await csv.text();
 check(csv.status === 200 && csvText.startsWith("ID,Project ID,Project,Inspection ID,Title,Category") && csvText.includes("/api/media/"), "punch list CSV export with evidence and category filter [punch-list-coordination 2.1]");
 
-for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", "/defects?all=1", `/defects?category=${defects[0].category}`, `/defects/${defectId}`, "/punch-list", "/punch-list?sort=due", "/contractors", "/verification", `/verification?defect=${defectId}`, "/audit", "/audit?type=defect", "/settings", "/does-not-exist"]) {
+for (const page of ["/", "/inspections", `/inspections/${inspectionId}`, "/defects", "/defects?all=1", `/defects?category=${defects[0].category}`, `/defects/${defectId}`, "/punch-list", "/punch-list?sort=due", "/punch-list?status=requires_human_review", "/coordinator", "/contractors", "/verification", `/verification?defect=${defectId}`, "/audit", "/audit?type=defect", "/settings", "/does-not-exist"]) {
   const res = await fetch(BASE + page);
   const expected = page === "/does-not-exist" ? 404 : 200;
   check(res.status === expected, `page ${page} returns ${expected}`);

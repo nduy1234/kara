@@ -37,7 +37,8 @@ Build every screen from `src/components/ui`. Do not hand-roll buttons, cards, ba
 | Loading | `Skeleton`; route-level `app/loading.tsx` |
 | Feedback after a mutation | `useToast()` success/error toast, plus `FormError` next to the control |
 | Form | `Field` wrapping `Input` / `Select` / `Textarea` |
-| Severity / status / verdict | `SeverityBadge` (`withPriority` shows P1–P3), `StatusBadge`, `InspectionStatusBadge`, `VerdictBadge` only |
+| Severity / priority / status / verdict | `SeverityBadge`, `PriorityBadge`, `StatusBadge`, `InspectionStatusBadge`, `VerdictBadge` only |
+| Approve bulk changes | `ApplySuggestions` (select → review → confirm) |
 | History | `ActivityFeed` (`components/audit/activity.tsx`) |
 
 ## Tokens (`src/app/globals.css`)
@@ -53,7 +54,8 @@ Build every screen from `src/components/ui`. Do not hand-roll buttons, cards, ba
 ## Semantic color map (do not change per screen)
 
 - Severity: critical rose, major amber, minor indigo. Priority: critical P1, major P2, minor P3.
-- Defect status: open slate, assigned volt, in progress violet, ready for verification amber, verified emerald, dismissed slate with strike-through.
+- Task status: detected slate, awaiting review indigo, assigned volt, in progress violet, repair submitted cyan, verification pending amber, visually verified emerald, unresolved rose, requires human review orange, dismissed slate with strike-through. Use `StatusBadge` / `STATUS_COLOR`.
+- Priority: P1 rose, P2 amber, P3 volt, P4 slate (`PriorityBadge`).
 - Verdict: verified emerald, not fixed rose, inconclusive amber.
 - Overdue: `text-rose-300 font-semibold`; due within 2 days: `text-amber-300`.
 

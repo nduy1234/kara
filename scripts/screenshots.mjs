@@ -70,15 +70,46 @@ console.log(`frames extracted in browser: ${inspection.frames.length}; findings:
 if (inspection.frames.length < 12) errors.push(`Only ${inspection.frames.length} frames were extracted`);
 if (!defects.length || defects.some((d) => !d.evidenceImage)) errors.push("Some findings have no evidence image");
 
-// Move defects through the workflow so every screen has content.
+// Move tasks through the workflow so every screen has content.
 const [contractor] = await api("/api/contractors");
-const [d0, d1, d2] = defects;
+const [d0, d1, d2, d3] = defects;
 for (const d of [d0, d1].filter(Boolean)) {
   await patch(d.id, { contractorId: contractor.id, dueDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) });
   await patch(d.id, { status: "in_progress" });
-  await patch(d.id, { status: "ready_for_verification" });
+  await patch(d.id, { status: "repair_submitted" });
 }
-if (d2) await patch(d2.id, { contractorId: contractor.id, dueDate: "2026-01-15" });
+
+// Approve an AI-generated task through the UI.
+if (d2) {
+  await desktop.goto(`${BASE}/defects/${d2.id}`, { waitUntil: "networkidle" });
+  await desktop.screenshot({ path: `${OUT}/04b-task-review.png`, fullPage: true });
+  const select = desktop.locator("#review-contractor");
+  if (!(await select.inputValue())) await select.selectOption({ index: 1 });
+  await desktop.getByRole("button", { name: "Approve and assign" }).click();
+  await desktop.getByText(/Approved and assigned to/).waitFor({ timeout: 15000 });
+  const after = (await api(`/api/defects/${d2.id}`)).defect;
+  if (after.status !== "assigned" || !after.approvedAt) errors.push(`UI approval left the task as ${after.status}`);
+}
+
+// Apply a coordinator suggestion through select → review → confirm.
+await desktop.goto(`${BASE}/coordinator`, { waitUntil: "networkidle" });
+await desktop.screenshot({ path: `${OUT}/13-coordinator.png`, fullPage: true });
+const firstSuggestion = desktop.locator('input[id^="sel-assign-"]').first();
+if (await firstSuggestion.count()) {
+  const id = (await firstSuggestion.getAttribute("id")).replace("sel-assign-", "");
+  await firstSuggestion.check();
+  await desktop.getByRole("button", { name: /Review 1 selected/ }).click();
+  await desktop.getByRole("alertdialog", { name: "Confirm suggestions" }).waitFor();
+  await desktop.screenshot({ path: `${OUT}/14-coordinator-confirm.png` });
+  const before = (await api(`/api/defects/${id}`)).defect.status;
+  if (before === "assigned") errors.push("Suggestion was applied before confirmation");
+  await desktop.getByRole("button", { name: "Approve and assign selected" }).click();
+  await desktop.getByText(/Applied 1 suggestion/).waitFor({ timeout: 15000 });
+  if ((await api(`/api/defects/${id}`)).defect.status !== "assigned") errors.push("Confirmed suggestion did not assign the task");
+} else {
+  errors.push("Coordinator showed no suggested assignments");
+}
+
 await desktop.goto(`${BASE}/verification?defect=${d0.id}`, { waitUntil: "networkidle" });
 await desktop.locator(`#follow-up-${d0.id}`).setInputFiles(process.env.FOLLOWUP ?? "follow.webm");
 await desktop.getByRole("button", { name: /Run demo verification|Verify repair with Phantom/ }).click();
@@ -93,6 +124,7 @@ const shots = [
   ["03-inspections", "/inspections"],
   ["03b-demo-settings", "/settings"],
   ["04-defect-details", `/defects/${d0.id}`],
+  ["04c-task-assigned", `/defects/${d2 ? d2.id : d0.id}`],
   ["05-evidence-gallery", "/defects"],
   ["06-punch-list", "/punch-list"],
   ["07-verification-workspace", `/verification?defect=${d1 ? d1.id : d0.id}`],
@@ -138,6 +170,8 @@ for (const [name, path] of [
   ["34-mobile-punch-list", "/punch-list"],
   ["35-mobile-verification", `/verification?defect=${d0.id}`],
   ["36-mobile-audit", "/audit"],
+  ["37-mobile-coordinator", "/coordinator"],
+  ["38-mobile-task", `/defects/${d3 ? d3.id : d0.id}`],
 ]) {
   await mobile.goto(BASE + path, { waitUntil: "networkidle" });
   await checkOverflow(mobile, `mobile ${path}`);
