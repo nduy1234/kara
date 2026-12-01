@@ -147,7 +147,7 @@ export default async function DashboardPage() {
           {d.projects.length === 0 ? (
             <EmptyState title="No projects yet" />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="text-[11px] tracking-wide text-slate-400 uppercase">
                   <tr className="border-b border-line">
@@ -205,7 +205,7 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Recent inspections" action={<CardLink href="/inspections">All inspections</CardLink>} />
           <ul className="divide-y divide-line">

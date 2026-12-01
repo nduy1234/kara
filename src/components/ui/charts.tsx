@@ -120,7 +120,8 @@ export function DonutChart({ segments, centerLabel, size = 148 }: { segments: Se
         <p className="font-display text-3xl font-semibold text-white tabular-nums">{total}</p>
         <p className="text-[11px] text-slate-400">{centerLabel}</p>
       </div>
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>{centerLabel}</caption>
         <tbody>
           {segments.map((s) => (
@@ -131,6 +132,7 @@ export function DonutChart({ segments, centerLabel, size = 148 }: { segments: Se
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -149,7 +151,8 @@ export function TrendChart({
   const y = (v: number) => pad.t + (1 - v / max) * (height - pad.t - pad.b);
   const line = (key: "found" | "resolved") => data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
   const area = (key: "found" | "resolved") => `${line(key)} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
-  const ticks = data.filter((_, i) => i % 3 === 0 || i === data.length - 1);
+  // Count back from today so the last label never collides with its neighbour.
+  const ticks = data.filter((_, i) => (data.length - 1 - i) % 3 === 0);
 
   return (
     <div>
@@ -192,11 +195,13 @@ export function TrendChart({
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-volt-400" aria-hidden />Found</span>
         <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-400" aria-hidden />Resolved</span>
       </div>
-      <table className="sr-only">
+      <div className="sr-only">
+      <table>
         <caption>Defects found and resolved per day, last {data.length} days</caption>
         <thead><tr><th scope="col">Date</th><th scope="col">Found</th><th scope="col">Resolved</th></tr></thead>
         <tbody>{data.map((d) => <tr key={d.date}><td>{d.date}</td><td>{d.found}</td><td>{d.resolved}</td></tr>)}</tbody>
       </table>
+      </div>
     </div>
   );
 }

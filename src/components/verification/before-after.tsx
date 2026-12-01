@@ -30,7 +30,7 @@ export function BeforeAfter({
             className="aspect-video w-full bg-black"
           />
         ) : (
-          <NoFootage label="Original footage not attached." />
+          <NoFootage label="Original footage not attached." hint={null} />
         )}
       </figure>
       <figure className="overflow-hidden rounded-xl border border-line bg-ink-900/60">
@@ -47,7 +47,7 @@ export function BeforeAfter({
         {after ? (
           <video src={after.src} controls playsInline preload="metadata" className="aspect-video w-full bg-black" />
         ) : (
-          <NoFootage label="No follow-up video yet." />
+          <NoFootage label="No follow-up video yet." hint="Upload a 10–20 second clip of the repaired area." />
         )}
       </figure>
     </div>

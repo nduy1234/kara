@@ -102,8 +102,8 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
           {sorted.length} of {rows.length} item{rows.length === 1 ? "" : "s"}
         </p>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] text-left text-sm">
+      <div className="relative overflow-x-auto">
+        <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="text-[11px] tracking-wide text-slate-400 uppercase">
             <tr className="border-b border-line">
               {header("item", "Repair task", "pl-5")}
@@ -124,17 +124,17 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
                       {r.evidenceImage && <img src={`/api/media/${r.evidenceImage}`} alt="" loading="lazy" className="size-full object-cover" />}
                       <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{formatTimestamp(r.timestampSec)}</span>
                     </span>
-                    <div className="min-w-0">
-                      <Link href={`/defects/${r.id}`} className="font-medium text-white hover:text-volt-200">{r.title}</Link>
-                      <p className="truncate text-xs text-slate-400">{r.project} · {r.location || "No location"}</p>
+                    <div className="min-w-0 max-w-[26rem]">
+                      <Link href={`/defects/${r.id}`} className="line-clamp-1 font-medium text-white hover:text-volt-200">{r.title}</Link>
+                      <p className="truncate text-xs text-slate-400" title={`${r.project} · ${r.location}`}>{r.project} · {r.location || "No location"}</p>
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-3"><SeverityBadge severity={r.severity} withPriority /></td>
-                <td className="px-3 py-3"><StatusBadge status={r.status} /></td>
+                <td className="px-3 py-3 whitespace-nowrap"><SeverityBadge severity={r.severity} withPriority /></td>
+                <td className="px-3 py-3 whitespace-nowrap"><StatusBadge status={r.status} /></td>
                 <td className="px-3 py-3">
                   {r.contractor ? (
-                    <span className="block">
+                    <span className="block whitespace-nowrap">
                       <span className="block text-slate-100">{r.contractor}</span>
                       <span className="text-[11px] text-slate-500">{r.trade}</span>
                     </span>
@@ -142,7 +142,7 @@ export function PunchTable({ rows, initialSort = "priority" }: { rows: PunchRow[
                     <Link href={`/defects/${r.id}`} className="text-xs font-medium text-volt-300 hover:text-volt-200">Assign →</Link>
                   )}
                 </td>
-                <td className="px-3 py-3 text-xs"><Deadline date={r.dueDate} done={r.status === "verified"} /></td>
+                <td className="px-3 py-3 text-xs whitespace-nowrap"><Deadline date={r.dueDate} done={r.status === "verified"} /></td>
                 <td className="px-3 py-3 text-xs text-slate-300 tabular-nums">{Math.round(r.confidence * 100)}%</td>
                 <td className="px-3 py-3">
                   <Link href={`/defects/${r.id}`} aria-label={`Open ${r.title}`} className="text-slate-500 group-hover:text-volt-300">

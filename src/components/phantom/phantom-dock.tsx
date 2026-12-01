@@ -120,13 +120,14 @@ export function PhantomDock() {
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-controls="phantom-panel"
+        aria-label={open ? "Close Phantom" : "Ask Phantom"}
         className={cn(
-          "group flex items-center gap-2 rounded-full border border-volt-400/40 bg-ink-850/95 py-1.5 pr-4 pl-1.5 text-sm font-medium text-white shadow-[0_10px_40px_-10px_rgb(22_143_255/0.8)] backdrop-blur transition-colors hover:border-volt-300",
+          "group flex items-center gap-2 rounded-full border border-volt-400/40 bg-ink-850/95 p-1.5 sm:pr-4 text-sm font-medium text-white shadow-[0_10px_40px_-10px_rgb(22_143_255/0.8)] backdrop-blur transition-colors hover:border-volt-300",
           open && "border-volt-300",
         )}
       >
         <Ghost className="size-8" animate={!open} />
-        {open ? "Close" : "Ask Phantom"}
+        <span className="hidden sm:inline">{open ? "Close" : "Ask Phantom"}</span>
       </button>
     </div>
   );
