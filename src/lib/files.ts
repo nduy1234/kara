@@ -40,7 +40,7 @@ export async function saveVideo(
   await fs.mkdir(uploadsDir, { recursive: true });
   const fileName = `${randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(path.join(uploadsDir, fileName), buffer);
+  await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffer);
 
   return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec };
 }
