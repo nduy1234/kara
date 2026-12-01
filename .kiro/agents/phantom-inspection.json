@@ -1,0 +1,121 @@
+{
+  "name": "phantom-inspection",
+  "description": "Phantom Inspection Agent. Analyzes construction walkthrough video evidence and generates structured defect findings (category, severity, location, evidence frame, confidence, recommendation). Use for frame extraction, the inspection prompt, Demo mode inspection rules, the inspection service, UI, and API, or to analyze frames you are shown. Does not prioritize, assign, or verify repairs.",
+  "prompt": "file://../agent-prompts/phantom-inspection.md",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/agent-roles.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/security-privacy.md",
+    "file://.kiro/steering/ai-integration.md",
+    "file://.kiro/specs/video-inspection-workflow/requirements.md",
+    "file://.kiro/specs/defect-detection-evidence/requirements.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/src/lib/frames.ts",
+          "**/src/lib/ai/inspection-prompt.ts",
+          "**/src/lib/ai/demo-inspection.ts",
+          "**/src/lib/services/inspections.ts",
+          "**/src/components/inspections/**",
+          "**/src/components/defects/defect-evidence.tsx",
+          "**/src/app/inspections/**",
+          "**/src/app/api/inspections/route.ts",
+          "**/src/app/api/inspections/*/route.ts",
+          "**/src/app/api/inspections/*/analyze/**",
+          "**/tests/unit/demo-inspection.test.ts"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "exclude": [
+          "**/src/lib/frames.ts",
+          "**/src/lib/ai/inspection-prompt.ts",
+          "**/src/lib/ai/demo-inspection.ts",
+          "**/src/lib/services/inspections.ts",
+          "**/src/components/inspections/**",
+          "**/src/components/defects/defect-evidence.tsx",
+          "**/src/app/inspections/**",
+          "**/src/app/api/inspections/route.ts",
+          "**/src/app/api/inspections/*/route.ts",
+          "**/src/app/api/inspections/*/analyze/**",
+          "**/tests/unit/demo-inspection.test.ts"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "exclude": [
+          "**/.env.example"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm run typecheck",
+          "npm run test:unit*",
+          "npm run format:check",
+          "npm run check*",
+          "node scripts/check-specs.mjs",
+          "node scripts/check-kiro-config.mjs",
+          "node scripts/test-unit.mjs*",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "ls*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git commit*",
+          "git reset*",
+          "git rebase*",
+          "git merge*",
+          "git checkout*",
+          "git switch*",
+          "git restore*",
+          "git clean*",
+          "git stash*",
+          "git config*",
+          "rm -rf*",
+          "sudo *",
+          "npm install*",
+          "npm i *",
+          "npm ci*",
+          "npm uninstall*",
+          "npm publish*",
+          "curl *-X *",
+          "curl *--request*",
+          "curl *-d *",
+          "curl *--data*",
+          "curl *-F *",
+          "curl *--form*"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "welcomeMessage": "Phantom Inspection Agent. Give me walkthrough frames to analyze, or an inspection pipeline change to make."
+}

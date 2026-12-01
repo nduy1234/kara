@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Full validation after a spec task",
+      "description": "After a spec task runs (IDE and CLI), runs every check over the whole repository.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "[ -f scripts/hooks/validate.mjs ] || exit 0; node scripts/hooks/validate.mjs --full"
+      },
+      "timeout": 900,
+      "enabled": true
+    }
+  ]
+}

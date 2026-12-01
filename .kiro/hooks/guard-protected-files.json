@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard protected files and commands",
+      "description": "Before file and shell tools run: blocks .env secrets, writes to .data/ (app database, uploads, journal), and destructive git or shell commands; asks before changes to hooks, Kiro settings, the lockfile, the license, and before git push. Rules: scripts/hooks/guard-rules.mjs (tested in tests/hooks/guard.test.mjs).",
+      "trigger": "PreToolUse",
+      "matcher": "^(fs_write|fs_append|str_replace|delete_file|read_file|execute_bash|execute_pwsh)$",
+      "action": {
+        "type": "command",
+        "command": "[ -f scripts/hooks/guard.mjs ] || exit 0; node scripts/hooks/guard.mjs"
+      },
+      "timeout": 10,
+      "enabled": true
+    }
+  ]
+}

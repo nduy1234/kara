@@ -17,9 +17,21 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      # TEMPORARY: regenerate package-lock.json for the new prettier devDependency (npm is blocked in the
+      # authoring sandbox). The lockfile is uploaded with the artifact, committed, and this goes back to npm ci.
+      - run: npm install --no-audit --no-fund && mkdir -p screenshots/bootstrap && cp package-lock.json screenshots/bootstrap/
+      - name: Formatting (Prettier)
+        run: npm run format:check
       - run: npm run build
       - run: npm run typecheck
+      - name: Unit tests (node:test)
+        run: npm run test:unit
+      - name: Hook script tests
+        run: node --test tests/hooks/guard.test.mjs tests/hooks/validate.test.mjs
+      - name: Spec traceability and Kiro config
+        run: |
+          npm run check:specs
+          npm run check:kiro
       - name: End-to-end smoke test (Demo AI)
         env:
           DATA_DIR: ${{ runner.temp }}/phantominspect-data

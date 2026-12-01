@@ -1,0 +1,151 @@
+{
+  "name": "quality-assurance",
+  "description": "Quality Assurance Agent. Checks application behavior, tests important workflows end to end (upload, analysis, tasks, coordination, verification, journal, reports, accessibility), and identifies defects with reproduction steps. Writes QA reports and tests only; never fixes application code. Use for QA passes, regression checks, and browser checks with Playwright MCP.",
+  "prompt": "file://../agent-prompts/quality-assurance.md",
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "@playwright"
+  ],
+  "includeMcpJson": false,
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.86",
+        "--headless",
+        "--isolated",
+        "--allowed-origins",
+        "http://localhost:3000;http://127.0.0.1:3000",
+        "--output-dir",
+        "qa/artifacts",
+        "--caps",
+        "testing"
+      ]
+    }
+  },
+  "resources": [
+    "file://.kiro/steering/agent-roles.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/security-privacy.md",
+    "file://.kiro/steering/testing-quality.md",
+    "file://.kiro/specs/product-requirements/requirements.md",
+    "file://.kiro/specs/security-privacy-testing/requirements.md",
+    "file://.kiro/specs/ux-accessibility-responsive/requirements.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/qa/**",
+          "**/tests/e2e/**",
+          "**/scripts/smoke.mjs",
+          "**/scripts/screenshots.mjs",
+          "**/tests/unit/journal.test.ts",
+          "**/tests/unit/integrity.test.ts",
+          "**/tests/unit/csv.test.ts",
+          "**/tests/unit/validate.test.ts",
+          "**/tests/unit/pdf.test.ts"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "exclude": [
+          "**/qa/**",
+          "**/tests/e2e/**",
+          "**/scripts/smoke.mjs",
+          "**/scripts/screenshots.mjs",
+          "**/tests/unit/journal.test.ts",
+          "**/tests/unit/integrity.test.ts",
+          "**/tests/unit/csv.test.ts",
+          "**/tests/unit/validate.test.ts",
+          "**/tests/unit/pdf.test.ts"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "exclude": [
+          "**/.env.example"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm run typecheck",
+          "npm run test:unit*",
+          "npm run format:check",
+          "npm run check*",
+          "node scripts/check-specs.mjs",
+          "node scripts/check-kiro-config.mjs",
+          "node scripts/test-unit.mjs*",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "ls*",
+          "npm run build",
+          "npm run smoke*",
+          "node scripts/smoke.mjs*",
+          "node scripts/verify-journal.mjs*",
+          "node scripts/screenshots.mjs*",
+          "node --test tests/*",
+          "curl -s http://localhost:3000*",
+          "curl -sf http://localhost:3000*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git commit*",
+          "git reset*",
+          "git rebase*",
+          "git merge*",
+          "git checkout*",
+          "git switch*",
+          "git restore*",
+          "git clean*",
+          "git stash*",
+          "git config*",
+          "rm -rf*",
+          "sudo *",
+          "npm install*",
+          "npm i *",
+          "npm ci*",
+          "npm uninstall*",
+          "npm publish*",
+          "curl *-X *",
+          "curl *--request*",
+          "curl *-d *",
+          "curl *--data*",
+          "curl *-F *",
+          "curl *--form*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "playwright/*"
+        ],
+        "effect": "allow"
+      }
+    ]
+  },
+  "welcomeMessage": "Quality Assurance Agent. Tell me which workflow to check; I report defects to the owning agent and never fix app code."
+}

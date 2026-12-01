@@ -1,0 +1,121 @@
+{
+  "name": "verification",
+  "description": "Verification Agent. Compares original and follow-up repair evidence and reports visual verification outcomes (Visually verified, Unresolved, Human review required) with reasoning, remaining damage, and limitations. Use for verification rules, the verification prompt, Demo mode verification rules, the verification service, UI, and API, or to compare before/after images. Never certifies code compliance or safety.",
+  "prompt": "file://../agent-prompts/verification.md",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/agent-roles.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/security-privacy.md",
+    "file://.kiro/steering/ai-integration.md",
+    "file://.kiro/specs/repair-verification/requirements.md",
+    "file://.kiro/specs/audit-journal-history/requirements.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/src/lib/domain/verification.ts",
+          "**/src/lib/ai/verification-prompt.ts",
+          "**/src/lib/ai/demo-verification.ts",
+          "**/src/lib/services/verifications.ts",
+          "**/src/components/verification/**",
+          "**/src/components/defects/verify-form.tsx",
+          "**/src/app/verification/**",
+          "**/src/app/api/defects/*/verifications/**",
+          "**/src/app/api/verifications/**",
+          "**/tests/unit/verification.test.ts",
+          "**/tests/unit/demo-verification.test.ts"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "exclude": [
+          "**/src/lib/domain/verification.ts",
+          "**/src/lib/ai/verification-prompt.ts",
+          "**/src/lib/ai/demo-verification.ts",
+          "**/src/lib/services/verifications.ts",
+          "**/src/components/verification/**",
+          "**/src/components/defects/verify-form.tsx",
+          "**/src/app/verification/**",
+          "**/src/app/api/defects/*/verifications/**",
+          "**/src/app/api/verifications/**",
+          "**/tests/unit/verification.test.ts",
+          "**/tests/unit/demo-verification.test.ts"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.*"
+        ],
+        "exclude": [
+          "**/.env.example"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm run typecheck",
+          "npm run test:unit*",
+          "npm run format:check",
+          "npm run check*",
+          "node scripts/check-specs.mjs",
+          "node scripts/check-kiro-config.mjs",
+          "node scripts/test-unit.mjs*",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "ls*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git commit*",
+          "git reset*",
+          "git rebase*",
+          "git merge*",
+          "git checkout*",
+          "git switch*",
+          "git restore*",
+          "git clean*",
+          "git stash*",
+          "git config*",
+          "rm -rf*",
+          "sudo *",
+          "npm install*",
+          "npm i *",
+          "npm ci*",
+          "npm uninstall*",
+          "npm publish*",
+          "curl *-X *",
+          "curl *--request*",
+          "curl *-d *",
+          "curl *--data*",
+          "curl *-F *",
+          "curl *--form*"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "welcomeMessage": "Verification Agent. Give me before and after evidence to compare, or a verification change to make."
+}

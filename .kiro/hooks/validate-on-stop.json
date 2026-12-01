@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate changes before finishing",
+      "description": "When the agent finishes a turn, checks what the uncommitted changes touch: Prettier, TypeScript, unit tests, hook-script tests, spec traceability, and Kiro config. On failure the summary goes back to the agent so it keeps working (once per turn). Skips unchanged work.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "[ -f scripts/hooks/validate.mjs ] || exit 0; node scripts/hooks/validate.mjs"
+      },
+      "timeout": 600,
+      "enabled": true
+    }
+  ]
+}

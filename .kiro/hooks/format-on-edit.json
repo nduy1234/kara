@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Format edited file with Prettier",
+      "description": "After an agent writes or edits a file, formats it with the project's Prettier config. Never fails the tool call; skips when dependencies are not installed.",
+      "trigger": "PostToolUse",
+      "matcher": "^(fs_write|fs_append|str_replace)$",
+      "action": {
+        "type": "command",
+        "command": "[ -f scripts/hooks/format-changed.mjs ] || exit 0; node scripts/hooks/format-changed.mjs"
+      },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}
