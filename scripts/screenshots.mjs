@@ -34,6 +34,31 @@ const browser = await chromium.launch();
 const errors = [];
 const log = [];
 
+/** Report the deepest elements that stick out past the viewport. */
+async function checkOverflow(page, label) {
+  const result = await page.evaluate(() => {
+    const vw = document.documentElement.clientWidth;
+    const over = document.documentElement.scrollWidth - vw;
+    if (over <= 1) return null;
+    const offenders = [];
+    for (const el of document.querySelectorAll("body *")) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.right <= vw + 1) continue;
+      // Skip elements clipped by a scrolling or hidden-overflow ancestor.
+      let clipped = false;
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+        const ox = getComputedStyle(a).overflowX;
+        if ((ox === "auto" || ox === "hidden" || ox === "scroll") && a.getBoundingClientRect().right <= vw + 1) { clipped = true; break; }
+      }
+      if (clipped) continue;
+      const kids = [...el.children].some((c) => c.getBoundingClientRect().right > vw + 1);
+      if (!kids) offenders.push(`${el.tagName.toLowerCase()}.${String(el.className).slice(0, 90)} right=${Math.round(r.right)}`);
+    }
+    return { over, offenders: offenders.slice(0, 5) };
+  });
+  if (result) errors.push(`${label} scrolls horizontally by ${result.over}px:\n      ${result.offenders.join("\n      ")}`);
+}
+
 async function newPage(viewport) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, reducedMotion: "reduce" });
   const page = await ctx.newPage();
@@ -83,6 +108,7 @@ const shots = [
 for (const [name, path] of shots) {
   await desktop.goto(BASE + path, { waitUntil: "networkidle" });
   await desktop.waitForTimeout(600);
+  await checkOverflow(desktop, `desktop ${path}`);
   await desktop.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
 }
 
@@ -105,13 +131,20 @@ if (sortState !== "ascending") errors.push(`Deadline sort state was ${sortState}
 const tablet = await newPage({ width: 820, height: 1180 });
 for (const [name, path] of [["20-tablet-dashboard", "/"], ["21-tablet-punch-list", "/punch-list"]]) {
   await tablet.goto(BASE + path, { waitUntil: "networkidle" });
+  await checkOverflow(tablet, `tablet ${path}`);
   await tablet.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
 }
 const mobile = await newPage({ width: 390, height: 844 });
-for (const [name, path] of [["30-mobile-dashboard", "/"], ["31-mobile-inspection", `/inspections/${inspection.id}`], ["32-mobile-defect", `/defects/${d0.id}`]]) {
+for (const [name, path] of [
+  ["30-mobile-dashboard", "/"],
+  ["31-mobile-inspection", `/inspections/${inspection.id}`],
+  ["32-mobile-defect", `/defects/${d0.id}`],
+  ["34-mobile-punch-list", "/punch-list"],
+  ["35-mobile-verification", `/verification?defect=${d0.id}`],
+  ["36-mobile-audit", "/audit"],
+]) {
   await mobile.goto(BASE + path, { waitUntil: "networkidle" });
-  const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (overflow > 1) errors.push(`${path} scrolls horizontally on mobile by ${overflow}px`);
+  await checkOverflow(mobile, `mobile ${path}`);
   await mobile.screenshot({ path: `${OUT}/${name}.png`, fullPage: true });
 }
 await mobile.goto(`${BASE}/`, { waitUntil: "networkidle" });
