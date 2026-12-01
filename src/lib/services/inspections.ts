@@ -1,7 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { providerActor, resolveProvider } from "@/lib/ai/provider";
-import { FRAME_LIMITS, PROVIDER_LABEL, type Defect, type Inspection } from "@/lib/domain/types";
+import { openLoad, PRIORITY_LABEL, recommendPriority, suggestContractor, suggestDueDate, suggestTrade } from "@/lib/domain/coordinator";
+import { FRAME_LIMITS, PROVIDER_LABEL, type Database, type Defect, type Inspection } from "@/lib/domain/types";
 import { loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { mutateDb, readDb } from "@/lib/store/json-store";
@@ -104,8 +105,10 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
 
     return await mutateDb((db) => {
       const target = db.inspections.find((i) => i.id === id)!;
-      // Re-analysis replaces previous findings that have not been acted on yet.
-      db.defects = db.defects.filter((d) => !(d.inspectionId === id && d.status === "open"));
+      // Re-analysis replaces previous tasks that have not been acted on yet.
+      db.defects = db.defects.filter(
+        (d) => !(d.inspectionId === id && ["detected", "awaiting_review", "requires_human_review"].includes(d.status) && !d.approvedAt && d.notes.length === 0),
+      );
       const now = new Date().toISOString();
       const defects: Defect[] = result.findings.map((f) => {
         // Evidence image and timestamp come from the frame the model pointed at.
@@ -122,7 +125,13 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
           timestampSec: frame.timestampSec,
           confidence: f.confidence,
           recommendation: f.recommendation,
-          status: "open",
+          status: "detected",
+          priority: 3,
+          suggestedTrade: "",
+          suggestedContractorId: null,
+          suggestedDueDate: null,
+          approvedAt: null,
+          notes: [],
           contractorId: null,
           dueDate: null,
           evidenceImage: frame.fileName,
@@ -132,6 +141,7 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         };
       });
       db.defects.push(...defects);
+      convertToTasks(db, defects, providerActor(provider));
       Object.assign(target, {
         status: "completed",
         provider: provider.name,
@@ -146,7 +156,7 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         entityId: id,
         actor: providerActor(provider),
         message: provider.isRealAI
-          ? `${PROVIDER_LABEL[provider.name]} analyzed ${frames.length} frames and found ${defects.length} defect${defects.length === 1 ? "" : "s"}.`
+          ? `${PROVIDER_LABEL[provider.name]} analyzed ${frames.length} frames and found ${defects.length} defect${defects.length === 1 ? "" : "s"}, converted to repair tasks for review.`
           : `Demo mode attached ${defects.length} simulated sample finding${defects.length === 1 ? "" : "s"} to ${frames.length} frames. No AI analysis was performed.`,
       });
       return structuredClone(target);
@@ -167,5 +177,40 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
       });
     });
     throw new HttpError(502, `Analysis failed: ${message}`);
+  }
+}
+
+/**
+ * The repair coordinator turns detected defects into repair tasks [repair-coordination 1].
+ * It only fills in suggestions; it never assigns a contractor. Findings below the confidence
+ * threshold go to "Requires human review", the rest to "Awaiting review".
+ */
+function convertToTasks(db: Database, defects: Defect[], detectedBy: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const load = openLoad(db.defects);
+  for (const d of defects) {
+    recordAudit(db, {
+      action: "defect.detected",
+      entityType: "defect",
+      entityId: d.id,
+      actor: detectedBy,
+      message: `Detected "${d.title}" (${d.severity}, ${Math.round(d.confidence * 100)}% confidence) at ${d.timestampSec.toFixed(1)}s.`,
+    });
+    const rec = recommendPriority(d, { today, threshold: db.settings.confidenceThreshold });
+    const contractor = suggestContractor(d, db.contractors, load);
+    d.priority = rec.priority;
+    d.suggestedTrade = suggestTrade(d);
+    d.suggestedContractorId = contractor?.id ?? null;
+    d.suggestedDueDate = suggestDueDate(rec.priority, today);
+    d.status = d.confidence < db.settings.confidenceThreshold ? "requires_human_review" : "awaiting_review";
+    recordAudit(db, {
+      action: "task.created",
+      entityType: "defect",
+      entityId: d.id,
+      actor: "Repair coordinator",
+      message: `Created repair task "${d.title}": ${PRIORITY_LABEL[d.priority]} (${rec.reasons.join(", ")}), suggested ${d.suggestedTrade}${contractor ? ` · ${contractor.company}` : ""}, due ${d.suggestedDueDate}. ${
+        d.status === "requires_human_review" ? "Requires human review because confidence is below the threshold." : "Awaiting inspector approval."
+      }`,
+    });
   }
 }

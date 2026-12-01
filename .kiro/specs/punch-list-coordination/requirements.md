@@ -12,8 +12,8 @@ AI findings become punch list items automatically when analysis completes. This 
 
 #### Acceptance Criteria
 
-1. WHEN analysis completes THE SYSTEM SHALL add every finding at or above the confidence threshold to the punch list with status `open`.
-2. THE punch list SHALL exclude `dismissed` defects and defects below the threshold.
+1. WHEN analysis completes THE SYSTEM SHALL add every finding to the punch list as a repair task (see `repair-coordination` Requirement 1).
+2. THE punch list SHALL exclude `dismissed` tasks. Low-confidence findings appear with status Requires human review.
 3. THE SYSTEM SHALL show, per item: title, project, location, severity, status, contractor (or "Unassigned"), due date, and a link to the evidence timestamp.
 4. WHEN a due date is before today and the item is not verified THE SYSTEM SHALL show the date in red.
 5. WHEN status, severity, or project filters are applied THE SYSTEM SHALL filter the list and keep the filters in the URL.
@@ -31,6 +31,8 @@ AI findings become punch list items automatically when analysis completes. This 
 5. THE file name SHALL be `phantominspect-punch-list-YYYY-MM-DD.csv`.
 
 ### Requirement 3: Status workflow
+
+> **Superseded** by `repair-coordination` Requirement 2. The table below is the v2 workflow, kept for history; the app now uses the nine repair task statuses.
 
 **User Story:** As an inspector, I want a fixed repair workflow, so that every item's state is unambiguous.
 
@@ -68,12 +70,14 @@ AI findings become punch list items automatically when analysis completes. This 
 
 #### Acceptance Criteria
 
-1. WHEN the inspector saves a contractor on an `open` defect THE SYSTEM SHALL set the contractor and move the defect to `assigned`.
+1. WHEN the inspector saves a contractor on a task under review THE SYSTEM SHALL set the contractor, record the approval, and move the task to Assigned.
 2. WHEN the inspector saves a due date THE SYSTEM SHALL store it as `YYYY-MM-DD`.
 3. IF the contractor ID does not exist THEN THE SYSTEM SHALL respond 400.
-4. WHEN the contractor is removed from an `assigned` or `in_progress` defect THE SYSTEM SHALL move it back to `open`. **(Phase 3)**
+4. WHEN the contractor is removed from an Assigned or In progress task THE SYSTEM SHALL move it back to Awaiting review.
 
 ### Requirement 6: Suggested assignment (Phase 3)
+
+> **Implemented** by `repair-coordination` Requirements 1, 4, and 5, with explicit approval in place of "Assign all suggested".
 
 **User Story:** As an inspector, I want the app to propose who should fix each item and by when, so that coordination takes one click per item.
 

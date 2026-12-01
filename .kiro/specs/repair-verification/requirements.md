@@ -12,8 +12,8 @@ When a contractor reports a repair complete, the inspector records a short follo
 
 #### Acceptance Criteria
 
-1. WHEN a defect is `ready_for_verification` THE SYSTEM SHALL show a "Verify repair" upload on the defect page and in the `/verification` queue.
-2. IF a verification is submitted for a defect in any other status THEN THE SYSTEM SHALL respond 409.
+1. WHEN a task is Repair submitted, Verification pending, Unresolved, or Requires human review THE SYSTEM SHALL show a "Verify repair" upload on the task page, and the `/verification` queue SHALL list Repair submitted, Verification pending, and verified-but-undecided tasks.
+2. IF a verification is submitted for a task in any other status THEN THE SYSTEM SHALL respond 409.
 3. THE SYSTEM SHALL apply the same file type, size, naming, and frame validation rules as inspection uploads, with 1–8 frames.
 4. WHEN the browser can read the clip's duration THE SYSTEM SHALL send it as `durationSec`.
 
@@ -32,15 +32,17 @@ When a contractor reports a repair complete, the inspector records a short follo
 
 ### Requirement 3: Status after verdict
 
+> **Updated** by `repair-coordination` Requirement 2.5: verified ≥ threshold → Visually verified, not_fixed → Unresolved, otherwise Requires human review. Criteria below use the new status names.
+
 **User Story:** As an inspector, I want confident results applied automatically and doubtful ones left to me, so that the AI saves time without closing real defects.
 
 #### Acceptance Criteria
 
-1. WHEN the verdict is `verified` and confidence is at or above the threshold THE SYSTEM SHALL set the defect to `verified`.
-2. WHEN the verdict is `verified` and confidence is below the threshold THE SYSTEM SHALL leave the defect in `ready_for_verification`.
-3. WHEN the verdict is `not_fixed` THE SYSTEM SHALL set the defect to `assigned`, so it returns to the same contractor.
-4. WHEN the verdict is `inconclusive` THE SYSTEM SHALL leave the defect in `ready_for_verification`.
-5. WHEN a status changes because of a verdict THE SYSTEM SHALL say so in the audit message; otherwise the message SHALL say "Left for manual review."
+1. WHEN the verdict is `verified` and confidence is at or above the threshold THE SYSTEM SHALL set Visually verified.
+2. WHEN the verdict is `verified` and confidence is below the threshold THE SYSTEM SHALL set Requires human review.
+3. WHEN the verdict is `not_fixed` THE SYSTEM SHALL set Unresolved; the coordinator then recommends sending it back to the same contractor.
+4. WHEN the verdict is `inconclusive` THE SYSTEM SHALL set Requires human review.
+5. WHEN a status changes because of a verdict THE SYSTEM SHALL say so in the audit message.
 
 ### Requirement 4: Inspector override
 
@@ -49,9 +51,9 @@ When a contractor reports a repair complete, the inspector records a short follo
 #### Acceptance Criteria
 
 1. WHEN the inspector submits an override verdict with a reason (1–500 characters) THE SYSTEM SHALL store it on the verification, keeping the original AI verdict.
-2. WHEN the override verdict is `verified` THE SYSTEM SHALL set the defect to `verified` regardless of confidence.
-3. WHEN the override verdict is `not_fixed` THE SYSTEM SHALL set the defect to `assigned`.
-4. WHEN the override verdict is `inconclusive` THE SYSTEM SHALL leave the defect status unchanged.
+2. WHEN the override verdict is `verified` THE SYSTEM SHALL set Visually verified regardless of confidence.
+3. WHEN the override verdict is `not_fixed` THE SYSTEM SHALL set Unresolved.
+4. WHEN the override verdict is `inconclusive` THE SYSTEM SHALL set Requires human review. The override reason SHALL also be saved as a task note.
 5. THE SYSTEM SHALL show the effective verdict (override if present, else AI) with an "Overridden" badge and the original verdict and reason.
 6. THE SYSTEM SHALL use effective verdicts for the dashboard pass rate.
 
@@ -61,7 +63,7 @@ When a contractor reports a repair complete, the inspector records a short follo
 
 #### Acceptance Criteria
 
-1. WHEN a user opens `/verification` THE SYSTEM SHALL list all `ready_for_verification` defects, including below-threshold ones, with location, contractor, and original timestamp.
+1. WHEN a user opens `/verification` THE SYSTEM SHALL list the verification queue with status, location, contractor, and original timestamp.
 2. THE SYSTEM SHALL show the 10 most recent verdicts with confidence, time, defect link, and reasoning.
 
 ### Requirement 6: Before-and-after view (Phase 3)

@@ -14,9 +14,8 @@ const TREND_DAYS = 14;
 
 export async function getDashboard() {
   const db = await readDb();
-  const threshold = db.settings.confidenceThreshold;
-  // Below-threshold findings are held for review and do not count as actionable work.
-  const actionable = db.defects.filter((d) => d.status !== "dismissed" && d.confidence >= threshold);
+  // Every non-dismissed task counts; low-confidence ones sit in "Requires human review".
+  const actionable = db.defects.filter((d) => d.status !== "dismissed");
   const active = actionable.filter((d) => OPEN_STATUSES.includes(d.status));
 
   const bySeverity = Object.fromEntries(
@@ -30,7 +29,7 @@ export async function getDashboard() {
   const verdicts = db.verifications.map(effectiveVerdict);
   const decided = verdicts.filter((v) => v !== "inconclusive");
   const passRate = decided.length ? decided.filter((v) => v === "verified").length / decided.length : null;
-  const verified = byStatus.verified;
+  const verified = byStatus.visually_verified;
   const repairProgress = actionable.length ? verified / actionable.length : null;
 
   // Daily found vs. resolved for the last TREND_DAYS days (UTC).
@@ -41,7 +40,7 @@ export async function getDashboard() {
     return {
       date: key,
       found: actionable.filter((d) => d.createdAt.slice(0, 10) === key).length,
-      resolved: actionable.filter((d) => d.status === "verified" && d.updatedAt.slice(0, 10) === key).length,
+      resolved: actionable.filter((d) => d.status === "visually_verified" && d.updatedAt.slice(0, 10) === key).length,
     };
   });
 
@@ -57,7 +56,7 @@ export async function getDashboard() {
       total: mine.length,
       open: mine.filter((d) => OPEN_STATUSES.includes(d.status)).length,
       critical: mine.filter((d) => OPEN_STATUSES.includes(d.status) && d.severity === "critical").length,
-      verified: mine.filter((d) => d.status === "verified").length,
+      verified: mine.filter((d) => d.status === "visually_verified").length,
       lastInspection: last,
     };
   });
@@ -85,11 +84,13 @@ export async function getDashboard() {
     totals: {
       inspections: db.inspections.length,
       openDefects: active.length,
-      awaitingVerification: byStatus.ready_for_verification,
+      awaitingVerification: byStatus.repair_submitted + byStatus.verification_pending,
       verified,
       overdue: active.filter((d) => isOverdue(d.dueDate)).length,
       criticalOpen: bySeverity.critical,
-      unassigned: byStatus.open,
+      unassigned: byStatus.detected + byStatus.awaiting_review,
+      needsReview: byStatus.requires_human_review,
+      unresolved: byStatus.unresolved,
     },
     bySeverity,
     byStatus,
@@ -110,10 +111,9 @@ export type DashboardData = Awaited<ReturnType<typeof getDashboard>>;
 /** Small counts for navigation badges. */
 export async function getNavCounts() {
   const db = await readDb();
-  const threshold = db.settings.confidenceThreshold;
-  const actionable = db.defects.filter((d) => d.confidence >= threshold);
   return {
-    openDefects: actionable.filter((d) => OPEN_STATUSES.includes(d.status)).length,
-    awaitingVerification: actionable.filter((d) => d.status === "ready_for_verification").length,
+    openDefects: db.defects.filter((d) => OPEN_STATUSES.includes(d.status)).length,
+    awaitingVerification: db.defects.filter((d) => d.status === "repair_submitted").length,
+    coordinator: db.defects.filter((d) => ["detected", "awaiting_review", "requires_human_review", "unresolved"].includes(d.status) || (OPEN_STATUSES.includes(d.status) && isOverdue(d.dueDate))).length,
   };
 }

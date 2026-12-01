@@ -12,12 +12,13 @@ import { countWord } from "@/lib/phantom";
 import { listProjects } from "@/lib/services/contractors";
 import { listDefects } from "@/lib/services/defects";
 import { first, parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
+import { nextAction } from "@/lib/domain/coordinator";
 import { cn, isOverdue } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Punch List" };
 
-const SORTS: SortKey[] = ["item", "priority", "status", "assignee", "due", "confidence"];
+const SORTS: SortKey[] = ["item", "priority", "status", "assignee", "due", "action"];
 
 export default async function PunchListPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const sp = await searchParams;
@@ -27,15 +28,21 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
   const [defects, allDefects, projects] = await Promise.all([listDefects(filter), listDefects({ projectId: filter.projectId }), listProjects()]);
   const qs = new URLSearchParams(Object.entries(filter).filter((e): e is [string, string] => Boolean(e[1]))).toString();
 
+  const today = new Date().toISOString().slice(0, 10);
   const rows: PunchRow[] = defects.map((d) => ({
     id: d.id,
     title: d.title,
     project: d.project?.name ?? "—",
     location: d.location,
     severity: d.severity,
+    priority: d.priority,
     status: d.status,
     contractor: d.contractor?.company ?? null,
     trade: d.contractor?.trade ?? null,
+    suggestedTrade: d.suggestedTrade,
+    suggestedContractor: d.suggestedContractor?.company ?? null,
+    nextAction: nextAction(d, { today, contractorName: d.contractor?.company ?? null, suggestedName: d.suggestedContractor?.company ?? null }),
+    notes: d.notes.length,
     dueDate: d.dueDate,
     timestampSec: d.timestampSec,
     confidence: d.confidence,
@@ -44,8 +51,8 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
 
   const open = allDefects.filter((d) => OPEN_STATUSES.includes(d.status));
   const overdue = open.filter((d) => isOverdue(d.dueDate)).length;
-  const unassigned = open.filter((d) => !d.contractorId).length;
-  const chips = (["open", "assigned", "in_progress", "ready_for_verification", "verified"] as const).map((s) => ({
+  const unassigned = open.filter((d) => ["detected", "awaiting_review", "requires_human_review"].includes(d.status)).length;
+  const chips = (["awaiting_review", "requires_human_review", "assigned", "in_progress", "repair_submitted", "verification_pending", "unresolved", "visually_verified"] as const).map((s) => ({
     status: s,
     count: allDefects.filter((d) => d.status === s).length,
   }));
@@ -62,7 +69,7 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
       <PageHeader
         eyebrow="Punch list management"
         title="Punch list"
-        description="Evidence-backed repair tasks above the AI confidence threshold. Dismissed findings are hidden."
+        description="Every detected defect becomes a repair task with evidence, priority, a suggested trade, and a next action. Dismissed tasks are hidden."
         actions={
           <a href={`/api/punch-list/export${qs ? `?${qs}` : ""}`} className={buttonClass("secondary")}>
             <Download className="size-4" aria-hidden /> Export CSV
@@ -79,14 +86,18 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
             title: overdue
               ? `${countWord(overdue, "item")} ${overdue === 1 ? "is" : "are"} overdue. They will not fix themselves.`
               : unassigned
-                ? `${countWord(unassigned, "item")} still need${unassigned === 1 ? "s" : ""} an owner.`
+                ? `${countWord(unassigned, "task")} waiting for your review.`
                 : "Every open item has an owner. Nicely haunted.",
             body: overdue
               ? "Sort by deadline to see the oldest first, then nudge the contractor."
               : unassigned
-                ? "Open an item to assign a contractor and due date."
+                ? "I suggested a trade, contractor, and due date for each. Approve them on the task or in the coordinator."
                 : "Watch the deadlines and verify repairs as they come in.",
-            steps: overdue ? [{ label: "Sort by deadline", href: `/punch-list?sort=due${filter.projectId ? `&projectId=${filter.projectId}` : ""}` }] : [],
+            steps: overdue
+              ? [{ label: "Sort by deadline", href: `/punch-list?sort=due${filter.projectId ? `&projectId=${filter.projectId}` : ""}` }, { label: "Open coordinator", href: "/coordinator" }]
+              : unassigned
+                ? [{ label: "Review suggestions", href: "/coordinator" }]
+                : [],
           }}
         />
       )}

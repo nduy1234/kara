@@ -41,7 +41,7 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
                     {n > 0 && (
                       <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 tabular-nums">
                         {n}
-                        <span className="sr-only"> {count === "openDefects" ? "open" : "awaiting"}</span>
+                        <span className="sr-only"> {count === "openDefects" ? "open" : count === "coordinator" ? "need attention" : "awaiting"}</span>
                       </span>
                     )}
                   </Link>

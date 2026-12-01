@@ -1,6 +1,14 @@
 import { normalizeCategory } from "@/lib/domain/schemas";
-import type { Database, DefectCategory } from "@/lib/domain/types";
+import { openLoad, recommendPriority, suggestContractor, suggestTrade } from "@/lib/domain/coordinator";
+import type { Database, DefectCategory, DefectStatus } from "@/lib/domain/types";
 import { DEFAULT_SETTINGS } from "./defaults";
+
+/** v2 statuses → repair task statuses. */
+const LEGACY_STATUS: Record<string, DefectStatus> = {
+  open: "awaiting_review",
+  ready_for_verification: "repair_submitted",
+  verified: "visually_verified",
+};
 
 /** Legacy categories from v1 data → engine categories. */
 const LEGACY_CATEGORY: Record<string, DefectCategory> = {
@@ -36,9 +44,19 @@ export function migrate(input: unknown): Database {
 
   for (const i of db.inspections) i.frames ??= [];
   for (const v of db.verifications) v.frames ??= [];
+  const load = openLoad(db.defects);
+  const today = new Date().toISOString().slice(0, 10);
   for (const d of db.defects) {
     const raw = d.category as string;
     d.category = LEGACY_CATEGORY[raw] ?? normalizeCategory(raw);
+    const legacy = LEGACY_STATUS[d.status as string];
+    if (legacy) d.status = legacy === "awaiting_review" && d.confidence < db.settings.confidenceThreshold ? "requires_human_review" : legacy;
+    d.notes ??= [];
+    d.approvedAt ??= d.contractorId ? d.updatedAt : null;
+    d.suggestedTrade ??= suggestTrade(d);
+    if (d.suggestedContractorId === undefined) d.suggestedContractorId = suggestContractor(d, db.contractors, load)?.id ?? null;
+    d.suggestedDueDate ??= null;
+    d.priority ??= recommendPriority(d, { today, threshold: db.settings.confidenceThreshold }).priority;
     d.detectedAt ??= d.createdAt;
     d.evidenceImage ??= null;
     if (!d.evidenceImage && sampleIds.has(d.inspectionId)) d.evidenceImage = SAMPLE_ILLUSTRATION[d.category];
@@ -46,6 +64,6 @@ export function migrate(input: unknown): Database {
   for (const e of db.audit) {
     if (e.actor === "Demo AI") e.actor = "Demo mode";
   }
-  db.version = 2;
+  db.version = 3;
   return db;
 }

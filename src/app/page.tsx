@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowUpRight, CircleCheck, ClipboardList, Clock, Plus, ScanSearch } from "lucide-react";
+import { ArrowUpRight, CircleCheck, ClipboardList, Clock, Plus, ScanSearch, Sparkles } from "lucide-react";
 import { ActivityFeed } from "@/components/audit/activity";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
-import { InspectionStatusBadge } from "@/components/ui/badge";
+import { InspectionStatusBadge, STATUS_COLOR } from "@/components/ui/badge";
+import { DEFECT_STATUS_LABEL } from "@/lib/domain/status";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardLink } from "@/components/ui/card";
 import { DonutChart, MiniBar, ProgressRing, SegmentBar, TrendChart } from "@/components/ui/charts";
@@ -33,8 +34,8 @@ export default async function DashboardPage() {
         description="Open risk, repair progress, and contractor workload across every inspected project."
         actions={
           <>
-            <ButtonLink href="/punch-list" variant="secondary">
-              <ClipboardList className="size-4" aria-hidden /> Punch list
+            <ButtonLink href="/coordinator" variant="secondary">
+              <Sparkles className="size-4" aria-hidden /> Coordinator
             </ButtonLink>
             <ButtonLink href="/inspections">
               <Plus className="size-4" aria-hidden /> New inspection
@@ -69,7 +70,7 @@ export default async function DashboardPage() {
           value={d.totals.openDefects}
           icon={ClipboardList}
           accent={d.totals.criticalOpen ? "rose" : "amber"}
-          hint={`${d.totals.criticalOpen} critical · ${d.totals.unassigned} unassigned · ${d.totals.overdue} overdue`}
+          hint={`${d.totals.unassigned} awaiting review · ${d.totals.needsReview} need a decision · ${d.totals.overdue} overdue`}
           href="/punch-list"
         />
         <StatCard
@@ -77,7 +78,7 @@ export default async function DashboardPage() {
           value={d.totals.awaitingVerification}
           icon={Clock}
           accent="violet"
-          hint={d.totals.awaitingVerification ? "Repair detected. Verification required." : "Queue is clear"}
+          hint={d.totals.awaitingVerification ? "Repair detected. Verification required." : d.totals.unresolved ? `${d.totals.unresolved} unresolved after verification` : "Queue is clear"}
           href="/verification"
         />
         <StatCard
@@ -87,7 +88,7 @@ export default async function DashboardPage() {
           accent="emerald"
           progress={d.repairProgress}
           hint={d.repairProgress === null ? "No actionable defects yet" : `${percent(d.repairProgress)} of actionable defects`}
-          href="/punch-list?status=verified"
+          href="/punch-list?status=visually_verified"
         />
       </div>
 
@@ -127,16 +128,14 @@ export default async function DashboardPage() {
       </div>
 
       <Card className="mt-6">
-        <CardHeader title="Repair pipeline" description="Where every actionable defect sits right now" />
+        <CardHeader title="Repair pipeline" description="Where every repair task sits right now" action={<CardLink href="/coordinator">Coordinator</CardLink>} />
         <CardBody>
           <SegmentBar
-            segments={[
-              { label: "Open", value: d.byStatus.open, color: "#64748b" },
-              { label: "Assigned", value: d.byStatus.assigned, color: "#168fff" },
-              { label: "In progress", value: d.byStatus.in_progress, color: "#a78bfa" },
-              { label: "Ready to verify", value: d.byStatus.ready_for_verification, color: "#fbbf24" },
-              { label: "Verified", value: d.byStatus.verified, color: "#34d399" },
-            ]}
+            segments={(["awaiting_review", "requires_human_review", "assigned", "in_progress", "unresolved", "repair_submitted", "verification_pending", "visually_verified"] as const).map((st) => ({
+              label: DEFECT_STATUS_LABEL[st],
+              value: st === "awaiting_review" ? d.byStatus.awaiting_review + d.byStatus.detected : d.byStatus[st],
+              color: STATUS_COLOR[st],
+            }))}
           />
         </CardBody>
       </Card>

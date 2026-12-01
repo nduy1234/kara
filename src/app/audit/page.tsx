@@ -17,7 +17,7 @@ export const metadata = { title: "Audit Journal" };
 const TYPES: AuditEntityType[] = ["inspection", "defect", "verification", "contractor", "settings"];
 const TYPE_LABEL: Record<AuditEntityType, string> = {
   inspection: "Inspections",
-  defect: "Assignments & repairs",
+  defect: "Repair tasks",
   verification: "Verifications",
   contractor: "Contractors",
   settings: "Settings",
@@ -55,7 +55,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       <PageHeader
         eyebrow="Inspection history & audit journal"
         title="Audit journal"
-        description="Every upload, AI decision, assignment, repair, verification, and override, in order. Append-only."
+        description="Every upload, detection, task approval, assignment, deadline change, note, repair, verification, and override, in order. Append-only."
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

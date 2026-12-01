@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   DEFECT_CATEGORIES,
   type DefectCategory,
+  type Priority,
   DEFECT_STATUSES,
   PROVIDER_MODES,
   SEVERITIES,
@@ -66,19 +67,39 @@ export const CreateInspectionFieldsSchema = z.object({
   durationSec: z.coerce.number().min(0).max(60 * 60 * 4).optional(),
 });
 
+const dueDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+const priority = z.coerce.number().int().min(1).max(4).transform((n) => n as Priority);
+
 export const UpdateDefectSchema = z
   .object({
     status: z.enum(DEFECT_STATUSES).optional(),
     severity: z.enum(SEVERITIES).optional(),
+    priority: priority.optional(),
+    recommendation: z.string().trim().min(1).max(1000).optional(),
     contractorId: id.nullable().optional(),
-    dueDate: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-      .nullable()
-      .optional(),
+    dueDate: dueDate.nullable().optional(),
+    /** Required for human-judgment transitions (see requiresReason). Saved as a task note. */
+    reason: z.string().trim().min(1).max(500).optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, "No changes provided");
+  .refine((v) => Object.keys(v).filter((k) => k !== "reason").length > 0, "No changes provided");
 export type UpdateDefectInput = z.infer<typeof UpdateDefectSchema>;
+
+/** Inspector approval of an AI-generated task [repair-coordination 3.1]. Contractor optional. */
+export const ApproveTaskSchema = z.object({
+  contractorId: id.nullable().optional(),
+  dueDate: dueDate.nullable().optional(),
+  priority: priority.optional(),
+  recommendation: z.string().trim().min(1).max(1000).optional(),
+});
+export type ApproveTaskInput = z.infer<typeof ApproveTaskSchema>;
+
+export const AddNoteSchema = z.object({ text: z.string().trim().min(1).max(2000) });
+
+/** Explicitly approved batch of coordinator suggestions. */
+export const ApplySuggestionsSchema = z.object({
+  defectIds: z.array(id).min(1).max(100),
+  kind: z.enum(["assign", "priority"]),
+});
 
 export const CreateContractorSchema = z.object({
   name: shortText(80),

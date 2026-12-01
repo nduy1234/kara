@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { FilterBar } from "@/components/defects/filter-bar";
-import { Badge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
+import { Badge, PriorityBadge, SeverityBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfidenceMeter } from "@/components/ui/confidence";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { listProjects } from "@/lib/services/contractors";
 import { listDefects } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
-import { first, parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
+import { parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
 import { cn, formatTimestamp, humanize } from "@/lib/utils";
 import { evidencePath } from "@/lib/media";
 import { CATEGORY_LABEL } from "@/lib/domain/types";
@@ -23,9 +23,8 @@ const GLOW = { critical: "from-rose-500/25", major: "from-amber-400/20", minor: 
 export default async function DefectsPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const sp = await searchParams;
   const filter = parseDefectFilter(sp);
-  const all = first(sp.all);
   const [defects, projects, { settings }] = await Promise.all([
-    listDefects({ ...filter, includeLowConfidence: all === "1", includeDismissed: true }),
+    listDefects({ ...filter, includeDismissed: true }),
     listProjects(),
     getSettings(),
   ]);
@@ -38,7 +37,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
         description="Every finding is tied to the exact moment in the walkthrough video where Phantom saw it."
       />
       <div className="mb-5">
-        <FilterBar action="/defects" projects={projects} values={{ ...filter, all }} showAll />
+        <FilterBar action="/defects" projects={projects} values={filter} />
       </div>
 
       {defects.length === 0 ? (
@@ -78,6 +77,7 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                   <p className="mt-3 truncate text-xs text-slate-500">{d.project?.name} · {d.location || "No location"}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={d.status} />
+                    <PriorityBadge priority={d.priority} />
                     <Badge>{CATEGORY_LABEL[d.category]}</Badge>
                   </div>
                   <ConfidenceMeter value={d.confidence} threshold={settings.confidenceThreshold} compact className="mt-3" />
