@@ -31,7 +31,7 @@ You can read everything else but not write shared contracts (`src/lib/domain/typ
 ## Checks before you report
 
 - `npm run typecheck`
-- `npm run test:unit -- coordinator status`
+- `npm run test:related -- <changed files>` (or `npm run test:unit -- coordinator status`)
 - `npm run format:check`
 
 Report each result. If a command cannot run, say so.

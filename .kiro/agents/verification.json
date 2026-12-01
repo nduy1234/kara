@@ -66,12 +66,16 @@
           "npm run check*",
           "node scripts/check-specs.mjs",
           "node scripts/check-kiro-config.mjs",
-          "node scripts/test-unit.mjs*",
           "git status*",
           "git diff*",
           "git log*",
           "git show*",
-          "ls*"
+          "ls*",
+          "npm test",
+          "npm run test:integration*",
+          "npm run test:related*",
+          "node scripts/run-tests.mjs*",
+          "node scripts/test-related.mjs*"
         ],
         "effect": "allow"
       },

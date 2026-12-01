@@ -4,7 +4,8 @@
 //   PostTaskExec  (.kiro/hooks/validate-after-task.json)  node scripts/hooks/validate.mjs --full
 //
 // Default mode checks only what the uncommitted changes touch; --full checks the whole repo.
-// Checks: Prettier, TypeScript, unit tests, hook-script tests, spec traceability, Kiro config.
+// Checks: Prettier, TypeScript, the unit and integration tests related to the change (all of them
+// with --full), hook-script tests, spec traceability, Kiro config.
 // On failure it exits 1 with a summary on stderr, which a Stop hook hands back to the agent so it
 // keeps working. stdout stays empty because Kiro reads a Stop hook's stdout as a JSON decision.
 // Checks that need node_modules are skipped (and reported) when dependencies are not installed.
@@ -64,12 +65,16 @@ const checks = [
     () => [node, prettier, "--check", "--ignore-unknown", "--log-level", "warn", ...formattable],
   ],
   ["TypeScript", touches(/\.(ts|tsx)$|^tsconfig.*\.json$|^package\.json$/), tsc, () => [node, tsc, "--noEmit"]],
-  [
-    "Unit tests",
-    touches(/^(src|tests\/unit)\/.*\.(ts|tsx|cjs)$|^scripts\/test-unit\.mjs$/),
-    tsc,
-    () => [node, "scripts/test-unit.mjs"],
-  ],
+  full
+    ? ["Unit and integration tests", true, tsc, () => [node, "scripts/run-tests.mjs", "unit", "integration"]]
+    : [
+        "Related tests",
+        touches(
+          /^(src|tests\/(unit|integration|support))\/.*\.(ts|tsx|cjs)$|^scripts\/run-tests\.mjs$|^tsconfig\.test\.json$/,
+        ),
+        tsc,
+        () => [node, "scripts/test-related.mjs", "--changed", "--node-only"],
+      ],
   [
     "Hook script tests",
     hookTests.length > 0 && touches(/^(scripts\/hooks|tests\/hooks)\//),

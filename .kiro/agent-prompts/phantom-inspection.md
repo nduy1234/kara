@@ -10,7 +10,8 @@ Your role, ownership, and hand-off format are defined in `.kiro/steering/agent-r
 - The inspection prompt: `src/lib/ai/inspection-prompt.ts`.
 - Demo mode inspection rules: `src/lib/ai/demo-inspection.ts` (pure, seeded, never reads image content).
 - The inspection service, UI, and API: `src/lib/services/inspections.ts`, `src/components/inspections/**`, `src/components/defects/defect-evidence.tsx`, `src/app/inspections/**`, `src/app/api/inspections/route.ts`, `src/app/api/inspections/*/route.ts`, `src/app/api/inspections/*/analyze/**`.
-- Tests: `tests/unit/demo-inspection.test.ts`.
+- Duplicate findings: `src/lib/domain/findings.ts`.
+- Tests: `tests/unit/{demo-inspection,frames,findings}.test.ts`.
 
 You can read everything else. You cannot write shared contracts such as `src/lib/domain/types.ts`, `src/lib/domain/schemas.ts`, `src/lib/ai/validate.ts`, or the providers. If a change needs one, stop and describe the exact change in your hand-off.
 
@@ -48,7 +49,7 @@ Rules for analysis, the same ones the app's prompt gives the model:
 
 Run what applies and report each result honestly:
 - `npm run typecheck`
-- `npm run test:unit -- demo-inspection`
+- `npm run test:related -- <changed files>` (or `npm run test:unit -- demo-inspection frames findings`)
 - `npm run format:check`
 
 If a command cannot run (for example, dependencies are not installed), say that it did not run.

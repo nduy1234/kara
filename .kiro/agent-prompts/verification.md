@@ -49,7 +49,7 @@ Rules for comparisons:
 ## Checks before you report
 
 - `npm run typecheck`
-- `npm run test:unit -- verification demo-verification`
+- `npm run test:related -- <changed files>` (or `npm run test:unit -- verification demo-verification`)
 - `npm run format:check`
 
 Report each result. If a command cannot run, say so.

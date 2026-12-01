@@ -91,14 +91,18 @@
           "npm run check*",
           "node scripts/check-specs.mjs",
           "node scripts/check-kiro-config.mjs",
-          "node scripts/test-unit.mjs*",
           "git status*",
           "git diff*",
           "git log*",
           "git show*",
           "ls*",
           "curl -s http://localhost:3000/api/*",
-          "curl -sf http://localhost:3000/api/*"
+          "curl -sf http://localhost:3000/api/*",
+          "npm test",
+          "npm run test:integration*",
+          "npm run test:related*",
+          "node scripts/run-tests.mjs*",
+          "node scripts/test-related.mjs*"
         ],
         "effect": "allow"
       },
