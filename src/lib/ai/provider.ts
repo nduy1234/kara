@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { Defect, ProviderName, Settings } from "@/lib/domain/types";
 import type { FrameData } from "@/lib/files";
+import { HttpError } from "@/lib/http";
 import { DemoProvider } from "./demo";
 import { GeminiProvider } from "./gemini";
 import { OpenAICompatibleProvider } from "./openai";
@@ -104,16 +105,31 @@ export function providerStatus(settings: Settings): ProviderStatus {
   }
 }
 
+/**
+ * Refuse to start an analysis or verification when the selected provider has no credentials
+ * [video-inspection-workflow 5.4, 5.7]. 503 tells the client it is a server setup problem, not bad input.
+ */
+export function assertProviderReady(settings: Settings): void {
+  const status = providerStatus(settings);
+  if (!status.apiKeyConfigured) {
+    throw new HttpError(
+      503,
+      `${status.reason} Set the key in the server environment and restart, or choose Demo mode in Settings.`,
+    );
+  }
+}
+
 export function resolveProvider(settings: Settings): AIProvider {
   const status = providerStatus(settings);
   switch (status.active) {
     case "gemini":
-      return new GeminiProvider(env.geminiApiKey, status.model);
+      return new GeminiProvider(env.geminiApiKey, status.model, env.aiTimeoutMs);
     case "openai":
       return new OpenAICompatibleProvider({
         apiKey: env.openaiApiKey,
         baseUrl: env.openaiBaseUrl,
         model: status.model,
+        timeoutMs: env.aiTimeoutMs,
       });
     case "demo":
       return new DemoProvider();

@@ -23,7 +23,9 @@ const patch = (id, payload) =>
   });
 
 const jpeg = (n) =>
-  new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(256).fill(n % 255)])], { type: "image/jpeg" });
+  new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(256).fill(n % 255), 0xff, 0xd9])], {
+    type: "image/jpeg",
+  });
 
 /** Multipart body with a (fake) video and `frame:<ms>` JPEG fields, as the browser sends. */
 function upload(

@@ -2,7 +2,7 @@ import "server-only";
 import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { FrameData } from "@/lib/files";
 import { inspectionPrompt } from "./inspection-prompt";
-import { parseModelJson } from "./json";
+import { parseModelJson, redactSecrets } from "./json";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 import { validateAnalysis, validateVerification } from "./validate";
 import { verificationPrompt } from "./verification-prompt";
@@ -14,7 +14,17 @@ const image = (f: FrameData): ContentPart => ({
   image_url: { url: `data:${f.mimeType};base64,${f.data.toString("base64")}`, detail: "auto" },
 });
 
-const TIMEOUT_MS = 180_000;
+/** Statuses worth one retry: rate limiting and transient server errors. */
+const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
+const MAX_ATTEMPTS = 2;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait before a retry: the provider's Retry-After (capped at 10 s), else 1 s. */
+function retryDelayMs(res: Response | null): number {
+  const header = Number(res?.headers.get("retry-after"));
+  return Number.isFinite(header) && header >= 0 ? Math.min(10, header) * 1000 : 1000;
+}
 
 /**
  * Any OpenAI-compatible Chat Completions endpoint with vision support
@@ -27,10 +37,13 @@ export class OpenAICompatibleProvider implements AIProvider {
   private readonly apiKey: string | null;
   private readonly baseUrl: string;
 
-  constructor(opts: { apiKey: string | null; baseUrl: string; model: string }) {
+  private readonly timeoutMs: number;
+
+  constructor(opts: { apiKey: string | null; baseUrl: string; model: string; timeoutMs?: number }) {
     this.apiKey = opts.apiKey;
     this.baseUrl = opts.baseUrl;
     this.model = opts.model;
+    this.timeoutMs = opts.timeoutMs ?? 180_000;
   }
 
   async analyzeInspection(input: AnalyzeInput): Promise<AnalysisResult> {
@@ -53,30 +66,59 @@ export class OpenAICompatibleProvider implements AIProvider {
 
   private async complete(content: ContentPart[]): Promise<unknown> {
     if (!this.apiKey) throw new Error("OPENAI_API_KEY is not configured.");
-    const res = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({
-        model: this.model,
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [{ role: "user", content }],
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+    const host = new URL(this.baseUrl).host;
+    const body = JSON.stringify({
+      model: this.model,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [{ role: "user", content }],
     });
-    if (!res.ok) {
-      // Surface the provider's error message, never the request (which holds the key header).
-      const detail = await res
-        .json()
-        .then((b: { error?: { message?: string } }) => b?.error?.message)
-        .catch(() => null);
-      throw new Error(
-        `OpenAI-compatible API returned ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ""}`,
-      );
+    for (let attempt = 1; ; attempt++) {
+      let res: Response;
+      try {
+        res = await fetch(`${this.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
+          body,
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+      } catch (err) {
+        const name = err instanceof Error ? err.name : "";
+        if (name === "TimeoutError" || name === "AbortError") {
+          // Not retried: a second wait of the same length is rarely worth it.
+          throw new Error(
+            `OpenAI-compatible API at ${host} did not respond within ${Math.round(this.timeoutMs / 1000)} s.`,
+          );
+        }
+        const code = (err as { cause?: { code?: string } }).cause?.code;
+        if (attempt < MAX_ATTEMPTS) {
+          await sleep(retryDelayMs(null));
+          continue;
+        }
+        throw new Error(`Could not reach the OpenAI-compatible API at ${host}${code ? ` (${code})` : ""}.`);
+      }
+      if (!res.ok) {
+        if (attempt < MAX_ATTEMPTS && RETRYABLE.has(res.status)) {
+          await res.body?.cancel().catch(() => undefined);
+          await sleep(retryDelayMs(res));
+          continue;
+        }
+        // Surface the provider's error message, never the request (which holds the key header).
+        const detail = await res
+          .json()
+          .then((b: { error?: { message?: string } }) => b?.error?.message)
+          .catch(() => null);
+        throw new Error(
+          `OpenAI-compatible API returned ${res.status}${detail ? `: ${redactSecrets(String(detail), this.apiKey).slice(0, 200)}` : ""}`,
+        );
+      }
+      const parsed = (await res.json().catch(() => null)) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+      } | null;
+      if (!parsed) throw new Error("OpenAI-compatible API returned a response that is not JSON.");
+      const text = parsed.choices?.[0]?.message?.content;
+      if (!text) throw new Error("OpenAI-compatible API returned an empty response.");
+      return parseModelJson(text, "OpenAI-compatible API");
     }
-    const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-    const text = body.choices?.[0]?.message?.content;
-    if (!text) throw new Error("OpenAI-compatible API returned an empty response.");
-    return parseModelJson(text, "OpenAI-compatible API");
   }
 }

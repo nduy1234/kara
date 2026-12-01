@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { CreateInspectionFieldsSchema } from "@/lib/domain/schemas";
-import { framesFromForm } from "@/lib/files";
+import { FRAME_LIMITS } from "@/lib/domain/types";
+import { assertDeclaredSize, framesFromForm } from "@/lib/files";
 import { HttpError, ok, route } from "@/lib/http";
 import { createInspection, listInspections } from "@/lib/services/inspections";
+import { getSettings } from "@/lib/services/settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,6 +16,7 @@ export const GET = route(async () => ok(await listInspections()));
  * extracted frames as `frame:<milliseconds>` JPEG fields.
  */
 export const POST = route(async (req: NextRequest) => {
+  assertDeclaredSize(req, (await getSettings()).settings.maxUploadMb, FRAME_LIMITS.inspection.max);
   let form: FormData;
   try {
     form = await req.formData();

@@ -1,11 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { providerActor, resolveProvider } from "@/lib/ai/provider";
+import { assertProviderReady, providerActor, resolveProvider } from "@/lib/ai/provider";
 import { DEFECT_STATUS_LABEL, statusAfterOverride, VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import type { VerificationResult } from "@/lib/domain/schemas";
 import {
   FRAME_LIMITS,
   OUTCOME_LABEL,
+  type DefectStatus,
   type FrameRef,
   type Verdict,
   type Verification,
@@ -20,6 +21,7 @@ import {
 } from "@/lib/domain/verification";
 import { checkVideo, loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
+import { runExclusive } from "@/lib/jobs";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { AFTER_ILLUSTRATION } from "@/lib/store/migrate";
 import { humanize } from "@/lib/utils";
@@ -38,21 +40,30 @@ const REAL_FRAME = /^[0-9a-f-]{36}\.jpg$/;
  * Before/after repair verification [repair-verification 1–6]: retrieve the original evidence,
  * store the follow-up evidence, compare, decide one of three outcomes, update the task, and journal it.
  */
-export async function verifyRepair(defectId: string, evidence: FollowUpEvidence): Promise<Verification> {
+export function verifyRepair(defectId: string, evidence: FollowUpEvidence): Promise<Verification> {
+  // One comparison per task at a time; a second upload would race the first and leave two
+  // conflicting results for the same attempt [repair-verification 1.9].
+  return runExclusive(
+    `verify:${defectId}`,
+    "A verification is already running for this task. Wait for its result.",
+    () => runVerification(defectId, evidence),
+  );
+}
+
+function assertVerifiable(status: DefectStatus, previousCount: number): void {
+  if (!VERIFIABLE_STATUSES.includes(status) || (status === "requires_human_review" && previousCount === 0)) {
+    throw new HttpError(409, `Only submitted repairs can be verified. This task is "${DEFECT_STATUS_LABEL[status]}".`);
+  }
+}
+
+async function runVerification(defectId: string, evidence: FollowUpEvidence): Promise<Verification> {
   const db = await readDb();
   const defect = db.defects.find((d) => d.id === defectId);
   if (!defect) throw new HttpError(404, "Repair task not found.");
   const previous = db.verifications.filter((v) => v.defectId === defectId);
-  if (
-    !VERIFIABLE_STATUSES.includes(defect.status) ||
-    (defect.status === "requires_human_review" && previous.length === 0)
-  ) {
-    throw new HttpError(
-      409,
-      `Only submitted repairs can be verified. This task is "${DEFECT_STATUS_LABEL[defect.status]}".`,
-    );
-  }
+  assertVerifiable(defect.status, previous.length);
   const settings = db.settings;
+  assertProviderReady(settings);
   const provider = resolveProvider(settings);
   const inspection = db.inspections.find((i) => i.id === defect.inspectionId);
 
@@ -79,7 +90,9 @@ export async function verifyRepair(defectId: string, evidence: FollowUpEvidence)
   const previousStatus = defect.status;
   await mutateDb((m) => {
     const t = m.defects.find((d) => d.id === defectId);
-    if (!t) return;
+    if (!t) throw new HttpError(404, "Repair task not found.");
+    // The task may have changed while the evidence was uploading.
+    assertVerifiable(t.status, m.verifications.filter((v) => v.defectId === defectId).length);
     t.status = "verification_pending";
     t.updatedAt = new Date().toISOString();
     recordAudit(m, {

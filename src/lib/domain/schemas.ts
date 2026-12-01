@@ -159,12 +159,19 @@ export const OverrideVerificationSchema = z.object({
   acknowledgeSafety: z.boolean().optional(),
 });
 
+/**
+ * Model names go into provider request URLs (Gemini) and bodies. `:` and `/` are allowed for names
+ * such as `llama3.2-vision:11b` or `openai/gpt-4o-mini`, but not path segments like `..` [security-privacy-testing 2.4].
+ */
 const modelName = z
   .string()
   .trim()
   .min(1)
   .max(80)
-  .regex(/^[a-zA-Z0-9._:/-]+$/, "Letters, numbers, and . _ : / - only");
+  .regex(/^[a-zA-Z0-9._:/-]+$/, "Letters, numbers, and . _ : / - only")
+  .refine((v) => !/(^|\/)\.{1,2}(\/|$)/.test(v) && !v.startsWith("/") && !v.endsWith("/") && !v.includes("//"), {
+    message: "Use a model name, not a path",
+  });
 
 export const UpdateSettingsSchema = z.object({
   providerMode: z.enum(PROVIDER_MODES),
