@@ -1,0 +1,94 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { createReadStream, promises as fs } from "node:fs";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { uploadsDir } from "@/lib/env";
+import type { VideoRef } from "@/lib/domain/types";
+import { HttpError } from "@/lib/http";
+
+const ALLOWED: Record<string, string> = {
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+};
+const EXT_TO_MIME: Record<string, string> = { mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
+const FILE_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm)$/;
+
+export interface StoredVideo extends VideoRef {
+  absolutePath: string;
+}
+
+function extFromName(name: string): string | null {
+  const ext = name.split(".").pop()?.toLowerCase();
+  return ext && ext in EXT_TO_MIME ? ext : null;
+}
+
+/** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
+export async function saveVideo(
+  file: File,
+  maxUploadMb: number,
+  durationSec: number | null,
+): Promise<VideoRef> {
+  const ext = ALLOWED[file.type] ?? extFromName(file.name);
+  if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, MOV, or WebM video.");
+  if (file.size === 0) throw new HttpError(400, "The uploaded file is empty.");
+  if (file.size > maxUploadMb * 1024 * 1024) {
+    throw new HttpError(413, `Video exceeds the ${maxUploadMb} MB upload limit.`);
+  }
+
+  await fs.mkdir(uploadsDir, { recursive: true });
+  const fileName = `${randomUUID()}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await fs.writeFile(path.join(uploadsDir, fileName), buffer);
+
+  return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec };
+}
+
+export function resolveVideo(video: VideoRef): StoredVideo {
+  if (!FILE_NAME_RE.test(video.fileName)) throw new HttpError(400, "Invalid media file name.");
+  return { ...video, absolutePath: path.join(uploadsDir, video.fileName) };
+}
+
+/** Build a streaming Response for a stored video, honoring HTTP Range requests. */
+export async function streamVideo(fileName: string, rangeHeader: string | null): Promise<Response> {
+  if (!FILE_NAME_RE.test(fileName)) return new Response("Not found", { status: 404 });
+  const filePath = path.join(uploadsDir, fileName);
+  let size: number;
+  try {
+    size = (await fs.stat(filePath)).size;
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  const mime = EXT_TO_MIME[fileName.split(".").pop()!]!;
+  const common = { "Content-Type": mime, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600" };
+
+  const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader) : null;
+  if (!match) {
+    const body = Readable.toWeb(createReadStream(filePath)) as unknown as ReadableStream<Uint8Array>;
+    return new Response(body, { status: 200, headers: { ...common, "Content-Length": String(size) } });
+  }
+
+  let start = match[1] ? Number(match[1]) : NaN;
+  let end = match[2] ? Number(match[2]) : NaN;
+  if (Number.isNaN(start)) {
+    // Suffix range: last N bytes.
+    start = Math.max(0, size - (Number.isNaN(end) ? 0 : end));
+    end = size - 1;
+  } else if (Number.isNaN(end) || end >= size) {
+    end = size - 1;
+  }
+  if (start > end || start >= size) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+  }
+
+  const body = Readable.toWeb(createReadStream(filePath, { start, end })) as unknown as ReadableStream<Uint8Array>;
+  return new Response(body, {
+    status: 206,
+    headers: {
+      ...common,
+      "Content-Length": String(end - start + 1),
+      "Content-Range": `bytes ${start}-${end}/${size}`,
+    },
+  });
+}

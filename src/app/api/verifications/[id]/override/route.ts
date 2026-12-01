@@ -1,0 +1,13 @@
+import type { NextRequest } from "next/server";
+import { OverrideVerificationSchema } from "@/lib/domain/schemas";
+import { ok, route } from "@/lib/http";
+import { overrideVerification } from "@/lib/services/verifications";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
+  const { id } = await ctx.params;
+  const { verdict, reason } = OverrideVerificationSchema.parse(await req.json());
+  return ok(await overrideVerification(id, verdict, reason));
+});
