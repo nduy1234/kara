@@ -16,12 +16,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # No lockfile is committed yet; switch to `npm ci` once package-lock.json is added.
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm run typecheck
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: package-lock
-          path: package-lock.json
+      - name: End-to-end smoke test (Demo AI)
+        env:
+          DATA_DIR: ${{ runner.temp }}/phantominspect-data
+        run: |
+          npm start -- -p 3000 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/api/projects > /dev/null && break; sleep 1; done
+          node scripts/smoke.mjs || (cat server.log; exit 1)
