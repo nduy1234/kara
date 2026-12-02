@@ -36,7 +36,11 @@ describe("Gemini provider [video-inspection-workflow 5.1, 3.5]", () => {
     const done = await app.inspections.analyzeInspection(i.id);
     assert.equal(done.provider, "gemini");
     const req = fake.requests.at(-1)!;
-    assert.match(req.path, /^\/v1beta\/models\/gemini-2\.5-flash:generateContent/);
+    assert.match(req.path, /^\/v1beta\/models\/gemini-3\.8-flash:generateContent/);
+    assert.equal(
+      (req.body as { generationConfig?: { temperature?: number } }).generationConfig?.temperature,
+      undefined,
+    );
     assert.equal(req.headers["x-goog-api-key"], FAKE_KEY);
     const parts = req.body.contents![0]!.parts;
     assert.deepEqual(
@@ -46,6 +50,28 @@ describe("Gemini provider [video-inspection-workflow 5.1, 3.5]", () => {
     assert.equal(parts.filter((p) => p.inlineData?.mimeType === "image/jpeg").length, 2);
     const tasks = (await app.store.readDb()).defects.filter((d) => d.inspectionId === i.id);
     assert.equal(tasks[0]!.evidenceImage, i.frames[1]!.fileName);
+  });
+
+  test("a retired model name saved in Settings is replaced by the current default [video-inspection-workflow 5.9]", async () => {
+    const { settings } = await app.settings.getSettings();
+    const status = await app.settings.updateSettings({ ...settings, model: "gemini-2.5-flash" });
+    assert.equal(status.provider.model, "gemini-3.8-flash");
+    assert.match(status.provider.reason, /gemini-2\.5-flash was retired/);
+    const i = await upload();
+    fake.reply(FakeOpenAI.gemini(analysis([{}])));
+    await app.inspections.analyzeInspection(i.id);
+    assert.match(fake.requests.at(-1)!.path, /models\/gemini-3\.8-flash:generateContent/);
+    assert.equal((await app.store.readDb()).inspections.find((x) => x.id === i.id)!.model, "gemini-3.8-flash");
+  });
+
+  test("an older model that still works keeps a low temperature", async () => {
+    const { settings } = await app.settings.getSettings();
+    await app.settings.updateSettings({ ...settings, model: "gemini-2.9-custom" });
+    const i = await upload();
+    fake.reply(FakeOpenAI.gemini(analysis([{}])));
+    await app.inspections.analyzeInspection(i.id);
+    const body = fake.requests.at(-1)!.body as { generationConfig?: { temperature?: number } };
+    assert.equal(body.generationConfig?.temperature, 0.2);
   });
 
   test("a 503 is retried once", async () => {

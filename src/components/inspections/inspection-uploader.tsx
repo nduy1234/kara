@@ -59,9 +59,9 @@ export function InspectionUploader({
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   // While the provider works, advance the visible step on a schedule but never past the last.
+  // Step 3 is set where the phase changes to "analyzing".
   useEffect(() => {
     if (phase !== "analyzing") return;
-    setStep(3);
     const t = setTimeout(() => setStep(4), 8000);
     return () => clearTimeout(t);
   }, [phase]);
@@ -132,6 +132,7 @@ export function InspectionUploader({
     try {
       setPhase("uploading");
       inspection = await uploadWithProgress<Inspection>("/api/inspections", form, setProgress, controller.signal);
+      setStep(3);
       setPhase("analyzing");
       await api<Inspection>(`/api/inspections/${inspection.id}/analyze`, { method: "POST" });
       toast(

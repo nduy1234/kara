@@ -13,6 +13,7 @@ Specs:
 
 - All AI goes through `AIProvider` in `src/lib/ai/provider.ts`: `analyzeInspection({ frames, ... })` and `verifyRepair({ defect, before, after })`. Providers receive extracted JPEG frames, never raw video.
 - Implementations: `GeminiProvider` (`@google/genai`, inline images), `OpenAICompatibleProvider` (plain `fetch` to `${OPENAI_BASE_URL}/chat/completions`), `DemoProvider` (no network, simulated).
+- Model names live in `src/lib/ai/models.ts`. Keep `DEFAULT_GEMINI_MODEL` on a model Google still supports, and add retired names to the replacement map when Google deprecates one. Gemini 3+ models use the default temperature.
 - `resolveProvider(settings)` picks one. Modes: `auto` (Gemini key → Gemini; else OpenAI key → OpenAI-compatible; else Demo mode), `gemini`, `openai`, `mock` (Demo mode).
 - Providers return plain data. They never write to the store or the audit log; services do that.
 - Every result passes `validateAnalysis` / `validateVerification` (`src/lib/ai/validate.ts`). Reject the whole result on failure, including a `frameIndex` that was not sent. Never store partial AI output.

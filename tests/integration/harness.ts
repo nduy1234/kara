@@ -270,9 +270,19 @@ export function fixtureFile(name: string, type: string): File {
   return new File([readFileSync(path.join(FIXTURES, name))], name, { type });
 }
 
-/** Bytes of a video-like file. Content is not decoded server-side; frames are extracted in the browser. */
+/**
+ * Bytes of a video-like file with the right container header (EBML for WebM, an `ftyp` box for
+ * MP4/MOV). The server checks only the header; frames are extracted in the browser.
+ */
+export function videoBytes(webm: boolean, size = 4096): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(size).fill(7);
+  const head = webm ? [0x1a, 0x45, 0xdf, 0xa3] : [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]; // ....ftyp
+  if (size >= head.length) bytes.set(head);
+  return bytes;
+}
+
 export const videoFile = (type = "video/webm", name = "walk.webm", size = 4096) =>
-  new File([new Uint8Array(size).fill(7)], name, { type });
+  new File([videoBytes(/webm/i.test(type) || /\.webm$/i.test(name), size)], name, { type });
 
 /** Multipart body as the browser sends it: `video`, metadata, and `frame:<ms>` JPEG fields. */
 export function uploadForm(

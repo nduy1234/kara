@@ -76,6 +76,8 @@ Covers uploading a walkthrough video, extracting representative frames, running 
 6. WHEN provider mode is `auto` and only `OPENAI_API_KEY` is set THE SYSTEM SHALL use the OpenAI-compatible provider with the configured model and `OPENAI_BASE_URL`.
 7. WHEN provider mode is `openai` and no key is set THE SYSTEM SHALL refuse analysis and verification with 503 and a message naming `OPENAI_API_KEY` and Demo mode, before changing the inspection or task.
 8. THE SYSTEM SHALL call every AI provider from the server only. API keys SHALL come from environment variables and SHALL NOT be sent to the browser.
+9. THE default Gemini model SHALL be one Google currently supports (`gemini-3.8-flash`; `gemini-2.5-flash` was shut down on 1 December 2026), and WHEN Settings name a retired Gemini model THE SYSTEM SHALL use the replacement and say so in the provider status.
+10. IF an OpenAI-compatible endpoint rejects `temperature` or `response_format` as unsupported (for example a reasoning model) THEN THE SYSTEM SHALL send the request again without that parameter.
 
 ### Requirement 6: Frame extraction
 

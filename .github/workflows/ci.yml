@@ -22,6 +22,8 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Formatting (Prettier)
         run: npm run format:check
+      - name: Lint (ESLint)
+        run: npm run lint
       - run: npm run build
       - run: npm run typecheck
       - name: Unit and integration tests with coverage (node:test)

@@ -114,7 +114,12 @@ export function AppShell({
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Close the mobile menu after navigation (state adjusted during render, not in an effect).
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -132,15 +137,16 @@ export function AppShell({
     <div className="min-h-dvh">
       <a
         href="#main"
-        className="sr-only z-[70] rounded-lg bg-volt-500 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-[70] rounded-lg bg-volt-600 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
 
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-8 border-r border-line bg-ink-900/90 px-3 py-5 backdrop-blur lg:flex">
-        <Link href="/" className="px-2" aria-label="PhantomInspect dashboard">
+        <Link href="/" className="px-2">
           <Logo />
+          <span className="sr-only">, go to the dashboard</span>
         </Link>
         <div className="flex-1 overflow-y-auto">
           <NavLinks pathname={pathname} counts={counts} />
@@ -150,8 +156,9 @@ export function AppShell({
 
       {/* Mobile and tablet top bar */}
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-ink-900/90 px-4 py-3 backdrop-blur lg:hidden">
-        <Link href="/" aria-label="PhantomInspect dashboard">
+        <Link href="/">
           <Logo />
+          <span className="sr-only">, go to the dashboard</span>
         </Link>
         <button
           ref={menuButton}

@@ -39,3 +39,5 @@ A preloaded, repeatable demonstration that lets judges experience the whole work
 1. WHEN "Reset demo" is used THE SYSTEM SHALL restore step 0. Because the journal is append-only, the previous run SHALL be archived (inspection hidden from lists, tasks superseded) and kept in the journal.
 2. THE demo SHALL label sample images "Sample illustration", findings and confidence "simulated", and results "Demo mode (simulated, not AI analysis)", and SHALL show the Demo notice.
 3. THE journal SHALL stay verifiable after any number of runs and resets.
+4. IF analysis is requested for a sample walkthrough THEN THE SYSTEM SHALL respond 409, and THE inspection page SHALL point to the guided demo instead of offering analysis.
+5. Demo runs archived by a reset SHALL NOT count toward dashboard inspection totals or recent inspections.

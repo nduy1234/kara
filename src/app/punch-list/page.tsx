@@ -136,11 +136,11 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
           className={cn(
             "rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors",
             !filter.status
-              ? "bg-volt-500 text-white ring-volt-400"
+              ? "bg-volt-600 text-white ring-volt-400"
               : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
           )}
         >
-          All <span className="opacity-70 tabular-nums">{allDefects.length}</span>
+          All <span className="opacity-90 tabular-nums">{allDefects.length}</span>
         </Link>
         {chips.map((c) => (
           <Link
@@ -150,11 +150,11 @@ export default async function PunchListPage({ searchParams }: { searchParams: Pr
             className={cn(
               "rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset transition-colors",
               filter.status === c.status
-                ? "bg-volt-500 text-white ring-volt-400"
+                ? "bg-volt-600 text-white ring-volt-400"
                 : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
             )}
           >
-            {DEFECT_STATUS_LABEL[c.status]} <span className="opacity-70 tabular-nums">{c.count}</span>
+            {DEFECT_STATUS_LABEL[c.status]} <span className="opacity-90 tabular-nums">{c.count}</span>
           </Link>
         ))}
       </nav>

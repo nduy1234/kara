@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { z } from "zod";
 import { assertSameOrigin, handleError, HttpError, jsonBody, routeId } from "@/lib/http";
-import { assertDeclaredSize, checkVideo, isCompleteJpeg } from "@/lib/files";
+import { assertDeclaredSize, checkVideo, hasVideoSignature, isCompleteJpeg } from "@/lib/files";
 
 const req = (headers: Record<string, string>, method = "POST", body?: string) =>
   new Request("http://localhost:3000/api/x", { method, headers, body });
@@ -112,21 +112,46 @@ describe("upload checks [video-inspection-workflow 1, 6]", () => {
     assert.equal(isCompleteJpeg(new Uint8Array([])), false);
   });
 
-  test("video type comes from the MIME type, else the extension", () => {
-    const file = (type: string, name: string, size = 10) => new File([new Uint8Array(size)], name, { type });
-    assert.equal(checkVideo(file("video/mp4", "a"), 100), "mp4");
-    assert.equal(checkVideo(file("video/x-m4v", "a"), 100), "mp4");
-    assert.equal(checkVideo(file("", "IMG_1.MOV"), 100), "mov");
-    assert.equal(checkVideo(file("application/octet-stream", "a.m4v"), 100), "mp4");
-    assert.throws(
-      () => checkVideo(file("video/x-matroska", "a.mkv"), 100),
-      (e: HttpError) => e.status === 400,
-    );
-    assert.throws(() => checkVideo(file("video/mp4", "a.mp4", 0), 100), /empty/);
-    assert.throws(
-      () => checkVideo(file("video/mp4", "a.mp4", 2 * 1024 * 1024), 1),
+  const FTYP = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70];
+  const EBML = [0x1a, 0x45, 0xdf, 0xa3];
+  const file = (type: string, name: string, head: number[] = FTYP, size = 16) => {
+    const bytes = new Uint8Array(size);
+    if (size) bytes.set(head.slice(0, size));
+    return new File([bytes], name, { type });
+  };
+
+  test("video type comes from the MIME type, else the extension", async () => {
+    assert.equal(await checkVideo(file("video/mp4", "a"), 100), "mp4");
+    assert.equal(await checkVideo(file("video/x-m4v", "a"), 100), "mp4");
+    assert.equal(await checkVideo(file("", "IMG_1.MOV"), 100), "mov");
+    assert.equal(await checkVideo(file("application/octet-stream", "a.m4v"), 100), "mp4");
+    assert.equal(await checkVideo(file("video/webm", "a", EBML), 100), "webm");
+    await assert.rejects(checkVideo(file("video/x-matroska", "a.mkv", EBML), 100), (e: HttpError) => e.status === 400);
+    await assert.rejects(checkVideo(file("video/mp4", "a.mp4", FTYP, 0), 100), /empty/);
+    await assert.rejects(
+      checkVideo(file("video/mp4", "a.mp4", FTYP, 2 * 1024 * 1024), 1),
       (e: HttpError) => e.status === 413,
     );
+  });
+
+  test("the first bytes must match the claimed container [security-privacy-testing 2.5]", async () => {
+    const text = [...new TextEncoder().encode("hello, this is a text file")];
+    await assert.rejects(checkVideo(file("video/mp4", "notes.mp4", text), 100), /does not look like/);
+    await assert.rejects(
+      checkVideo(file("video/webm", "a.webm", FTYP), 100),
+      /does not look like/,
+      "MP4 bytes named WebM",
+    );
+    await assert.rejects(
+      checkVideo(file("video/mp4", "a.mp4", EBML), 100),
+      /does not look like/,
+      "WebM bytes named MP4",
+    );
+    for (const box of ["ftyp", "moov", "mdat", "wide", "free"]) {
+      const head = [0, 0, 0, 8, ...[...box].map((c) => c.charCodeAt(0))];
+      assert.equal(hasVideoSignature(new Uint8Array(head), "mov"), true, box);
+    }
+    assert.equal(hasVideoSignature(new Uint8Array([0, 0, 0]), "mp4"), false, "too short");
   });
 
   test("the declared request size allows the video limit plus frames and overhead", () => {

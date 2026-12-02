@@ -102,6 +102,12 @@ describe("upload edge cases store nothing [video-inspection-workflow 1.3–1.5, 
     ["an image posing as a video", () => create(videoFile("image/png", "shot.png")), 400, /Unsupported file type/],
     ["an AVI video", () => create(videoFile("video/x-msvideo", "old.avi")), 400, /Unsupported file type/],
     ["an empty video", () => create(videoFile("video/mp4", "empty.mp4", 0)), 400, /empty/],
+    [
+      "a text file renamed to .mp4",
+      () => create(new File(["just some site notes, not a video"], "walk.mp4", { type: "video/mp4" })),
+      400,
+      /does not look like an MP4, MOV, or WebM video/,
+    ],
     ["no frames", () => create(videoFile(), []), 400, /Attach the frames/],
     ["more than 24 frames", () => create(videoFile(), frameUploads(25)), 400, /at most 24 frames/],
     [

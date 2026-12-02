@@ -33,7 +33,10 @@ function upload(
   { type = "video/mp4", name = "walkthrough.mp4", frames = [2, 8, 15, 23, 31, 40, 52, 61, 75, 84] } = {},
 ) {
   const form = new FormData();
-  form.set("video", new Blob([new Uint8Array(64 * 1024).fill(7)], { type }), name);
+  // Container header so the server's signature check passes: EBML for WebM, an ftyp box otherwise.
+  const bytes = new Uint8Array(64 * 1024).fill(7);
+  bytes.set(/webm/.test(type) ? [0x1a, 0x45, 0xdf, 0xa3] : [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+  form.set("video", new Blob([bytes], { type }), name);
   for (const [k, v] of Object.entries(extra)) form.set(k, String(v));
   for (const t of frames) form.append(`frame:${Math.round(t * 1000)}`, jpeg(t), `f${t}.jpg`);
   return form;

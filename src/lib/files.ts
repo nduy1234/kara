@@ -23,16 +23,34 @@ function extFromName(name: string): string | null {
   return ext && ext in EXT_TO_MIME ? ext : null;
 }
 
+/** ISO base media (MP4, M4V) and QuickTime (MOV) files start with one of these boxes at byte 4. */
+const MP4_BOXES = new Set(["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot"]);
+
 /**
- * Check an uploaded video's type and size without writing anything. Returns the stored extension.
- * Call it before saving frames so a rejected upload stores nothing [video-inspection-workflow 1.13].
+ * True when the first bytes match the container the type or extension claims: the EBML header
+ * `1A 45 DF A3` for WebM, or a top-level box for MP4/M4V/MOV [security-privacy-testing 2.5].
  */
-export function checkVideo(file: File, maxUploadMb: number): string {
+export function hasVideoSignature(head: Uint8Array, ext: string): boolean {
+  if (ext === "webm") return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+  if (head.length < 8) return false;
+  return MP4_BOXES.has(String.fromCharCode(head[4]!, head[5]!, head[6]!, head[7]!));
+}
+
+/**
+ * Check an uploaded video's type, size, and leading bytes without writing anything. Returns the
+ * stored extension. Call it before saving frames so a rejected upload stores nothing
+ * [video-inspection-workflow 1.13].
+ */
+export async function checkVideo(file: File, maxUploadMb: number): Promise<string> {
   const ext = ALLOWED[file.type] ?? extFromName(file.name);
   if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, M4V, MOV, or WebM video.");
   if (file.size === 0) throw new HttpError(400, "The uploaded file is empty.");
   if (file.size > maxUploadMb * 1024 * 1024) {
     throw new HttpError(413, `Video exceeds the ${maxUploadMb} MB upload limit.`);
+  }
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!hasVideoSignature(head, ext)) {
+    throw new HttpError(400, "The file does not look like an MP4, MOV, or WebM video. It may be damaged or renamed.");
   }
   return ext;
 }
@@ -54,7 +72,7 @@ export function assertDeclaredSize(req: Request, maxUploadMb: number, maxFrames:
 
 /** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
 export async function saveVideo(file: File, maxUploadMb: number, durationSec: number | null): Promise<VideoRef> {
-  const ext = checkVideo(file, maxUploadMb);
+  const ext = await checkVideo(file, maxUploadMb);
 
   await fs.mkdir(uploadsDir, { recursive: true });
   const fileName = `${randomUUID()}.${ext}`;

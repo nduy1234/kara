@@ -40,8 +40,8 @@ PhantomInspect is used on job sites on phones and in offices on laptops. This sp
 2. WHEN a request fails THE SYSTEM SHALL show the server's message next to the control in an element with `role="alert"`.
 3. WHEN a long AI step is running THE SYSTEM SHALL show an explanation in an `aria-live="polite"` region.
 4. WHEN a list is empty THE SYSTEM SHALL show an empty state with an icon, a title, a short explanation, and a next action where one exists.
-5. WHEN a route segment is loading THE SYSTEM SHALL show a skeleton placeholder. **(Phase 4)**
-6. WHEN a page throws THE SYSTEM SHALL show an error boundary with a "Try again" button instead of a blank screen. **(Phase 4)**
+5. WHEN a route segment is loading THE SYSTEM SHALL show a skeleton placeholder.
+6. WHEN a page throws THE SYSTEM SHALL show an error boundary with a "Try again" button instead of a blank screen.
 
 ### Requirement 4: Accessibility
 
@@ -55,9 +55,11 @@ PhantomInspect is used on job sites on phones and in offices on laptops. This sp
 4. Body text and badge text SHALL meet a 4.5:1 contrast ratio against their background.
 5. Severity and status SHALL never be conveyed by color alone; badges SHALL include the text label.
 6. Tables SHALL use `<th scope="col">` headers.
-7. THE SYSTEM SHALL provide a "Skip to content" link as the first focusable element. **(Phase 4)**
-8. WHEN the mobile menu is open THE SYSTEM SHALL close it on Escape and return focus to the menu button. **(Phase 4)**
-9. WHEN the user prefers reduced motion THE SYSTEM SHALL disable spinner and transition animations. **(Phase 4)**
+7. THE SYSTEM SHALL provide a "Skip to content" link as the first focusable element.
+8. WHEN the mobile menu is open THE SYSTEM SHALL close it on Escape and return focus to the menu button.
+9. WHEN the user prefers reduced motion THE SYSTEM SHALL disable spinner and transition animations.
+10. EVERY page SHALL have no serious or critical axe-core violations of WCAG 2.1 A and AA rules, checked in CI.
+11. EVERY tab list SHALL support Left/Right, Home, and End, with only the selected tab in the Tab order.
 
 ### Requirement 5: Visual consistency
 

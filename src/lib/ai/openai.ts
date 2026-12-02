@@ -67,12 +67,12 @@ export class OpenAICompatibleProvider implements AIProvider {
   private async complete(content: ContentPart[]): Promise<unknown> {
     if (!this.apiKey) throw new Error("OPENAI_API_KEY is not configured.");
     const host = new URL(this.baseUrl).host;
-    const body = JSON.stringify({
-      model: this.model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [{ role: "user", content }],
-    });
+    // Reasoning models reject `temperature`, and some compatible servers reject `response_format`.
+    // When the provider names one of these as unsupported, it is dropped and the request is sent again
+    // (once per parameter). The prompt already requires JSON, and the result is schema-validated.
+    const params: Record<string, unknown> = { temperature: 0.2, response_format: { type: "json_object" } };
+    const build = () => JSON.stringify({ model: this.model, ...params, messages: [{ role: "user", content }] });
+    let body = build();
     for (let attempt = 1; ; attempt++) {
       let res: Response;
       try {
@@ -106,10 +106,25 @@ export class OpenAICompatibleProvider implements AIProvider {
         // Surface the provider's error message, never the request (which holds the key header).
         const detail = await res
           .json()
-          .then((b: { error?: { message?: string } }) => b?.error?.message)
-          .catch(() => null);
+          .then((b: { error?: { message?: string; param?: string } }) => b?.error)
+          .catch(() => null)
+          .then((e) => {
+            const unsupported = Object.keys(params).find(
+              (p) =>
+                e?.param === p ||
+                (e?.message &&
+                  new RegExp(`unsupported.*\\b${p}\\b|\\b${p}\\b.*(not supported|unsupported)`, "i").test(e.message)),
+            );
+            return { message: e?.message ?? null, unsupported };
+          });
+        if (res.status === 400 && detail.unsupported) {
+          delete params[detail.unsupported];
+          body = build();
+          attempt--; // not a transient failure; do not use up the retry
+          continue;
+        }
         throw new Error(
-          `OpenAI-compatible API returned ${res.status}${detail ? `: ${redactSecrets(String(detail), this.apiKey).slice(0, 200)}` : ""}`,
+          `OpenAI-compatible API returned ${res.status}${detail.message ? `: ${redactSecrets(String(detail.message), this.apiKey).slice(0, 200)}` : ""}`,
         );
       }
       const parsed = (await res.json().catch(() => null)) as {

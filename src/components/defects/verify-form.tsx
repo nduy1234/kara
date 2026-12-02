@@ -155,7 +155,7 @@ export function VerifyForm({
             }}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-              mode === m ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+              mode === m ? "bg-volt-600 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
             )}
           >
             {m === "video" ? (

@@ -101,10 +101,10 @@ For development, use `npm run dev` instead of build and start. Data (database, v
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | empty | Enables Google Gemini. Server-side only |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model (editable in Settings) |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model (editable in Settings). `gemini-2.5-flash` was shut down by Google on 1 Dec 2026; retired names are mapped to the current default automatically |
 | `OPENAI_API_KEY` | empty | Enables the OpenAI-compatible provider. Server-side only |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any Chat Completions endpoint with image input; https, or http://localhost |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Vision model (editable in Settings) |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Vision model (editable in Settings). OpenAI retires `gpt-4o-mini` from its API on 14 Jan 2027 and recommends `gpt-6-luna`; reasoning models that reject `temperature` are handled automatically |
 | `AI_TIMEOUT_SEC` | `180` | Seconds per provider request (5–900). Rate limits, 5xx errors, and dropped connections are retried once |
 | `DATA_DIR` | `.data` | Where `db.json`, videos, and frames are stored |
 
@@ -119,6 +119,8 @@ Set `GEMINI_API_KEY` or `OPENAI_API_KEY` and restart. In **Settings → AI provi
 - Extracted frames are sent from the server to the provider, never the full video and never from the browser. Keys stay in environment variables and are never returned by the API.
 - The model must return strict JSON. A result with an invalid field or a frame index that was not sent is rejected whole. The inspection shows the error and can be retried, and nothing partial is stored.
 - If the selected provider has no key, analysis and verification are refused up front with a message naming the missing key.
+- Timeouts (`AI_TIMEOUT_SEC`), one retry for rate limits, 5xx errors, and dropped connections, and API keys removed from provider error text apply to both providers.
+- **Not verified against live APIs here.** This repository's tests exercise both providers end to end against a local server that speaks the Gemini and OpenAI protocols, but no test or CI run calls the real services (no keys are available to CI). Try one real inspection with your key before relying on it.
 - Check your provider's data-use terms before sending client footage.
 
 ### Demonstration mode (no keys)
@@ -143,35 +145,41 @@ With no key configured, PhantomInspect runs in **Demo mode**. Everything works: 
 npm test                            # unit, integration, and hook-script tests (node:test)
 npm run test:coverage               # unit + integration with a coverage report
 npm run build && npx playwright install chromium && npm run test:e2e   # browser tests
-npm run check                       # Prettier, TypeScript, all Node tests, spec and Kiro config checks
+npm run lint                        # ESLint (Next.js core-web-vitals, TypeScript, React Hooks, jsx-a11y)
+npm run check                       # Prettier, ESLint, TypeScript, all Node tests, spec and Kiro config checks
 ```
 
 Integration tests run the real services against a throwaway data directory and a local fake AI server that answers like the Gemini and OpenAI APIs, so they need no keys or network. The browser tests start their own production server with Demo AI. [`docs/testing-strategy.md`](docs/testing-strategy.md) explains what each layer covers, the edge cases, and the defects the tests found.
 
 ### Results
 
-These are from GitHub Actions run [46810095863](https://github.com/nduy1234/kara/actions/runs/46810095863) on this branch. GitHub Actions runs every check on every push, and the same results were also reproduced locally.
+These are from the final pre-submission audit: GitHub Actions run [46821820470](https://github.com/nduy1234/kara/actions/runs/46821820470) on the audit pull request, the same checks run locally, and a clean clone set up with the steps above. GitHub Actions runs every check on every push.
 
 | Check | Result |
 |---|---|
-| Production dependency audit (`npm audit --omit=dev`) | 0 vulnerabilities |
-| Production build (`next build`) | Passes |
+| Dependency audit (`npm audit`, all and production dependencies) | 0 vulnerabilities |
+| Production build (`next build`) | Passes, no warnings |
 | TypeScript strict (`tsc --noEmit`) | Passes |
+| ESLint (`npm run lint`) | 0 errors, 0 warnings |
 | Prettier | Passes |
-| Unit tests | 124 passed, 0 failed |
-| Integration tests | 137 passed, 0 failed |
+| Unit tests | 125 passed, 0 failed |
+| Integration tests | 145 passed, 0 failed |
 | Hook-script tests | 48 passed, 0 failed |
-| Playwright end-to-end (Chromium, 1440 and 360 px) | 23 passed, 3 skipped (desktop-only checks on the mobile project), 0 failed |
+| Playwright end-to-end (Chromium at 1440, 820, and 360 px) | 31 passed, 6 skipped (desktop-only checks on the tablet and mobile projects), 0 failed |
+| Accessibility (axe-core, WCAG 2.1 A and AA, every page) | 0 serious or critical violations |
 | API smoke test | 148 checks passed |
 | Journal tamper detection (edit and truncation) | Both detected |
 | Browser walkthrough | 0 console errors; 9-page PDF with 18 embedded images |
-| Coverage (unit + integration) | 92.3% lines, 86.6% branches, 91.0% functions of the code the Node tests load |
-| Spec traceability | 11 specs, 328 acceptance criteria, all covered by tasks |
+| Coverage (unit + integration) | 92.4% lines, 86.8% branches, 91.3% functions of the code the Node tests load |
+| Clean setup (fresh clone, `.env.local` from `.env.example`, build, start) | All pages 200, Demo mode active, guided demo ends 2 of 3 verified, reset works, journal verifies |
+| Spec traceability | 11 specs, 335 acceptance criteria, all covered by tasks |
 
 ### Security checks
 
 - **Secrets in Git.** No `.env` files or keys are tracked. A scan of the full Git history for Google, OpenAI, and GitHub key formats and private keys found none, apart from the obvious fake keys in tests.
 - **Dependency audit.** CI runs `npm audit` on production dependencies and fails on any high or critical advisory. The latest run found 0 vulnerabilities.
+- **Uploads.** A video's first bytes must match its container (MP4/MOV box or WebM header), so a renamed file is refused.
+- **Content-Security-Policy.** Scripts, styles, fonts, media, and connections are limited to the app's own origin; plugins, framing, and cross-origin form posts are blocked.
 - **API input and same-origin checks.** Every route validates its input with zod and record IDs as UUIDs. State-changing requests from other sites are refused with 403. Malformed JSON gets 400 and a wrong content type gets 415.
 - **Media.** Files are served only by server-generated names, so path traversal returns 404, with `nosniff` and security headers. CSV exports neutralize spreadsheet formulas.
 - **Provider errors.** API keys are removed from provider error text before it is stored or shown.

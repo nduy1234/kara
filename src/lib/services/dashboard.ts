@@ -8,6 +8,8 @@ const TREND_DAYS = 14;
 
 export async function getDashboard() {
   const db = await readDb();
+  // Demo runs archived by "Reset demo" stay in the journal but are not current work.
+  const current = db.inspections.filter((i) => !i.archivedAt);
   // Every non-dismissed task counts; low-confidence ones sit in "Requires human review".
   const actionable = db.defects.filter((d) => d.status !== "dismissed");
   const active = actionable.filter((d) => OPEN_STATUSES.includes(d.status));
@@ -42,7 +44,7 @@ export async function getDashboard() {
 
   const projects = db.projects.map((p) => {
     const mine = actionable.filter((d) => d.projectId === p.id);
-    const inspections = db.inspections.filter((i) => i.projectId === p.id);
+    const inspections = current.filter((i) => i.projectId === p.id);
     const last =
       inspections
         .map((i) => i.createdAt)
@@ -83,7 +85,7 @@ export async function getDashboard() {
 
   return {
     totals: {
-      inspections: db.inspections.length,
+      inspections: current.length,
       openDefects: active.length,
       awaitingVerification: byStatus.repair_submitted + byStatus.verification_pending,
       verified,
@@ -103,7 +105,7 @@ export async function getDashboard() {
     contractorLoad,
     topCritical,
     recentAudit: [...db.audit].reverse().slice(0, 8),
-    recentInspections: [...db.inspections].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5),
+    recentInspections: [...current].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5),
   };
 }
 

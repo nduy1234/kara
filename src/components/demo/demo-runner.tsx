@@ -19,7 +19,6 @@ const OUTCOME_TONE = { visually_verified: "emerald", unresolved: "rose", human_r
 function SampleImage({ src, alt, label }: { src: string; alt: string; label: string }) {
   return (
     <figure className="overflow-hidden rounded-lg border border-line bg-ink-900">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img loading="lazy" decoding="async" src={`/${src}`} alt={alt} className="aspect-video w-full object-cover" />
       <figcaption className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-slate-300">
         <span className="truncate">{label}</span>

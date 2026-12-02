@@ -45,7 +45,6 @@ export function PhantomDock() {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setLoadError(false);
     api<DashboardSummary>("/api/dashboard")
       .then((d) => !cancelled && setStatus(dashboardMessage({ ...d.totals, topCritical: d.topCritical })))
       .catch(() => !cancelled && setLoadError(true));
@@ -58,7 +57,12 @@ export function PhantomDock() {
     };
   }, [open, pathname, close]);
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Close the panel after navigation (state adjusted during render, not in an effect).
+  const [lastPath, setLastPath] = useState(pathname);
+  if (pathname !== lastPath) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
 
   // Refresh the plan on every page so the badge reflects what just changed.
   useEffect(() => {
@@ -159,24 +163,37 @@ export function PhantomDock() {
       <button
         ref={trigger}
         type="button"
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => {
+          if (open) return close();
+          setLoadError(false);
+          setOpen(true);
+        }}
         aria-expanded={open}
         aria-controls="phantom-panel"
-        aria-label={open ? "Close Phantom" : `Ask Phantom${needYou ? `, ${needYou} items need you` : ""}`}
         className={cn(
           "group flex items-center gap-2 rounded-full border border-volt-400/40 bg-ink-850/95 p-1.5 sm:pr-4 text-sm font-medium text-white shadow-[0_10px_40px_-10px_rgb(22_143_255/0.8)] backdrop-blur transition-colors hover:border-volt-300",
           open && "border-volt-300",
         )}
       >
         <Ghost className="size-8" animate={!open} />
-        <span className="hidden sm:inline">{open ? "Close" : "Ask Phantom"}</span>
+        {/* The accessible name is built from the visible text, so it always contains it. */}
+        <span className="sr-only sm:not-sr-only">
+          {open ? (
+            <>
+              Close<span className="sr-only"> Phantom</span>
+            </>
+          ) : (
+            "Ask Phantom"
+          )}
+        </span>
         {!open && needYou > 0 && (
-          <span
-            className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-ink-950 tabular-nums"
-            aria-hidden
-          >
-            {needYou}
-          </span>
+          <>
+            {" "}
+            <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-ink-950 tabular-nums">
+              {needYou}
+            </span>
+            <span className="sr-only"> items need you</span>
+          </>
         )}
       </button>
     </div>

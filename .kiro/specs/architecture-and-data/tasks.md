@@ -30,13 +30,12 @@
 - [x] 7. Release the write lock during AI calls (two-phase mutation in analyze and verify)
   - _Requirements: 4.1, 4.2_
 
-- [ ] 8. Store tests
-  - [ ] 8.1 Concurrent mutations both persist
+- [x] 8. Store tests (`tests/integration/store.test.ts`)
+  - [x] 8.1 Concurrent mutations both persist
     - _Requirements: 2.4_
-  - [ ] 8.2 Throwing mutator leaves `db.json` unchanged
+  - [x] 8.2 Throwing mutator leaves `db.json` unchanged
     - _Requirements: 2.5_
 
-- [ ] 9. Recover inspections stuck in `analyzing` after a server restart
-  - Add `analysisStartedAt` to `Inspection`, set it when analysis starts
-  - On store load, set `analyzing` inspections started more than 10 minutes ago to `failed` with "Analysis interrupted"
+- [x] 9. Recover inspections stuck in `analyzing` after a server restart
+  - Done differently: an in-process job registry (`src/lib/jobs.ts`) knows which analyses are really running, so an `analyzing` inspection with no running job can simply be analyzed again; the interruption is journaled (`tests/integration/analysis.test.ts`)
   - _Requirements: 4.2_

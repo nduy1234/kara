@@ -4,9 +4,10 @@ PhantomInspect is tested in five layers. Each one checks the behavior described 
 
 | Layer | Tool | Location | Tests | What it proves |
 |---|---|---|---|---|
-| Unit | `node:test` | `tests/unit/` | 124 | Pure rules: status transitions, priorities, outcomes, duplicates, frame planning, hashing, CSV, PDF text, schemas, HTTP helpers |
-| Integration | `node:test` | `tests/integration/` | 132 | Real services, route handlers, and the JSON store in a temporary `DATA_DIR`. A local fake server plays the OpenAI-compatible and Gemini APIs |
-| Browser end to end | Playwright Test (Chromium) | `tests/e2e/` | 20 | Real frame extraction from real WebM clips, upload edge cases, the repair flow in the UI, every page at 1440 and 360 px, console errors, security headers |
+| Static checks | ESLint 9 (`eslint-config-next`), `tsc` strict, Prettier | whole repo | 0 problems | React Hooks rules, jsx-a11y, Next.js rules, unused code, formatting |
+| Unit | `node:test` | `tests/unit/` | 125 | Pure rules: status transitions, priorities, outcomes, duplicates, frame planning, hashing, CSV, PDF text, schemas, HTTP helpers |
+| Integration | `node:test` | `tests/integration/` | 145 | Real services, route handlers, and the JSON store in a temporary `DATA_DIR`. A local fake server plays the OpenAI-compatible and Gemini APIs |
+| Browser end to end | Playwright Test (Chromium) + axe-core | `tests/e2e/` | 31 (+6 skipped) | Real frame extraction from real WebM clips, upload edge cases, the repair flow, the guided demo, forms and CSV exports, every page at 1440, 820, and 360 px, broken links, console errors and CSP violations, security headers, WCAG 2.1 AA scan |
 | API smoke | Node `fetch` | `scripts/smoke.mjs` | 148 checks | The whole workflow against a production server in Demo mode |
 | Hook scripts | `node:test` | `tests/hooks/` | 48 | Kiro hook rules, exit codes, and stdin protocol |
 
@@ -87,6 +88,8 @@ These were real problems in the code before this test suite. Each fix has a test
 14. **A corrupt `db.json` failed with a raw JSON parse error.** The file was already left untouched. The message now says what is wrong and that the file was not replaced.
 15. **`next build` needed network access to Google Fonts,** so offline and sandboxed builds failed. The fonts are now self-hosted.
 
+The final pre-submission audit found and fixed more; see the list in the README's audit notes and `qa/reports/2026-12-02-final-audit.md`.
+
 The QA pass in `qa/reports/2026-12-01-qa-pass.md` found nine more defects (QA-1 to QA-9). They are fixed and covered by smoke checks.
 
 ## Kiro hooks that run tests
@@ -104,5 +107,5 @@ UI files that no Node test imports are listed by `test-related.mjs` as covered o
 - **Real providers.** No test calls Gemini or an OpenAI model. The fake server checks both request and response formats as the providers document them, but not how well a model finds defects. AI quality still needs the manual checks on real clips listed in `.kiro/steering/testing-quality.md`.
 - **Browsers.** Only Chromium is tested. Safari-only HEVC MOV decoding, Firefox, and real phones are not.
 - **Coverage.** The report covers compiled JavaScript: 91% of lines, 86% of branches, and 90% of functions across the files the Node tests load (CI run on this branch). The browser half of `src/lib/frames.ts` is covered only by the Playwright suite.
-- **Still to do.** The store write queue under concurrent load, axe-core accessibility rules, and load or performance tests.
+- **Still to do.** Load and performance tests, and browsers other than Chromium.
 - **Cross-site check.** It assumes requests reach the app with their original `Host` header (or `X-Forwarded-Host` from a proxy).

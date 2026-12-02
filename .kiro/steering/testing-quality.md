@@ -11,17 +11,18 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/design.md]]
 ## Quality gates (CI, every push and PR)
 
 1. `npm ci`
-2. `npm run format:check` (Prettier, config in `.prettierrc.json`; Markdown is not formatted)
-3. `npm run build` (Next.js production build, zero warnings expected; needs no network)
-4. `npm run typecheck` (`tsc --noEmit`, strict; covers all tests)
-5. `npm run test:coverage` (unit and integration tests with Node's coverage report) and `npm run test:hooks`
-6. `npm run check:specs` and `npm run check:kiro`
-7. `npm run test:e2e` (Playwright against the production build, Chromium at 1440 and 360 px)
-8. API smoke: `npm start` with a temporary `DATA_DIR`, then `node scripts/smoke.mjs`
-9. Journal: `node scripts/verify-journal.mjs` on the smoke database must pass, and must fail on an edited copy and, with `--head`, on a truncated copy
-10. Browser walkthrough downloads a PDF report; `pdftotext` and `pdfimages` check its sections and evidence images
+2. `npm audit --omit=dev --audit-level=high` (production dependencies)
+3. `npm run format:check` (Prettier, config in `.prettierrc.json`; Markdown is not formatted) and `npm run lint` (ESLint, zero problems)
+4. `npm run build` (Next.js production build, zero warnings expected; needs no network)
+5. `npm run typecheck` (`tsc --noEmit`, strict; covers all tests)
+6. `npm run test:coverage` (unit and integration tests with Node's coverage report) and `npm run test:hooks`
+7. `npm run check:specs` and `npm run check:kiro`
+8. `npm run test:e2e` (Playwright against the production build, Chromium at 1440, 820, and 360 px; includes the axe-core accessibility scan)
+9. API smoke: `npm start` with a temporary `DATA_DIR`, then `node scripts/smoke.mjs`
+10. Journal: `node scripts/verify-journal.mjs` on the smoke database must pass, and must fail on an edited copy and, with `--head`, on a truncated copy
+11. Browser walkthrough downloads a PDF report; `pdftotext` and `pdfimages` check its sections and evidence images
 
-`npm run check` runs steps 2, 4, 5, and 6 locally. The Kiro hooks run the related tests: `test-on-save` after each saved file (IDE, CLI), `validate-on-stop` before the agent finishes a turn.
+`npm run check` runs Prettier, ESLint, TypeScript, the Node tests, and the spec and Kiro checks locally. The Kiro hooks run the related tests: `test-on-save` after each saved file (IDE, CLI), `validate-on-stop` before the agent finishes a turn.
 
 Do not merge with a red CI. Do not skip or weaken a check to get green; fix the cause. A test that fails because the code is wrong stays as it is; fix the code.
 

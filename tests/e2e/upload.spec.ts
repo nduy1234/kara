@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, fixture, test, uploadWalkthrough } from "./fixtures";
 
 type Inspection = { frames: Array<{ fileName: string; timestampSec: number }>; status: string; provider: string };
@@ -113,9 +115,12 @@ test.describe("API protection seen from a browser [security-privacy-testing 2.6]
   test("another site cannot upload to the app through the visitor's browser", async ({ page, api, baseURL }) => {
     const before = (await api.get<unknown[]>("/api/inspections")).length;
     const [project] = await api.get<Array<{ id: string }>>("/api/projects");
-    // 127.0.0.1 and localhost are different origins (and sites) served by the same app, so the
-    // request below is a real cross-site form post that reaches the server.
-    await page.goto(baseURL!.replace("localhost", "127.0.0.1"), { waitUntil: "networkidle" });
+    // The "attacker" page is served by a separate server on 127.0.0.1 (a different site from
+    // localhost, and without the app's CSP), so the request below is a real cross-site post that
+    // reaches the app.
+    const other = createServer((_req, res) => res.end("<!doctype html><title>Other site</title>"));
+    await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
+    await page.goto(`http://127.0.0.1:${(other.address() as AddressInfo).port}/`);
     // A complete, valid upload: without the same-origin check it would create an inspection.
     const status = await page.evaluate(
       async ({ url, projectId }) => {
@@ -123,7 +128,9 @@ test.describe("API protection seen from a browser [security-privacy-testing 2.6]
         form.set("title", "Cross-site");
         form.set("projectId", projectId);
         form.set("durationSec", "10");
-        form.set("video", new Blob([new Uint8Array(64).fill(7)], { type: "video/mp4" }), "x.mp4");
+        const video = new Uint8Array(64).fill(7);
+        video.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]); // ftyp box: passes the server's signature check
+        form.set("video", new Blob([video], { type: "video/mp4" }), "x.mp4");
         const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(64).fill(3), 0xff, 0xd9]);
         form.append("frame:1000", new Blob([jpeg], { type: "image/jpeg" }), "f.jpg");
         const res = await fetch(`${url}/api/inspections`, { method: "POST", body: form, mode: "no-cors" });
@@ -131,6 +138,7 @@ test.describe("API protection seen from a browser [security-privacy-testing 2.6]
       },
       { url: baseURL!, projectId: project!.id },
     );
+    other.close();
     expect(status).toBe("opaque");
     expect((await api.get<unknown[]>("/api/inspections")).length).toBe(before);
   });
