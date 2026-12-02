@@ -150,10 +150,11 @@ Integration tests run the real services against a throwaway data directory and a
 
 ### Results
 
-These are from the latest runs on this branch. GitHub Actions runs every check on every push.
+These are from GitHub Actions run [46810095863](https://github.com/nduy1234/kara/actions/runs/46810095863) on this branch. GitHub Actions runs every check on every push, and the same results were also reproduced locally.
 
 | Check | Result |
 |---|---|
+| Production dependency audit (`npm audit --omit=dev`) | 0 vulnerabilities |
 | Production build (`next build`) | Passes |
 | TypeScript strict (`tsc --noEmit`) | Passes |
 | Prettier | Passes |
@@ -164,13 +165,13 @@ These are from the latest runs on this branch. GitHub Actions runs every check o
 | API smoke test | 148 checks passed |
 | Journal tamper detection (edit and truncation) | Both detected |
 | Browser walkthrough | 0 console errors; 9-page PDF with 18 embedded images |
-| Coverage (unit + integration) | About 91% lines, 86% branches, 90% functions of the server code the Node tests load |
+| Coverage (unit + integration) | 92.3% lines, 86.6% branches, 91.0% functions of the code the Node tests load |
 | Spec traceability | 11 specs, 328 acceptance criteria, all covered by tasks |
 
 ### Security checks
 
 - **Secrets in Git.** No `.env` files or keys are tracked. A scan of the full Git history for Google, OpenAI, and GitHub key formats and private keys found none, apart from the obvious fake keys in tests.
-- **Dependency audit.** CI runs `npm audit` on production dependencies and fails on any high or critical advisory.
+- **Dependency audit.** CI runs `npm audit` on production dependencies and fails on any high or critical advisory. The latest run found 0 vulnerabilities.
 - **API input and same-origin checks.** Every route validates its input with zod and record IDs as UUIDs. State-changing requests from other sites are refused with 403. Malformed JSON gets 400 and a wrong content type gets 415.
 - **Media.** Files are served only by server-generated names, so path traversal returns 404, with `nosniff` and security headers. CSV exports neutralize spreadsheet formulas.
 - **Provider errors.** API keys are removed from provider error text before it is stored or shown.
