@@ -2,134 +2,207 @@
 
 **From Construction Video to Verified Repairs.**
 
-PhantomInspect turns a construction walkthrough video into an evidence-backed punch list, then uses a follow-up video to verify each repair. Every finding carries an evidence frame and the video timestamp where the defect is visible, and every decision is written to an append-only audit journal.
+PhantomInspect is an autonomous AI construction inspection and repair verification platform. It transforms ordinary construction walkthrough videos into evidence-backed punch lists, coordinates repair workflows, and visually verifies completed fixes.
 
-## Modules
+Built for the Kiroween 2026 hackathon with [Kiro](https://kiro.dev). MIT licensed.
 
-| Module | Route | What it does |
-|--------|-------|--------------|
-| Executive Dashboard | `/` | Open risk by severity, repair progress, contractor workload, latest activity |
-| AI Video Inspection | `/inspections` | Upload a walkthrough, extract frames, run multimodal AI, review findings against the video |
-| Defects & Evidence | `/defects` | Filterable gallery of findings with evidence frames, category, and confidence |
-| Punch List | `/punch-list` | Sortable repair tasks above the confidence threshold, CSV export |
-| Contractors | `/contractors` | Contractor directory, assignments, overdue items |
-| Repair Verification | `/verification` | Before/after comparison of the evidence frame and follow-up footage |
-| Project Records | `/projects` | Final status, outstanding issues, and PDF reports per project |
-| Inspection Journal | `/audit` | Hash-chained, append-only timeline with project, defect, contractor, status, type, and date filters |
-| Settings & AI | `/settings` | AI provider, models, confidence threshold, inspection focus |
+![Dashboard: the five-stage workflow with live counts](docs/screenshots/dashboard.jpg)
 
-## Quick start
+| | |
+|---|---|
+| **Public app URL** | Not deployed. No hosting is configured for this repository; run it locally (below). |
+| **Demo video** | Not uploaded yet. The link will be added here once it is published. |
+| **Try it without keys** | `npm install && npm run build && npm start`, then open http://localhost:3000/demo |
 
-Requires Node.js 20.9 or later.
+## Product overview
 
-```bash
-npm install
-cp .env.example .env.local   # optional: add GEMINI_API_KEY or OPENAI_API_KEY
-npm run dev
-```
+A site inspector walks a unit with a phone. PhantomInspect turns that video into a punch list and follows each item until a follow-up video shows it fixed.
 
-Open http://localhost:3000. Sample data with illustrated, clearly labeled sample images loads on first run.
+1. **Upload video.** The browser extracts up to 24 representative frames locally. Only JPEG frames go to the server, never the full video to the AI.
+2. **Detect defects.** A multimodal model finds visible defects in seven categories: wall cracks, water damage, exposed wiring, missing materials, installation issues, damaged surfaces, and incomplete finishing. Each finding links to the frame and timestamp where it is clearest, with severity and confidence.
+3. **Generate the punch list.** Each finding becomes a repair task with priority, trade, suggested contractor, and due date. Low-confidence findings go to human review instead of being hidden.
+4. **Coordinate repairs.** The coordinator ranks the next action for every task and flags overdue work. It only recommends: the inspector approves every assignment, and PhantomInspect never sends messages.
+5. **Verify fixes.** A follow-up video or photos are compared with the original evidence. Each result is **Visually verified**, **Unresolved**, or **Human review required**. Safety-critical repairs always need a person's acknowledged sign-off.
 
-## Guided demo: Project Riverside
+Every step is written to a hash-chained, append-only **inspection journal**. Project and inspection reports can be downloaded as PDFs.
 
-Open **/demo** (or **Guided demo** in the sidebar). No API keys or account are needed. Seven steps take a sample room with three defects through the whole workflow:
+**What it does not claim.** Verification is a visual comparison. It does not certify building-code compliance, structural or electrical safety, or inspection approval, and the app says so next to every result.
 
-1. Load a sample walkthrough. 2. Show three findings: a wall crack, water damage, and exposed wiring. 3. Generate repair tasks. 4. Simulate the contractor repairs. 5. Load a sample follow-up walkthrough. 6. Compare original and follow-up evidence. 7. Final result: wall crack and water damage **Visually verified**, exposed wiring **Unresolved**, "2 of 3 defects visually verified. One issue still requires attention."
+**Phantom**, the ghost assistant, names the single most urgent next step, such as "Follow up with SealRight Firestop, 2 days overdue", and links straight to it. It never acts on its own.
 
-Click through step by step, or use **Run all remaining steps**. **Reset demo** restores the starting point. Earlier runs are archived in the append-only journal, not deleted. Every image is a labeled sample illustration and every result is scripted and labeled simulated. The steps use the real task, verification, and journal code; only the AI answers are fixed.
+## Screenshots
 
-## How the inspection engine works
+| | |
+|---|---|
+| ![Guided demo final result](docs/screenshots/guided-demo.jpg) Guided demo: 2 of 3 defects verified | ![Frames extracted in the browser](docs/screenshots/frame-extraction.jpg) Frames extracted in the browser |
+| ![Inspection workspace with findings on the video timeline](docs/screenshots/inspection-workspace.jpg) Findings on the video timeline | ![Defect detail with evidence frame](docs/screenshots/defect-evidence.jpg) Evidence frame and repair task |
+| ![Punch list](docs/screenshots/punch-list.jpg) Punch list | ![Repair coordinator](docs/screenshots/coordinator.jpg) Repair coordinator |
+| ![Before and after verification](docs/screenshots/verification.jpg) Before/after verification | ![Highlight changes heatmap](docs/screenshots/verification-changes.jpg) Highlight-changes view |
+| ![Inspection journal](docs/screenshots/journal.jpg) Hash-chained inspection journal | ![PDF report first page](docs/screenshots/pdf-report.jpg) PDF report |
 
-1. **Upload.** The browser validates the file (MP4 or M4V, MOV, or WebM; the size limit from Settings; up to 30 minutes) and shows a preview with playback controls.
-2. **Extract frames.** The browser decodes the video locally and extracts up to 24 representative JPEG frames with timestamps, skipping near-duplicates where the camera stood still.
-3. **Upload video and frames.** The server checks each frame's JPEG signature, size, and timestamp, then stores the video and frames.
-4. **Analyze.** The server sends the frames to the configured multimodal provider. The model must return strict JSON, and each finding names the frame where the defect is clearest.
-5. **Structure.** Each finding becomes a defect with an ID, project and inspection IDs, category, description, severity, confidence, video timestamp, evidence image (that frame), suggested corrective action, repair status, and detection date.
+![Mobile dashboard](docs/screenshots/mobile-dashboard.jpg)
 
-Supported categories: wall cracks, water damage and moisture stains, exposed electrical wiring, missing materials, installation problems, damaged surfaces, and incomplete finishing.
-
-**MOV files:** frame extraction needs a browser that can decode the file. H.264 MOV works in current Chrome, Edge, Firefox, and Safari. HEVC (H.265) MOV from iPhones usually decodes only in Safari. If extraction fails, PhantomInspect says so and suggests exporting as H.264 MP4 or using Safari.
-
-### AI providers
-
-| Provider | Configure | Notes |
-|----------|-----------|-------|
-| Google Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL` | Frames sent as inline images |
-| OpenAI-compatible | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | Any Chat Completions endpoint with image input (OpenAI, OpenRouter, vLLM, Ollama) |
-| Demo mode | No keys | Attaches seeded sample findings to your real frames. Labeled as simulated everywhere and never presented as AI analysis |
-
-Settings → AI provider selects one explicitly, or `Auto` (Gemini, then OpenAI-compatible, then Demo mode). All provider calls run on the server. Keys stay in environment variables and are never returned by the API or sent to the browser.
-
-## Demo flow
-
-1. **Inspections:** drop a short walkthrough clip, watch the frames being extracted, then click *Upload and inspect*.
-2. Click a finding, a timeline marker, or a frame to jump to the evidence.
-3. **Defect details:** assign a contractor and due date. The item moves to *Assigned*.
-4. Mark it *In progress*, then *Contractor reports fixed*.
-5. **Verification:** upload a follow-up clip. Its frames are compared with the original evidence frame. A *verified* verdict above the threshold closes the item; *not fixed* sends it back.
-6. **Audit journal:** the full chain from upload to verified repair.
-
-## Inspection record and reports
-
-- Every step (uploads, processing, detections, original evidence, AI recommendations, approvals, assignments, contractor updates, follow-ups, verification results, unresolved defects, final status, reports) is written to an append-only journal.
-- Events are hash-chained with SHA-256. The store rejects any change to past events, verification results, decisions, notes, or original evidence. Human decisions are added next to the original verification result, never written over it.
-- Download a PDF report from a project record or inspection page. Each report's SHA-256 is recorded in the journal.
-- Check a saved database independently: `node scripts/verify-journal.mjs .data/db.json`. Add `--head <hash>` with a head hash you recorded earlier (from the journal page or a PDF report) to also detect removal of the newest events.
+These are captured by the CI browser walkthrough (`scripts/screenshots.mjs`) from a production build, except the guided demo, which was captured locally the same way. Every CI run uploads the full set, 40+ screens at desktop, tablet, and mobile sizes, as the `screenshots` artifact.
 
 ## Architecture
 
-Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS v4 · zod
-
+```mermaid
+flowchart LR
+  subgraph Browser
+    U[Upload form] -->|decode video, extract ≤24 JPEG frames| F[frames.ts]
+    V[Verification form] -->|follow-up video or photos → ≤8 frames| F
+    UI[Pages: dashboard, punch list, coordinator, verification, journal]
+    P[Phantom assistant]
+  end
+  subgraph "Next.js server (App Router, Node runtime)"
+    API[API routes<br/>zod validation, same-origin check, UUID ids]
+    S[Services<br/>inspections · defects · coordinator · verifications · reports · demo]
+    D[Domain rules, pure<br/>status machine · priorities · decideOutcome · duplicates · journal hashing]
+    AI[AIProvider<br/>Gemini · OpenAI-compatible · Demo]
+    ST[(JSON store<br/>DATA_DIR/db.json + uploads<br/>append-only guard, SHA-256 chain)]
+    PDF[PDF reports<br/>pdf-lib]
+  end
+  F -->|multipart: video + frames| API
+  UI --> API
+  P --> API
+  API --> S --> D
+  S --> AI
+  S --> ST
+  S --> PDF
+  AI -->|frames only, server-side keys| EXT[(Gemini API or<br/>OpenAI-compatible endpoint)]
 ```
-src/
-  app/            Pages (Server Components) and API routes (app/api/*)
-  components/     UI primitives, layout, Phantom assistant, feature components
-  lib/domain/     Types, zod schemas, defect status state machine (pure)
-  lib/frames.ts   Browser frame extraction
-  lib/services/   Use cases. Every mutation records an audit event
-  lib/store/      JSON-file repository (.data/db.json): atomic writes, migrations, hash chain, append-only guard
-  lib/reports/    PDF report renderer (pdf-lib)
-  lib/ai/         AIProvider interface; Gemini, OpenAI-compatible, and Demo implementations; prompts
-```
 
-Kiro specs (requirements with EARS acceptance criteria, design, and tasks) live in [`.kiro/specs/`](.kiro/specs/), one folder per feature. Steering documents for product, architecture, design system, AI, security, testing, and agent roles live in [`.kiro/steering/`](.kiro/steering/).
+| Layer | Path | Notes |
+|---|---|---|
+| Pages and API | `src/app/` | Server Components; `app/api/*` route handlers wrapped in `route()` for errors and the same-origin check |
+| UI | `src/components/` | Tailwind CSS v4, dark theme, accessible tabs, Phantom dock |
+| Domain | `src/lib/domain/` | Pure, unit-tested rules |
+| Services | `src/lib/services/` | Use cases; every mutation writes a journal event in the same transaction |
+| AI | `src/lib/ai/` | Provider interface, prompts, schema validation, Demo rules |
+| Store | `src/lib/store/` | Atomic JSON writes, migrations, hash chain, append-only guard |
 
-## Kiro agents, hooks, and MCP
+Stack: Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS v4 · zod · pdf-lib · `@google/genai`. Node.js 20.9 or later.
 
-Four custom agents split the work: **phantom-inspection** (video evidence to structured findings), **repair-coordination** (priorities, punch lists, assignment recommendations), **verification** (before/after comparison and outcomes), and **quality-assurance** (workflow testing and defect reports). Each can write only its own files. Hooks guard secrets and app data, format edited files, and validate changes before the agent finishes. The QA agent has a pinned Playwright MCP server.
-
-[`docs/kiro-workflow.md`](docs/kiro-workflow.md) explains each part and says which Kiro capabilities were actually used, which are configured but were not exercised in the build environment, and why.
-
-## Development checks
+## Installation
 
 ```bash
-npm test                           # unit, integration, and hook-script tests (node:test)
-npm run build && npm run test:e2e  # Playwright browser tests (first time: npx playwright install chromium)
-npm run check                      # Prettier, TypeScript, all Node tests, spec traceability, Kiro config
+git clone https://github.com/nduy1234/kara.git
+cd kara
+npm install
+cp .env.example .env.local   # optional; leave keys empty for Demo mode
+npm run build
+npm start                    # http://localhost:3000
 ```
 
-Integration tests run the real services against a throwaway data directory and a local fake AI server, so they need no keys or network. CI also runs the production build, the API smoke test, journal tamper checks, and a Playwright walkthrough that checks the PDF report. See [`docs/testing-strategy.md`](docs/testing-strategy.md) for what each layer covers, the edge cases, and the defects the tests found.
+For development, use `npm run dev` instead of build and start. Data (database, videos, frames) is stored in `.data/`, which is ignored by Git. Set `DATA_DIR` to store it elsewhere.
 
-## Configuration
+### Configuration (`.env.local`)
 
 | Variable | Default | Purpose |
-|----------|---------|---------|
-| `GEMINI_API_KEY` | _(empty)_ | Enables Gemini. Server-side only |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Default Gemini model (editable in Settings) |
-| `OPENAI_API_KEY` | _(empty)_ | Enables the OpenAI-compatible provider. Server-side only |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Endpoint: https, or http://localhost for local servers |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Default vision model (editable in Settings) |
-| `AI_TIMEOUT_SEC` | `180` | Seconds to wait for one provider request (5–900). Rate limits, 5xx errors, and dropped connections are retried once |
-| `DATA_DIR` | `.data` | `db.json`, videos, and frames (gitignored) |
+|---|---|---|
+| `GEMINI_API_KEY` | empty | Enables Google Gemini. Server-side only |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model (editable in Settings) |
+| `OPENAI_API_KEY` | empty | Enables the OpenAI-compatible provider. Server-side only |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any Chat Completions endpoint with image input; https, or http://localhost |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Vision model (editable in Settings) |
+| `AI_TIMEOUT_SEC` | `180` | Seconds per provider request (5–900). Rate limits, 5xx errors, and dropped connections are retried once |
+| `DATA_DIR` | `.data` | Where `db.json`, videos, and frames are stored |
+
+`.env.example` lists these names with empty keys. `.env` and `.env.*` (except `.env.example`) are ignored by Git.
+
+## Two modes
+
+### Real AI mode
+
+Set `GEMINI_API_KEY` or `OPENAI_API_KEY` and restart. In **Settings → AI provider**, choose `Auto` (Gemini first, then OpenAI-compatible), or pick one explicitly.
+
+- Extracted frames are sent from the server to the provider, never the full video and never from the browser. Keys stay in environment variables and are never returned by the API.
+- The model must return strict JSON. A result with an invalid field or a frame index that was not sent is rejected whole. The inspection shows the error and can be retried, and nothing partial is stored.
+- If the selected provider has no key, analysis and verification are refused up front with a message naming the missing key.
+- Check your provider's data-use terms before sending client footage.
+
+### Demonstration mode (no keys)
+
+With no key configured, PhantomInspect runs in **Demo mode**. Everything works: real frame extraction, tasks, coordination, verification rules, journal, and PDFs. Findings and verdicts are simulated.
+
+- **Demo mode results** are seeded sample findings attached to your real frames by fixed rules. Demo mode does not look at image content.
+- **Labeling.** Every simulated result is labeled "Demo mode (simulated)" in the UI, toasts, journal, and reports, and is never described as AI analysis.
+- **Guided demo, Project Riverside** (`/demo`): seven steps take one sample room with three defects through the whole workflow:
+  1. Sample walkthrough.
+  2. Findings with evidence, timestamps, severity, and confidence.
+  3. Repair tasks.
+  4. Simulated repairs.
+  5. Sample follow-up.
+  6. Before/after comparison.
+  7. Final result: wall crack and water damage **Visually verified**, exposed wiring **Unresolved**, "2 of 3 defects visually verified. One issue still requires attention."
+- **Running the guided demo.** Go step by step, or use **Run all remaining steps**. **Reset demo** restores the start. Earlier runs are archived in the journal, not deleted. All images are labeled "Sample illustration".
+
+## Testing
+
+```bash
+npm test                            # unit, integration, and hook-script tests (node:test)
+npm run test:coverage               # unit + integration with a coverage report
+npm run build && npx playwright install chromium && npm run test:e2e   # browser tests
+npm run check                       # Prettier, TypeScript, all Node tests, spec and Kiro config checks
+```
+
+Integration tests run the real services against a throwaway data directory and a local fake AI server that answers like the Gemini and OpenAI APIs, so they need no keys or network. The browser tests start their own production server with Demo AI. [`docs/testing-strategy.md`](docs/testing-strategy.md) explains what each layer covers, the edge cases, and the defects the tests found.
+
+### Results
+
+These are from the latest runs on this branch. GitHub Actions runs every check on every push.
+
+| Check | Result |
+|---|---|
+| Production build (`next build`) | Passes |
+| TypeScript strict (`tsc --noEmit`) | Passes |
+| Prettier | Passes |
+| Unit tests | 124 passed, 0 failed |
+| Integration tests | 137 passed, 0 failed |
+| Hook-script tests | 48 passed, 0 failed |
+| Playwright end-to-end (Chromium, 1440 and 360 px) | 23 passed, 3 skipped (desktop-only checks on the mobile project), 0 failed |
+| API smoke test | 148 checks passed |
+| Journal tamper detection (edit and truncation) | Both detected |
+| Browser walkthrough | 0 console errors; 9-page PDF with 18 embedded images |
+| Coverage (unit + integration) | About 91% lines, 86% branches, 90% functions of the server code the Node tests load |
+| Spec traceability | 11 specs, 328 acceptance criteria, all covered by tasks |
+
+### Security checks
+
+- **Secrets in Git.** No `.env` files or keys are tracked. A scan of the full Git history for Google, OpenAI, and GitHub key formats and private keys found none, apart from the obvious fake keys in tests.
+- **Dependency audit.** CI runs `npm audit` on production dependencies and fails on any high or critical advisory.
+- **API input and same-origin checks.** Every route validates its input with zod and record IDs as UUIDs. State-changing requests from other sites are refused with 403. Malformed JSON gets 400 and a wrong content type gets 415.
+- **Media.** Files are served only by server-generated names, so path traversal returns 404, with `nosniff` and security headers. CSV exports neutralize spreadsheet formulas.
+- **Provider errors.** API keys are removed from provider error text before it is stored or shown.
+
+## Kiro
+
+The whole `.kiro/` directory is tracked:
+
+- **Specs:** 11 specs in [`.kiro/specs/`](.kiro/specs/). Each has `requirements.md` with EARS acceptance criteria, `design.md`, and `tasks.md`. `npm run check:specs` verifies every task reference and that every criterion is covered.
+- **Steering:** 7 documents in [`.kiro/steering/`](.kiro/steering/) for product, tech, security, design system, AI integration, testing, and agent roles.
+- **Custom agents:** 4 in [`.kiro/agents/`](.kiro/agents/): phantom-inspection, repair-coordination, verification, and quality-assurance. Each may write only its own files.
+- **Hooks:** 6 in [`.kiro/hooks/`](.kiro/hooks/). A guard blocks secrets and destructive commands, edited files are formatted, related tests run on save, and the hooks validate before the agent finishes and after each spec task.
+- **MCP:** a pinned Playwright MCP server for the QA agent.
+
+[`docs/kiro-workflow.md`](docs/kiro-workflow.md) states honestly which of these were used while building, which are configured but were not exercised in the build environment, and why.
 
 ## Limitations
 
-- No authentication. All actions are attributed to "Lead Inspector". State-changing requests from other websites are refused (same-origin check), but anyone who can reach the server can use it. Behind a reverse proxy, pass the original `Host` or `X-Forwarded-Host` header.
-- Local file storage. Run with `npm run build && npm start` on a machine with a persistent disk. Serverless hosts with ephemeral file systems will lose uploads.
-- The AI analyzes sampled frames, not every moment of the video. Defects visible only between frames can be missed, so walk slowly and pause on problem areas.
-- AI findings are assistive. An inspector should review every item before it goes to a contractor.
-- Check your AI provider's data-use terms before sending client footage.
+- **No authentication.** All actions are attributed to "Lead Inspector". Cross-site writes are refused, but anyone who can reach the server can use it. Behind a reverse proxy, pass the original `Host` or `X-Forwarded-Host`.
+- **Local file storage.** Hosts with ephemeral disks, such as most serverless platforms, will lose data.
+- **Sampled frames.** The AI sees sampled frames, not every moment of the video, so walk slowly and pause on problem areas. AI findings need an inspector's review.
+- **Browsers.** Only Chromium is tested automatically. HEVC MOV files from iPhones usually decode only in Safari.
+- **Model quality.** No automated test calls a real model. AI quality was not measured on a labeled set of real site videos.
+
+## Roadmap
+
+1. **Hosted deployment** with a managed database and object storage in place of the local JSON store.
+2. **Accounts and roles** for inspector, project manager, and contractor, with contractor-submitted follow-up evidence.
+3. **An evaluation set** of labeled walkthroughs to measure detection and verification accuracy per provider and tune the confidence threshold.
+4. **Floor-plan pinning**, so each defect is placed on the drawing, not only on the video timeline.
+5. **Offline capture** on site with sync when back online.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 Day Nguyen
