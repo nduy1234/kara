@@ -92,3 +92,36 @@ jobs:
             playwright-report/
             test-results/
           if-no-files-found: ignore
+
+  container:
+    name: Docker image under free-hosting limits (512 MB, 0.1 CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the image
+        run: |
+          docker build -t phantominspect:ci .
+          docker images phantominspect:ci --format 'image size: {{.Size}}'
+      - name: Start it with Render free-tier limits
+        run: |
+          docker run -d --name app -p 3000:3000 --memory=512m --memory-swap=512m --cpus=0.1 \
+            -e HOSTED_DEMO=true -e MAX_UPLOAD_MB=50 phantominspect:ci
+      - name: Deploy check (cold start, every page, headers, no keys)
+        run: BASE_URL=http://localhost:3000 node scripts/deploy-check.mjs
+      - name: API smoke test against the container
+        run: BASE_URL=http://localhost:3000 node scripts/smoke.mjs
+      - name: 45 MB upload within the memory limit
+        run: BASE_URL=http://localhost:3000 node scripts/deploy-check.mjs --upload-mb=45
+      - name: Container health, peak memory, and journal
+        if: always()
+        run: |
+          docker inspect -f 'status={{.State.Status}} oomKilled={{.State.OOMKilled}} restarts={{.RestartCount}}' app
+          echo "peak memory: $(( $(docker exec app cat /sys/fs/cgroup/memory.peak) / 1048576 )) MB of 512 MB"
+          docker cp app:/data/db.json db.json && node scripts/verify-journal.mjs db.json
+          docker logs app 2>&1 | tail -20
+          test "$(docker inspect -f '{{.State.OOMKilled}}' app)" = "false"
+          test "$(docker inspect -f '{{.State.Status}}' app)" = "running"

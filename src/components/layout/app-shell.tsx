@@ -78,7 +78,7 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
   );
 }
 
-function EngineStatus({ label, live }: { label: string; live: boolean }) {
+function EngineStatus({ label, live, hostedDemo }: { label: string; live: boolean; hostedDemo: boolean }) {
   return (
     <Link
       href="/settings"
@@ -95,6 +95,7 @@ function EngineStatus({ label, live }: { label: string; live: boolean }) {
         AI engine
       </p>
       <p className="mt-0.5 truncate text-slate-400">{label}</p>
+      {hostedDemo && <p className="mt-1 text-slate-400">Public demo: data resets when the server restarts.</p>}
     </Link>
   );
 }
@@ -104,11 +105,13 @@ export function AppShell({
   providerLabel,
   providerLive,
   counts,
+  hostedDemo = false,
 }: {
   children: ReactNode;
   providerLabel: string;
   providerLive: boolean;
   counts: Counts;
+  hostedDemo?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -151,7 +154,7 @@ export function AppShell({
         <div className="flex-1 overflow-y-auto">
           <NavLinks pathname={pathname} counts={counts} />
         </div>
-        <EngineStatus label={providerLabel} live={providerLive} />
+        <EngineStatus label={providerLabel} live={providerLive} hostedDemo={hostedDemo} />
       </aside>
 
       {/* Mobile and tablet top bar */}
@@ -186,7 +189,7 @@ export function AppShell({
             className="fixed inset-x-0 top-[61px] z-40 max-h-[calc(100dvh-61px)] animate-fade-up space-y-5 overflow-y-auto border-b border-line bg-ink-900 px-3 pt-4 pb-6 shadow-2xl lg:hidden"
           >
             <NavLinks pathname={pathname} counts={counts} />
-            <EngineStatus label={providerLabel} live={providerLive} />
+            <EngineStatus label={providerLabel} live={providerLive} hostedDemo={hostedDemo} />
           </div>
         </>
       )}

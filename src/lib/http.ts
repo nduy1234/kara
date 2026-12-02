@@ -49,6 +49,9 @@ export function assertSameOrigin(req: Request): void {
   if (site && site !== "same-origin" && site !== "none") {
     throw new HttpError(403, "Cross-site requests are not allowed.");
   }
+  // Pages cannot set Sec-Fetch-Site, so a browser that says "same-origin" is trusted even when a
+  // hosting proxy rewrites the Host header.
+  if (site === "same-origin") return;
   const origin = req.headers.get("origin");
   if (!origin) return;
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;

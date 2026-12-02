@@ -71,6 +71,8 @@ describe("same-origin check [security-privacy-testing 2.6]", () => {
     { Origin: "http://localhost:3000" },
     { "Sec-Fetch-Site": "same-origin", Origin: "http://localhost:3000" },
     { "Sec-Fetch-Site": "none" },
+    // A hosting proxy rewrote Host; the browser still says the request is same-origin.
+    { "Sec-Fetch-Site": "same-origin", Origin: "https://phantominspect.example.com" },
   ];
   const refused: Array<Record<string, string>> = [
     { Origin: "https://evil.example" },

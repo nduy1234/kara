@@ -10,7 +10,7 @@ Built for the Kiroween 2026 hackathon with [Kiro](https://kiro.dev). MIT license
 
 | | |
 |---|---|
-| **Public app URL** | Not deployed. No hosting is configured for this repository; run it locally (below). |
+| **Public app URL** | Not live yet. [Deploy your own in one click](#deployment) on Render's free plan (about 5 minutes), or run it locally (below). |
 | **Demo video** | Not uploaded yet. The link will be added here once it is published. |
 | **Try it without keys** | `npm install && npm run build && npm start`, then open http://localhost:3000/demo |
 
@@ -107,8 +107,44 @@ For development, use `npm run dev` instead of build and start. Data (database, v
 | `OPENAI_MODEL` | `gpt-4o-mini` | Vision model (editable in Settings). OpenAI retires `gpt-4o-mini` from its API on 14 Jan 2027 and recommends `gpt-6-luna`; reasoning models that reject `temperature` are handled automatically |
 | `AI_TIMEOUT_SEC` | `180` | Seconds per provider request (5–900). Rate limits, 5xx errors, and dropped connections are retried once |
 | `DATA_DIR` | `.data` | Where `db.json`, videos, and frames are stored |
+| `MAX_UPLOAD_MB` | `100` | Default video upload limit for a new database (also editable in Settings) |
+| `HOSTED_DEMO` | `false` | Set `true` on a public instance without a persistent disk; the sidebar then says data resets on restart |
 
 `.env.example` lists these names with empty keys. `.env` and `.env.*` (except `.env.example`) are ignored by Git.
+
+## Deployment
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/nduy1234/kara)
+
+The button reads [`render.yaml`](render.yaml) and creates one free web service from the [`Dockerfile`](Dockerfile):
+
+1. Click the button and sign in to Render (a GitHub login works).
+2. Leave `GEMINI_API_KEY` and `OPENAI_API_KEY` empty for Demo mode, or paste a key for real AI analysis. Keys are stored by Render, never in the repository.
+3. Click **Deploy Blueprint**. The first build takes a few minutes. The app is then at `https://<service-name>.onrender.com`, and every push to `main` redeploys it.
+
+What the free plan means:
+
+- **Sleep.** The service sleeps after 15 minutes without visitors, and the first visit after that waits about a minute.
+- **Data resets.** The disk is not persistent, so data returns to the seeded sample project and the guided demo whenever the instance restarts. The sidebar says so (`HOSTED_DEMO=true`).
+- **Upload limit.** Uploads are capped at 50 MB (`MAX_UPLOAD_MB`) to fit in 512 MB of memory.
+- **Keeping data.** For persistent data, use a paid instance with a disk mounted at `/data`.
+
+**Verified in CI.** Every CI run builds this image and runs it with the free plan's limits: 512 MB of memory and 0.1 CPU. Against that container it runs the deploy check (every page, security headers, no keys exposed), the full API smoke test, and a 45 MB upload. It then checks that the container is still running, was not killed for memory, and kept a valid journal.
+
+**Other hosts.** Any Docker host works:
+
+```bash
+docker build -t phantominspect .
+docker run -p 3000:3000 -v phantominspect-data:/data phantominspect
+```
+
+Run a single instance: the JSON store and the job registry live in one process.
+
+**Check a deployment.** This runs read-only checks against a running instance:
+
+```bash
+BASE_URL=https://<your-app>.onrender.com node scripts/deploy-check.mjs
+```
 
 ## Two modes
 

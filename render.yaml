@@ -1,0 +1,21 @@
+# Render Blueprint for the "Deploy to Render" button in the README.
+# Free plan: 512 MB RAM, 0.1 CPU, sleeps after 15 minutes without traffic (the next visit waits about
+# a minute), and the disk is ephemeral, so data resets to the seeded sample project on every restart.
+# Leave GEMINI_API_KEY and OPENAI_API_KEY empty for Demo mode; set one to use real AI analysis.
+services:
+  - type: web
+    name: phantominspect
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/projects
+    autoDeploy: true
+    envVars:
+      - key: HOSTED_DEMO
+        value: "true"
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

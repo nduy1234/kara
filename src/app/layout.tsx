@@ -6,6 +6,7 @@ import { getNavCounts } from "@/lib/services/dashboard";
 import { getSettings } from "@/lib/services/settings";
 import "./globals.css";
 import { PROVIDER_LABEL } from "@/lib/domain/types";
+import { env } from "@/lib/env";
 
 // Self-hosted latin subsets (SIL Open Font License, see src/app/fonts/OFL-*.txt), so builds need no
 // network access to Google Fonts.
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${inter.variable} ${display.variable} ${mono.variable}`}>
       <body className="font-sans">
         <ToastProvider>
-          <AppShell providerLabel={providerLabel} providerLive={live} counts={counts}>
+          <AppShell providerLabel={providerLabel} providerLive={live} counts={counts} hostedDemo={env.hostedDemo}>
             {children}
           </AppShell>
         </ToastProvider>

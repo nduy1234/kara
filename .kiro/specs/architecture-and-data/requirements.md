@@ -61,3 +61,17 @@ Defines how PhantomInspect is layered, where data lives, and the rules that keep
 
 1. THE SYSTEM SHALL keep the public API of `src/lib/store` limited to `readDb` and `mutateDb`, so a replacement can implement the same two functions.
 2. THE design document SHALL include the relational schema the JSON collections map to.
+
+### Requirement 6: Deployment
+
+**User Story:** As a judge or a new team, I want to run PhantomInspect on a public URL without setting up a server by hand, so that I can try it from any browser.
+
+#### Acceptance Criteria
+
+1. THE repository SHALL provide a Dockerfile that builds a self-contained production server (Next.js `output: standalone`), stores data in `DATA_DIR=/data`, runs as a non-root user, and excludes `.env` files and local data from the build context.
+2. THE repository SHALL provide a Render Blueprint (`render.yaml`) for one-click deployment on the free plan, with the AI keys entered at deploy time and never committed.
+3. CI SHALL build the image, run it with 512 MB of memory and 0.1 CPU, run the deploy check and the API smoke test against it, and SHALL fail if the container runs out of memory or stops.
+4. WHEN `HOSTED_DEMO=true` THE SYSTEM SHALL tell visitors that data resets when the server restarts, and WHEN `MAX_UPLOAD_MB` is set THE SYSTEM SHALL use it as the default upload limit for a new database.
+5. WHEN a browser marks a state-changing request `Sec-Fetch-Site: same-origin` THE SYSTEM SHALL accept it even if a hosting proxy rewrote the `Host` header; cross-site requests SHALL still be refused.
+6. THE deployment SHALL run as a single instance, because the JSON store and the job registry live in one process.
+
