@@ -61,23 +61,66 @@ function seek(v: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
+/* ---------- Pure planning helpers (unit-tested in tests/unit/frames.test.ts) ---------- */
+
+/** Mean absolute luma difference (0–255) below which two frames count as near-duplicates. */
+export const NEAR_DUPLICATE_THRESHOLD = 6;
+
+/**
+ * Evenly spaced candidate timestamps, oversampled (up to 2× maxFrames) so de-duplication still
+ * leaves enough frames. Every timestamp is inside the video: never negative, never past the end.
+ */
+export function candidateTimes(durationSec: number, maxFrames: number, spacingSec = 1.5): number[] {
+  const count = Math.max(1, Math.min(maxFrames * 2, Math.floor(durationSec / spacingSec) || 1));
+  const lastSafe = Math.max(0, durationSec - 0.05);
+  return Array.from({ length: count }, (_, i) => Math.max(0, Math.min(lastSafe, ((i + 0.5) * durationSec) / count)));
+}
+
+/** Grayscale fingerprint from RGBA pixel data (ITU-R BT.601 luma). */
+export function lumaFingerprint(rgba: ArrayLike<number>): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(Math.floor(rgba.length / 4));
+  for (let i = 0; i < out.length; i++)
+    out[i] = (rgba[i * 4]! * 0.299 + rgba[i * 4 + 1]! * 0.587 + rgba[i * 4 + 2]! * 0.114) | 0;
+  return out;
+}
+
+/** Mean absolute difference between two fingerprints of the same size. */
+export function frameDifference(a: ArrayLike<number>, b: ArrayLike<number>): number {
+  if (a.length !== b.length || a.length === 0) return Infinity;
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i]! - b[i]!);
+  return sum / a.length;
+}
+
+/**
+ * Skip a frame that looks like the last kept one, but only while the gap since that frame is small,
+ * so static or slow footage still yields frames across the whole video. Never skip when there are
+ * no more candidates than frames wanted.
+ */
+export function isSkippableDuplicate(opts: {
+  difference: number;
+  gapSec: number;
+  maxGapSec: number;
+  candidates: number;
+  maxFrames: number;
+}): boolean {
+  return opts.difference < NEAR_DUPLICATE_THRESHOLD && opts.gapSec < opts.maxGapSec && opts.candidates > opts.maxFrames;
+}
+
+/** Keep at most `max` items, spread evenly across the list (first item always kept). */
+export function spreadEvenly<T>(items: readonly T[], max: number): T[] {
+  if (items.length <= max) return [...items];
+  const step = items.length / max;
+  return Array.from({ length: max }, (_, i) => items[Math.floor(i * step)]!);
+}
+
 /** 16×9 grayscale fingerprint for duplicate detection. */
 function fingerprint(v: HTMLVideoElement, canvas: HTMLCanvasElement): Uint8ClampedArray {
   canvas.width = 16;
   canvas.height = 9;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(v, 0, 0, 16, 9);
-  const px = ctx.getImageData(0, 0, 16, 9).data;
-  const out = new Uint8ClampedArray(16 * 9);
-  for (let i = 0; i < out.length; i++)
-    out[i] = (px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114) | 0;
-  return out;
-}
-
-function difference(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += Math.abs(a[i]! - b[i]!);
-  return sum / a.length;
+  return lumaFingerprint(ctx.getImageData(0, 0, 16, 9).data);
 }
 
 export async function extractFrames(
@@ -91,12 +134,8 @@ export async function extractFrames(
     if (!Number.isFinite(duration) || duration <= 0) throw new FrameExtractionError("Could not read the video length.");
     if (!v.videoWidth) throw new FrameExtractionError("The video has no visible picture track.");
 
-    const spacing = opts.minSpacingSec ?? 1.5;
-    // Oversample candidates so de-duplication still leaves enough frames.
-    const candidates = Math.max(1, Math.min(opts.maxFrames * 2, Math.floor(duration / spacing) || 1));
-    const times = Array.from({ length: candidates }, (_, i) =>
-      Math.min(duration - 0.05, ((i + 0.5) * duration) / candidates),
-    );
+    const times = candidateTimes(duration, opts.maxFrames, opts.minSpacingSec ?? 1.5);
+    const candidates = times.length;
 
     const maxWidth = opts.maxWidth ?? FRAME_LIMITS.maxWidth;
     const scale = Math.min(1, maxWidth / v.videoWidth);
@@ -116,7 +155,17 @@ export async function extractFrames(
       const fp = fingerprint(v, small);
       const prev = kept.at(-1);
       // Skip frames nearly identical to the last kept one (threshold on 0–255 luma).
-      if (prev && difference(prev.fp, fp) < 6 && times[i]! - prev.t < maxGap && candidates > opts.maxFrames) continue;
+      if (
+        prev &&
+        isSkippableDuplicate({
+          difference: frameDifference(prev.fp, fp),
+          gapSec: times[i]! - prev.t,
+          maxGapSec: maxGap,
+          candidates,
+          maxFrames: opts.maxFrames,
+        })
+      )
+        continue;
       ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.8));
       if (!blob) continue;
@@ -125,11 +174,7 @@ export async function extractFrames(
     }
 
     // Too many distinct frames: keep an even spread across the video.
-    let chosen = kept;
-    if (kept.length > opts.maxFrames) {
-      const step = kept.length / opts.maxFrames;
-      chosen = Array.from({ length: opts.maxFrames }, (_, i) => kept[Math.floor(i * step)]!);
-    }
+    const chosen = spreadEvenly(kept, opts.maxFrames);
     if (chosen.length === 0) throw new FrameExtractionError("No frames could be extracted from this video.");
     return {
       frames: chosen.map((k) => ({

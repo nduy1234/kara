@@ -95,10 +95,12 @@ Four custom agents split the work: **phantom-inspection** (video evidence to str
 ## Development checks
 
 ```bash
-npm run check   # Prettier, TypeScript, unit tests (node:test), hook tests, spec traceability, Kiro config
+npm test                           # unit, integration, and hook-script tests (node:test)
+npm run build && npm run test:e2e  # Playwright browser tests (first time: npx playwright install chromium)
+npm run check                      # Prettier, TypeScript, all Node tests, spec traceability, Kiro config
 ```
 
-CI also runs the production build, the API smoke test, journal tamper checks, and a Playwright browser walkthrough.
+Integration tests run the real services against a throwaway data directory and a local fake AI server, so they need no keys or network. CI also runs the production build, the API smoke test, journal tamper checks, and a Playwright walkthrough that checks the PDF report. See [`docs/testing-strategy.md`](docs/testing-strategy.md) for what each layer covers, the edge cases, and the defects the tests found.
 
 ## Configuration
 
@@ -109,11 +111,12 @@ CI also runs the production build, the API smoke test, journal tamper checks, an
 | `OPENAI_API_KEY` | _(empty)_ | Enables the OpenAI-compatible provider. Server-side only |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Endpoint: https, or http://localhost for local servers |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Default vision model (editable in Settings) |
+| `AI_TIMEOUT_SEC` | `180` | Seconds to wait for one provider request (5–900). Rate limits, 5xx errors, and dropped connections are retried once |
 | `DATA_DIR` | `.data` | `db.json`, videos, and frames (gitignored) |
 
 ## Limitations
 
-- No authentication. All actions are attributed to "Lead Inspector".
+- No authentication. All actions are attributed to "Lead Inspector". State-changing requests from other websites are refused (same-origin check), but anyone who can reach the server can use it. Behind a reverse proxy, pass the original `Host` or `X-Forwarded-Host` header.
 - Local file storage. Run with `npm run build && npm start` on a machine with a persistent disk. Serverless hosts with ephemeral file systems will lose uploads.
 - The AI analyzes sampled frames, not every moment of the video. Defects visible only between frames can be missed, so walk slowly and pause on problem areas.
 - AI findings are assistive. An inspector should review every item before it goes to a contractor.

@@ -51,5 +51,14 @@
   - [ ] 13.2 Tune `inspectionPrompt` and the default threshold based on results
   - _Requirements: 2.5, 5.1_
 
-- [ ] 14. Unit test: failing provider stub leaves inspection `failed` with the video intact
+- [x] 14. Integration test: a failing provider leaves the inspection `failed` with the video intact (`tests/integration/analysis.test.ts`, fake OpenAI-compatible server)
   - _Requirements: 3.1, 3.4_
+
+- [x] 15. Upload reliability: declared-size check, no files left after a rejected upload, M4V, complete-JPEG frames (`tests/integration/upload.test.ts`)
+  - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.12, 1.13, 6.5_
+
+- [x] 16. Provider reliability: timeout setting, one retry, plain error messages, refuse missing credentials with 503, restart interrupted analyses (`tests/integration/analysis.test.ts`)
+  - _Requirements: 2.3, 2.8, 3.5, 5.4, 5.7_
+
+- [x] 17. Frame extraction: pure planning helpers with unit tests; clamp candidate times; fail cleanly on unreadable stored frames; browser tests with real WebM clips (`tests/unit/frames.test.ts`, `tests/e2e/upload.spec.ts`)
+  - _Requirements: 6.1, 6.2, 6.4, 6.8, 6.9_

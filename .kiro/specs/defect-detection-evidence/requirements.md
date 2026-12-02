@@ -18,6 +18,7 @@ Defines what the AI must return for each finding, the structured defect record, 
 4. THE SYSTEM SHALL restrict severity to `critical`, `major`, `minor`.
 5. IF the AI returns an unknown severity, a missing title, a confidence outside 0–1, or a frame index that was not sent THEN THE SYSTEM SHALL reject the whole analysis result.
 6. THE SYSTEM SHALL accept at most 100 findings per analysis.
+8. WHEN a response reports the same defect more than once (same category and title, ignoring case, accents, punctuation, and spacing) THE SYSTEM SHALL keep only the most confident copy; WHEN a re-analysis reports a defect that is already a live task of the inspection THE SYSTEM SHALL NOT create a second task; and THE analysis journal event SHALL name the skipped duplicates.
 7. EVERY finding from the AI SHALL name the `frameIndex` of the analyzed frame where the defect is clearest. THE SYSTEM SHALL set the defect's evidence image to that frame and its timestamp to that frame's timestamp.
 
 ### Requirement 2: Detection prompt rules

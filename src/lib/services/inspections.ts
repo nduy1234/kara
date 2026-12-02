@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { providerActor, resolveProvider } from "@/lib/ai/provider";
+import { assertProviderReady, providerActor, resolveProvider } from "@/lib/ai/provider";
 import {
   openLoad,
   PRIORITY_LABEL,
@@ -9,6 +9,7 @@ import {
   suggestDueDate,
   suggestTrade,
 } from "@/lib/domain/coordinator";
+import { dedupeFindings } from "@/lib/domain/findings";
 import {
   CATEGORY_LABEL,
   FRAME_LIMITS,
@@ -21,6 +22,7 @@ import {
 import { formatTimestamp } from "@/lib/utils";
 import { checkVideo, loadFrames, saveFrames, saveVideo, type FrameUpload } from "@/lib/files";
 import { HttpError } from "@/lib/http";
+import { runExclusive } from "@/lib/jobs";
 import { mutateDb, readDb } from "@/lib/store/json-store";
 import { recordAudit } from "./audit";
 import { frameMedia, shortHash, syncInspectionClosure } from "./record";
@@ -102,14 +104,29 @@ export async function createInspection(input: {
  * Run analysis on the stored frames [video-inspection-workflow 2, 3]. The long provider call
  * happens outside the write queue, with one mutation before and one after.
  */
-export async function analyzeInspection(id: string): Promise<Inspection> {
+export function analyzeInspection(id: string): Promise<Inspection> {
+  return runExclusive(`analyze:${id}`, "Analysis is already running.", () => runAnalysis(id));
+}
+
+async function runAnalysis(id: string): Promise<Inspection> {
   const { inspection, settings } = await mutateDb((db) => {
     const found = db.inspections.find((i) => i.id === id);
     if (!found) throw new HttpError(404, "Inspection not found.");
     if (!found.video) throw new HttpError(400, "This inspection has no video to analyze.");
     if (found.frames.length === 0)
       throw new HttpError(400, "This inspection has no extracted frames. Upload the video again.");
-    if (found.status === "analyzing") throw new HttpError(409, "Analysis is already running.");
+    // Missing credentials are a setup problem: refuse before anything changes [video-inspection-workflow 5.4, 5.7].
+    assertProviderReady(db.settings);
+    // "analyzing" with no running job means the server stopped mid-analysis; the run can restart.
+    if (found.status === "analyzing") {
+      recordAudit(db, {
+        action: "inspection.analysis_failed",
+        entityType: "inspection",
+        entityId: id,
+        actor: "System",
+        message: "An earlier analysis was interrupted before it finished. Starting it again.",
+      });
+    }
     found.status = "analyzing";
     found.error = null;
     return { inspection: structuredClone(found), settings: db.settings };
@@ -150,7 +167,12 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
           message: `"${old.title}" was superseded by a new analysis run and dismissed. Its evidence and history are kept.`,
         });
       }
-      const defects: Defect[] = result.findings.map((f) => {
+      // One task per defect: drop repeats in this response and findings already tracked as live tasks.
+      const { unique, duplicates } = dedupeFindings(
+        result.findings,
+        db.defects.filter((d) => d.inspectionId === id && !d.supersededAt && d.status !== "dismissed"),
+      );
+      const defects: Defect[] = unique.map((f) => {
         // Evidence image and timestamp come from the frame the model pointed at.
         const frame = inspection.frames[f.frameIndex]!;
         return {
@@ -204,9 +226,13 @@ export async function analyzeInspection(id: string): Promise<Inspection> {
         entityType: "inspection",
         entityId: id,
         actor: providerActor(provider),
-        message: provider.isRealAI
-          ? `${PROVIDER_LABEL[provider.name]} analyzed ${frames.length} frames and found ${defects.length} defect${defects.length === 1 ? "" : "s"}, converted to repair tasks for review.`
-          : `Demo mode attached ${defects.length} simulated sample finding${defects.length === 1 ? "" : "s"} to ${frames.length} frames. No AI analysis was performed.`,
+        message:
+          (provider.isRealAI
+            ? `${PROVIDER_LABEL[provider.name]} analyzed ${frames.length} frames and found ${defects.length} defect${defects.length === 1 ? "" : "s"}, converted to repair tasks for review.`
+            : `Demo mode attached ${defects.length} simulated sample finding${defects.length === 1 ? "" : "s"} to ${frames.length} frames. No AI analysis was performed.`) +
+          (duplicates.length
+            ? ` Skipped ${duplicates.length} duplicate finding${duplicates.length === 1 ? "" : "s"} (${duplicates.map((d) => `"${d.finding.title}" ${d.reason === "repeated" ? "repeated in the response" : "already a task"}`).join(", ")}).`
+            : ""),
       });
       syncInspectionClosure(db, id);
       return structuredClone(target);

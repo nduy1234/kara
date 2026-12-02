@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   complianceLanguageWarning,
+  conflictingResult,
   decideOutcome,
   DISCLAIMER,
   isSafetyCritical,
@@ -64,6 +65,46 @@ describe("decideOutcome [repair-verification 3]", () => {
     assert.equal(outcomeForVerdict("verified"), "visually_verified");
     assert.equal(outcomeForVerdict("not_fixed"), "unresolved");
     assert.equal(outcomeForVerdict("inconclusive"), "human_review_required");
+  });
+});
+
+describe("conflicting results [repair-verification 3.6]", () => {
+  test("verified while listing remaining damage or a new issue is a conflict", () => {
+    assert.match(conflictingResult({ ...good, remainingDamage: ["gap at top"] }) ?? "", /remaining damage/);
+    assert.ok(conflictingResult({ ...good, observations: [{ kind: "new_issue" }] }));
+    assert.ok(conflictingResult({ ...good, observations: [{ kind: "resolved" }, { kind: "remaining_damage" }] }));
+  });
+
+  test("not fixed while every observation is resolved is a conflict", () => {
+    assert.match(
+      conflictingResult({ ...good, verdict: "not_fixed", observations: [{ kind: "resolved" }] }) ?? "",
+      /every observation/,
+    );
+    assert.equal(
+      conflictingResult({ ...good, verdict: "not_fixed", observations: [] }),
+      null,
+      "no observations: no contradiction",
+    );
+    assert.equal(
+      conflictingResult({
+        ...good,
+        verdict: "not_fixed",
+        remainingDamage: ["crack"],
+        observations: [{ kind: "resolved" }],
+      }),
+      null,
+    );
+  });
+
+  test("consistent results are not conflicts", () => {
+    assert.equal(conflictingResult({ ...good, observations: [{ kind: "resolved" }, { kind: "unclear" }] }), null);
+    assert.equal(conflictingResult({ ...good, verdict: "inconclusive", remainingDamage: ["?"] }), null);
+  });
+
+  test("decideOutcome sends conflicts to human review even at high confidence", () => {
+    const d = decideOutcome({ ...good, confidence: 0.99, remainingDamage: ["gap"] }, ctx);
+    assert.equal(d.outcome, "human_review_required");
+    assert.equal(d.requiresHumanApproval, false);
   });
 });
 

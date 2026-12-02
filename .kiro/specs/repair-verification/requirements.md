@@ -31,6 +31,7 @@ Status names follow `repair-coordination`.
 6. THE SYSTEM SHALL save the follow-up frames (and video, if any), the source type, and the timestamp with the result.
 7. WHEN a result is stored THE SYSTEM SHALL record `verification.completed` in the journal with the outcome, raw verdict, confidence, image count, reasons, and resulting status.
 8. IF the comparison fails THEN THE SYSTEM SHALL restore the previous status and record `verification.failed`.
+9. IF a verification is already running for the task THEN THE SYSTEM SHALL respond 409, and THE SYSTEM SHALL check the task is still verifiable when the comparison starts.
 
 ### Requirement 2: Comparison result
 
@@ -58,6 +59,7 @@ Status names follow `repair-coordination`.
 3. OTHERWISE, not_fixed SHALL give Unresolved and verified SHALL give Visually verified, except as in Requirement 4.3.
 4. THE task status SHALL follow the outcome: Visually verified, Unresolved, or Requires human review.
 5. THE SYSTEM SHALL store the reasons for the outcome and show them.
+6. IF a result contradicts itself (verified while listing remaining damage or a new issue, or not_fixed while every observation is resolved) THEN THE SYSTEM SHALL choose Human review required with a reason saying so.
 
 ### Requirement 4: Human approval
 

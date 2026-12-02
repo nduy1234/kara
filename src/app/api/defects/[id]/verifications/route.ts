@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { framesFromForm } from "@/lib/files";
+import { FRAME_LIMITS } from "@/lib/domain/types";
+import { assertDeclaredSize, framesFromForm } from "@/lib/files";
 import { HttpError, ok, route, routeId } from "@/lib/http";
+import { getSettings } from "@/lib/services/settings";
 import { verifyRepair, type FollowUpEvidence } from "@/lib/services/verifications";
 
 export const runtime = "nodejs";
@@ -16,6 +18,7 @@ export const maxDuration = 300;
  */
 export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
   const id = await routeId(ctx.params);
+  assertDeclaredSize(req, (await getSettings()).settings.maxUploadMb, FRAME_LIMITS.verification.max);
   let form: FormData;
   try {
     form = await req.formData();

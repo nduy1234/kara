@@ -25,7 +25,7 @@ function extFromName(name: string): string | null {
 
 /**
  * Check an uploaded video's type and size without writing anything. Returns the stored extension.
- * Call it before saving frames so a rejected upload stores nothing [video-inspection-workflow 1.3–1.4].
+ * Call it before saving frames so a rejected upload stores nothing [video-inspection-workflow 1.13].
  */
 export function checkVideo(file: File, maxUploadMb: number): string {
   const ext = ALLOWED[file.type] ?? extFromName(file.name);
@@ -35,6 +35,21 @@ export function checkVideo(file: File, maxUploadMb: number): string {
     throw new HttpError(413, `Video exceeds the ${maxUploadMb} MB upload limit.`);
   }
   return ext;
+}
+
+const MB = 1024 * 1024;
+
+/**
+ * Reject an upload from its declared Content-Length before the body is read into memory
+ * [video-inspection-workflow 1.12]. The limit is the video limit plus room for the extracted frames
+ * and multipart overhead. Requests without a length are still checked field by field afterwards.
+ */
+export function assertDeclaredSize(req: Request, maxUploadMb: number, maxFrames: number): void {
+  const declared = Number(req.headers.get("content-length"));
+  const limit = maxUploadMb * MB + maxFrames * FRAME_LIMITS.maxBytes + MB;
+  if (Number.isFinite(declared) && declared > limit) {
+    throw new HttpError(413, `The upload is larger than the ${maxUploadMb} MB video limit allows.`);
+  }
 }
 
 /** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
@@ -87,6 +102,8 @@ export async function saveFrames(
       throw new HttpError(400, "Each frame must be a JPEG under 1.5 MB.");
     const buf = Buffer.from(await f.file.arrayBuffer());
     if (buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new HttpError(400, "Frames must be JPEG images.");
+    if (!isCompleteJpeg(buf))
+      throw new HttpError(400, "A frame is not a complete JPEG image. Extract the frames again.");
     buffers.push(buf);
   }
   await fs.mkdir(uploadsDir, { recursive: true });
@@ -111,11 +128,33 @@ export interface FrameData {
   data: Buffer;
 }
 
+/** True when a buffer starts with a JPEG start-of-image marker and ends with an end-of-image marker. */
+export function isCompleteJpeg(buf: Uint8Array): boolean {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return false;
+  // Allow trailing padding bytes after the end-of-image marker.
+  for (let i = buf.length - 1; i > 2 && i >= buf.length - 64; i--) {
+    if (buf[i] === 0xd9 && buf[i - 1] === 0xff) return true;
+  }
+  return false;
+}
+
+/**
+ * Load stored frames for a provider. A missing, unreadable, or corrupted frame fails with a message
+ * that names the frame, never a server path [video-inspection-workflow 6.9].
+ */
 export async function loadFrames(frames: FrameRef[]): Promise<FrameData[]> {
   return Promise.all(
     frames.map(async (f, index) => {
       if (!/^[0-9a-f-]{36}\.jpg$/.test(f.fileName)) throw new HttpError(400, "Invalid frame file name.");
-      const data = await fs.readFile(path.join(/* turbopackIgnore: true */ uploadsDir, f.fileName));
+      let data: Buffer;
+      try {
+        data = await fs.readFile(path.join(/* turbopackIgnore: true */ uploadsDir, f.fileName));
+      } catch {
+        throw new HttpError(500, `Stored frame ${index + 1} is missing or unreadable. Upload the video again.`);
+      }
+      if (!isCompleteJpeg(data)) {
+        throw new HttpError(500, `Stored frame ${index + 1} is not a complete JPEG image. Upload the video again.`);
+      }
       return { index, timestampSec: f.timestampSec, mimeType: "image/jpeg" as const, data };
     }),
   );

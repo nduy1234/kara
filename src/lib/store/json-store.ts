@@ -27,7 +27,15 @@ async function load(): Promise<Database> {
   if (state.db) return state.db;
   try {
     const raw = await fs.readFile(dbPath, "utf8");
-    const parsed = JSON.parse(raw) as { version?: number };
+    let parsed: { version?: number };
+    try {
+      parsed = JSON.parse(raw) as { version?: number };
+    } catch {
+      // Never replace a damaged database with sample data: the journal in it may be the only record.
+      throw new Error(
+        `The database file ${path.basename(dbPath)} is not valid JSON. It was left untouched; restore it from a backup or move it aside to start fresh.`,
+      );
+    }
     const fromVersion = parsed.version;
     state.db = migrate(parsed);
     // Save migrated data right away so the migration event is durable.

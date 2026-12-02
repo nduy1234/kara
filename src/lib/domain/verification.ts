@@ -42,6 +42,33 @@ export interface OutcomeInput {
   confidence: number;
   sameLocation: "yes" | "no" | "unclear";
   evidenceQuality: "good" | "partial" | "poor";
+  /** Visible damage the provider says remains. */
+  remainingDamage?: readonly string[];
+  observations?: ReadonlyArray<{ kind: "resolved" | "remaining_damage" | "new_issue" | "unclear" }>;
+}
+
+/**
+ * A result whose verdict contradicts its own details [repair-verification 3.6]: "verified" while
+ * listing remaining damage or a new issue, or "not fixed" while every observation is resolved.
+ */
+export function conflictingResult(r: OutcomeInput): string | null {
+  const observations = r.observations ?? [];
+  const remaining = r.remainingDamage ?? [];
+  if (
+    r.verdict === "verified" &&
+    (remaining.length > 0 || observations.some((o) => o.kind === "remaining_damage" || o.kind === "new_issue"))
+  ) {
+    return "The result says the repair looks complete but also lists remaining damage or a new issue.";
+  }
+  if (
+    r.verdict === "not_fixed" &&
+    remaining.length === 0 &&
+    observations.length > 0 &&
+    observations.every((o) => o.kind === "resolved")
+  ) {
+    return "The result says the defect is still visible but every observation it lists is resolved.";
+  }
+  return null;
 }
 
 export interface OutcomeDecision {
@@ -67,6 +94,8 @@ export function decideOutcome(r: OutcomeInput, ctx: { threshold: number; safetyC
     return review(["The follow-up does not appear to show the same location as the original evidence."]);
   if (r.evidenceQuality === "poor") return review(["The follow-up evidence is too unclear to judge."]);
   if (r.verdict === "inconclusive") return review(["The comparison was inconclusive."]);
+  const conflict = conflictingResult(r);
+  if (conflict) return review([conflict]);
   if (r.sameLocation === "unclear")
     return review(["It could not be confirmed that the follow-up shows the same location."]);
   if (r.confidence < ctx.threshold)

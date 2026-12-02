@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { UpdateDefectSchema } from "@/lib/domain/schemas";
-import { HttpError, ok, route, routeId } from "@/lib/http";
+import { HttpError, jsonBody, ok, route, routeId } from "@/lib/http";
 import { getDefect, updateDefect } from "@/lib/services/defects";
 
 export const runtime = "nodejs";
@@ -17,6 +17,6 @@ export const GET = route(async (_req: NextRequest, ctx: Ctx) => {
 
 export const PATCH = route(async (req: NextRequest, ctx: Ctx) => {
   const id = await routeId(ctx.params);
-  const input = UpdateDefectSchema.parse(await req.json());
+  const input = UpdateDefectSchema.parse(await jsonBody(req));
   return ok(await updateDefect(id, input));
 });

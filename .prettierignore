@@ -1,7 +1,9 @@
 # Generated, data, and vendored files
 .next
 .data
-.unit-dist
+.test-dist
+test-results
+playwright-report
 node_modules
 package-lock.json
 public

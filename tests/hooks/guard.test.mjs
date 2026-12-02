@@ -56,7 +56,7 @@ describe("shell rules (best-effort)", () => {
     ["rm -rf .git", "deny"],
     ["rm -r ./", "deny"],
     ["rm .data/db.json", "deny"],
-    ["rm -rf .next node_modules .unit-dist", "allow"],
+    ["rm -rf .next node_modules .test-dist", "allow"],
     ["echo '{}' > .data/db.json", "deny"],
     ["cat x | tee -a .data/db.json", "deny"],
     ["sed -i 's/a/b/' .data/db.json", "deny"],

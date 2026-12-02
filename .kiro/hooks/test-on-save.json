@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run related tests on save",
+      "description": "When a source or test file is saved (IDE and CLI), runs only the unit and integration tests whose import graph includes it, plus the hook-script tests for hook scripts. scripts/test-related.mjs picks the tests; UI files covered only by the browser suite are listed as a reminder.",
+      "trigger": "PostFileSave",
+      "matcher": "^(src|tests|scripts)/.*\\.(ts|tsx|mjs|cjs)$",
+      "action": {
+        "type": "command",
+        "command": "[ -f scripts/test-related.mjs ] || exit 0; node scripts/test-related.mjs --from-hook"
+      },
+      "timeout": 300,
+      "enabled": true
+    }
+  ]
+}

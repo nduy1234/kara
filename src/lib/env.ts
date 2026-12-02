@@ -16,6 +16,12 @@ function safeBaseUrl(raw: string | undefined): string {
   return fallback;
 }
 
+/** Seconds to wait for one AI provider request (5–900, default 180). */
+function timeoutMs(raw: string | undefined): number {
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(Math.min(900, Math.max(5, n)) * 1000) : 180_000;
+}
+
 /** Server-only environment access. Never import this from client components. */
 export const env = {
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
@@ -23,6 +29,7 @@ export const env = {
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || null,
   openaiBaseUrl: safeBaseUrl(process.env.OPENAI_BASE_URL),
   openaiModel: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+  aiTimeoutMs: timeoutMs(process.env.AI_TIMEOUT_SEC),
   // turbopackIgnore stops the bundler from tracing the whole project for this runtime path.
   dataDir: path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.DATA_DIR?.trim() || ".data"),
 };

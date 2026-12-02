@@ -34,6 +34,12 @@
   - _Requirements: 5.6_
 
 - [x] 12. Unit tests in CI
-  - [x] 12.1 `node:test` runner (`tsconfig.unit.json`, `scripts/test-unit.mjs`, `npm run test:unit`), CI step
+  - [x] 12.1 `node:test` runner (`tsconfig.test.json`, `scripts/run-tests.mjs`, `npm run test:unit`), CI step
   - [x] 12.2 Tests listed in the design's unit test layout (store queue and rollback still to add)
   - _Requirements: 7.4_
+
+- [x] 13. Integration and browser test suites, coverage in CI, related-test hooks (`tests/integration/`, `tests/e2e/`, `scripts/test-related.mjs`, `.kiro/hooks/test-on-save.json`)
+  - _Requirements: 7.6, 7.7_
+
+- [x] 14. Same-origin check for writes, JSON body handling, model-name paths, provider error redaction (`src/lib/http.ts`, `tests/unit/http.test.ts`, `tests/integration/api-security.test.ts`)
+  - _Requirements: 1.5, 2.4, 2.6, 2.7_

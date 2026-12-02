@@ -44,7 +44,11 @@
           "**/tests/unit/integrity.test.ts",
           "**/tests/unit/csv.test.ts",
           "**/tests/unit/validate.test.ts",
-          "**/tests/unit/pdf.test.ts"
+          "**/tests/unit/pdf.test.ts",
+          "**/tests/integration/**",
+          "**/tests/fixtures/**",
+          "**/playwright.config.ts",
+          "**/tests/unit/http.test.ts"
         ],
         "effect": "allow"
       },
@@ -60,7 +64,11 @@
           "**/tests/unit/integrity.test.ts",
           "**/tests/unit/csv.test.ts",
           "**/tests/unit/validate.test.ts",
-          "**/tests/unit/pdf.test.ts"
+          "**/tests/unit/pdf.test.ts",
+          "**/tests/integration/**",
+          "**/tests/fixtures/**",
+          "**/playwright.config.ts",
+          "**/tests/unit/http.test.ts"
         ],
         "effect": "deny"
       },
@@ -80,7 +88,6 @@
           "npm run check*",
           "node scripts/check-specs.mjs",
           "node scripts/check-kiro-config.mjs",
-          "node scripts/test-unit.mjs*",
           "git status*",
           "git diff*",
           "git log*",
@@ -93,7 +100,14 @@
           "node scripts/screenshots.mjs*",
           "node --test tests/*",
           "curl -s http://localhost:3000*",
-          "curl -sf http://localhost:3000*"
+          "curl -sf http://localhost:3000*",
+          "npm test",
+          "npm run test:integration*",
+          "npm run test:related*",
+          "node scripts/run-tests.mjs*",
+          "node scripts/test-related.mjs*",
+          "npm run test:e2e*",
+          "npx playwright test*"
         ],
         "effect": "allow"
       },

@@ -35,10 +35,53 @@ export function handleError(err: unknown) {
   return NextResponse.json({ error: { message: "Internal server error" } }, { status: 500 });
 }
 
-/** Wrap a route handler so thrown errors become JSON responses. */
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Reject state-changing requests sent by another site [security-privacy-testing 2.6]. PhantomInspect
+ * has no login, so without this any page the inspector visits could post to a local instance.
+ * Browsers send `Sec-Fetch-Site` and `Origin` on cross-site requests; non-browser clients (scripts,
+ * curl) send neither and are allowed.
+ */
+export function assertSameOrigin(req: Request): void {
+  if (SAFE_METHODS.has(req.method)) return;
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    throw new HttpError(403, "Cross-site requests are not allowed.");
+  }
+  const origin = req.headers.get("origin");
+  if (!origin) return;
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
+  let originHost: string | null = null;
+  try {
+    originHost = origin === "null" ? null : new URL(origin).host;
+  } catch {
+    originHost = null;
+  }
+  if (originHost !== host) throw new HttpError(403, "Cross-site requests are not allowed.");
+}
+
+/**
+ * Parse a JSON request body. A missing JSON content type is 415 (which also stops cross-site HTML
+ * forms, which cannot send it), and a body that is not valid JSON is 400 rather than a server error.
+ */
+export async function jsonBody(req: Request): Promise<unknown> {
+  const type = req.headers.get("content-type") ?? "";
+  if (!/^application\/([\w.+-]+\+)?json\b/i.test(type)) {
+    throw new HttpError(415, "Send the request body as JSON with Content-Type: application/json.");
+  }
+  try {
+    return await req.json();
+  } catch {
+    throw new HttpError(400, "The request body is not valid JSON.");
+  }
+}
+
+/** Wrap a route handler so thrown errors become JSON responses and cross-site writes are refused. */
 export function route<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
     try {
+      if (args[0] instanceof Request) assertSameOrigin(args[0]);
       return await handler(...args);
     } catch (err) {
       return handleError(err);

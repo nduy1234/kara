@@ -40,6 +40,7 @@ Every project has a complete, chronological, append-only record of what happened
 4. THE journal page SHALL recompute the chain and show "Journal verified" with the event count and head hash, or the first broken event and the reason.
 5. `scripts/verify-journal.mjs` SHALL verify a saved database without running the app and exit non-zero if any event was changed, removed, or reordered. Because a chain cannot show that its newest events were deleted, WHEN a head hash recorded earlier is passed with `--head` THE script SHALL also exit non-zero unless that event is still in the chain.
 6. WHEN data from an earlier version is loaded THE SYSTEM SHALL add links and categories to legacy events, chain them, save immediately, and record a `system.migrated` event.
+7. IF the database file cannot be parsed THEN THE SYSTEM SHALL refuse to load it, leave the file untouched, and never replace it with sample data.
 
 ### Requirement 3: Verification history is never overwritten
 
