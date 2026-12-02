@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PhantomInspect</title>
+    <link rel="stylesheet" href="/studio/studio.css" />
+    <style>
+      #bg {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        filter: brightness(0.46) saturate(0.85) contrast(1.06);
+        transform: scale(1.1);
+        transition:
+          opacity 1s ease,
+          filter 1.2s ease,
+          transform 20s linear;
+      }
+      body.on #bg {
+        opacity: 1;
+        transform: scale(1);
+      }
+      body.brand #bg {
+        filter: brightness(0.22) saturate(0.6) blur(9px);
+      }
+      .shade {
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(120% 90% at 30% 55%, transparent 35%, rgb(0 0 0 / 0.72) 100%),
+          linear-gradient(0deg, rgb(5 8 15 / 0.94) 0%, rgb(5 8 15 / 0) 58%);
+      }
+      #story {
+        position: fixed;
+        left: 150px;
+        right: 150px;
+        bottom: 220px;
+        transition: opacity 0.5s ease;
+      }
+      body.brand #story {
+        opacity: 0;
+      }
+      .kicker {
+        margin-bottom: 26px;
+        font:
+          600 24px/1 Inter,
+          sans-serif;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--volt-300);
+      }
+      .lines {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .line {
+        font:
+          600 96px/1.04 "Space Grotesk",
+          sans-serif;
+        letter-spacing: -0.03em;
+        opacity: 0;
+        transform: translateY(26px);
+        transition:
+          opacity 0.45s ease,
+          transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+          color 0.4s ease;
+      }
+      .line.show {
+        opacity: 1;
+        transform: none;
+      }
+      .line.dim {
+        color: rgb(255 255 255 / 0.4);
+      }
+      .line.accent {
+        color: var(--volt-400);
+      }
+      #center {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-bottom: 60px;
+      }
+    </style>
+  </head>
+  <body>
+    <video id="bg" muted playsinline preload="auto" src="/media/intro.webm"></video>
+    <div class="grid" style="opacity: 0.55"></div>
+    <div class="shade"></div>
+    <div id="story">
+      <div class="kicker fade" id="kicker"></div>
+      <div class="lines" id="lines"></div>
+    </div>
+    <div id="center">
+      <div class="brand">
+        <div class="logo fade" id="logo"></div>
+        <div class="word fade" id="word">Phantom<span>Inspect</span></div>
+        <div class="tag fade" id="tag">From Construction Walkthroughs to Verified Repairs.</div>
+      </div>
+    </div>
+    <script src="/studio/studio.js"></script>
+    <script>
+      Object.assign(window.studio, {
+        start() {
+          document.body.classList.add("on");
+          document
+            .getElementById("bg")
+            .play()
+            .catch(() => {});
+        },
+        kicker(text) {
+          const k = this.$("kicker");
+          k.textContent = text;
+          k.classList.add("show");
+        },
+        line(text, accent = false) {
+          const box = this.$("lines");
+          for (const l of box.children) l.classList.add("dim");
+          const el = document.createElement("div");
+          el.className = accent ? "line accent" : "line";
+          el.textContent = text;
+          box.append(el);
+          requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show")));
+        },
+        clear() {
+          const box = this.$("lines");
+          for (const l of box.children) l.classList.remove("show");
+          this.$("kicker").classList.remove("show");
+          setTimeout(() => (box.innerHTML = ""), 460);
+        },
+        brand() {
+          document.body.classList.add("brand");
+          this.show("logo");
+          setTimeout(() => this.show("word"), 160);
+        },
+        tagline() {
+          this.show("tag");
+        },
+      });
+    </script>
+  </body>
+</html>

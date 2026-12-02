@@ -1,0 +1,123 @@
+{
+  "title": "PhantomInspect: From Construction Walkthroughs to Verified Repairs",
+  "voice": {
+    "engine": "kokoro",
+    "model": "hexgrad/Kokoro-82M",
+    "lang": "a",
+    "voice": "am_fenrir",
+    "speed": 1.0
+  },
+  "pronounce": { "PhantomInspect": "Phantom Inspect" },
+  "cues": [
+    {
+      "id": "intro-1",
+      "scene": "intro",
+      "text": "Construction inspections still eat hours: clipboards, blurry photos, endless spreadsheets."
+    },
+    { "id": "intro-2", "scene": "intro", "text": "And when a contractor says a repair is done, who actually checks?" },
+    {
+      "id": "intro-3",
+      "scene": "intro",
+      "text": "Meet PhantomInspect. From construction walkthroughs to verified repairs."
+    },
+    {
+      "id": "wf-1",
+      "scene": "workflow",
+      "text": "This is the real app. Its dashboard follows the workflow: upload a video, review detected defects, build the punch list, coordinate repairs, and verify the fixes."
+    },
+    {
+      "id": "wf-2",
+      "scene": "workflow",
+      "text": "Phantom, the built-in assistant, points you to whatever needs you next."
+    },
+    {
+      "id": "wf-3",
+      "scene": "workflow",
+      "text": "New here? The guided demo runs a sample project, Project Riverside, through that same workflow."
+    },
+    { "id": "wf-4", "scene": "workflow", "text": "One click loads a walkthrough with three visible defects." },
+    {
+      "id": "wf-5",
+      "scene": "workflow",
+      "text": "The next clicks turn them into repair tasks, assign contractors, and simulate their repairs."
+    },
+    { "id": "up-1", "scene": "upload", "text": "Now, a real construction video: a renovation site in Paris." },
+    {
+      "id": "up-2",
+      "scene": "upload",
+      "text": "PhantomInspect picks representative frames right in the browser and skips near-duplicates."
+    },
+    {
+      "id": "up-3",
+      "variant": "demo",
+      "scene": "upload",
+      "text": "No AI key is configured for this recording, so the app runs in Demo mode, and says so. These findings are simulated, attached to real frames from this video."
+    },
+    {
+      "id": "up-3",
+      "variant": "real",
+      "scene": "upload",
+      "text": "Google Gemini then analyzes those frames. These are real AI results, labeled with the model that produced them."
+    },
+    {
+      "id": "up-4",
+      "scene": "upload",
+      "text": "Every finding has a timestamp, an evidence frame, an explanation, a severity, and a confidence score."
+    },
+    { "id": "up-5", "scene": "upload", "text": "Low-confidence findings are flagged for a person to review." },
+    { "id": "vf-1", "scene": "verify", "text": "Now, the part that sets PhantomInspect apart." },
+    {
+      "id": "vf-2",
+      "scene": "verify",
+      "text": "Finding defects is half the job. Proving the repairs is the other half."
+    },
+    {
+      "id": "vf-3",
+      "scene": "verify",
+      "text": "With a follow-up walkthrough, it puts each original defect beside its repair evidence."
+    },
+    {
+      "id": "vf-4",
+      "scene": "verify",
+      "text": "Every repair gets one of three outcomes: visually verified, unresolved, or human review required."
+    },
+    {
+      "id": "vf-5",
+      "scene": "verify",
+      "text": "In Project Riverside, two of three repairs are visually verified. The exposed wiring is still unresolved, so it stays open."
+    },
+    {
+      "id": "vf-6",
+      "scene": "verify",
+      "text": "Open any result to compare the before and after, side by side or with a slider."
+    },
+    {
+      "id": "vf-7",
+      "scene": "verify",
+      "text": "And a safety-critical repair, like this fire-rated wall, always goes to a person, even when the images look fixed."
+    },
+    {
+      "id": "vf-8",
+      "scene": "verify",
+      "text": "PhantomInspect supports human review. It never certifies safety or code compliance."
+    },
+    { "id": "rp-1", "scene": "report", "text": "Finally, one click turns the project record into a PDF report." },
+    {
+      "id": "rp-2",
+      "scene": "report",
+      "text": "It's built from the record itself: every defect with its evidence, the assigned repair, and each verification with before and after images."
+    },
+    {
+      "id": "rp-3",
+      "scene": "report",
+      "text": "Sample and simulated results are labeled, and every page says it's a visual record, not a certification."
+    },
+    { "id": "rp-4", "scene": "report", "text": "Behind it, a hash-chained journal records every change." },
+    {
+      "id": "out-1",
+      "scene": "outro",
+      "text": "Every defect documented. Every repair accountable. Every result backed by evidence."
+    },
+    { "id": "out-2", "scene": "outro", "text": "PhantomInspect." }
+  ]
+}
