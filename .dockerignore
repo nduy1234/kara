@@ -1,0 +1,21 @@
+# Keep the build context small, and never copy local data or secrets into the image.
+.git
+.github
+.kiro
+.next
+.data
+.test-dist
+node_modules
+coverage
+docs
+qa
+screenshots
+test-results
+playwright-report
+tests
+*.md
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore

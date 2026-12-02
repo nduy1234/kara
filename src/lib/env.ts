@@ -31,6 +31,8 @@ export const env = {
   openaiBaseUrl: safeBaseUrl(process.env.OPENAI_BASE_URL),
   openaiModel: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
   aiTimeoutMs: timeoutMs(process.env.AI_TIMEOUT_SEC),
+  /** HOSTED_DEMO=true marks a public instance whose data resets when the server restarts. */
+  hostedDemo: process.env.HOSTED_DEMO?.trim().toLowerCase() === "true",
   // turbopackIgnore stops the bundler from tracing the whole project for this runtime path.
   dataDir: path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.DATA_DIR?.trim() || ".data"),
 };

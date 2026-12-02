@@ -14,6 +14,7 @@ Full design: #[[file:.kiro/specs/architecture-and-data/design.md]]
 - Fonts: self-hosted latin subsets in `src/app/fonts/` via `next/font/local` (SIL OFL licenses alongside), so `next build` needs no network.
 - Reports: `pdf-lib` (pure JS, standard fonts). Sample SVGs need JPEG twins in `public/samples` (`node scripts/rasterize-samples.mjs`).
 - Node 20.9+ (CI uses 22). Package manager: npm with committed `package-lock.json`.
+- Deployment: `Dockerfile` (Next.js standalone server, data in `/data`) and `render.yaml` (Render free plan). Run a single instance only: the JSON store and job registry are per process. CI tests the image with 512 MB and 0.1 CPU; keep it passing when adding dependencies or memory-heavy work.
 - Quality tools: Prettier, ESLint 9 with `eslint-config-next` (core-web-vitals + TypeScript, `eslint.config.mjs`), `tsc` strict, `node:test`, Playwright Test with `@axe-core/playwright`. Keep `npm run lint` at zero problems; fix the code instead of disabling a rule, and explain any rule that is turned off in the config.
 - Do not add a dependency when a few lines of code will do. Ask before adding a database, ORM, auth library, UI kit, or state library.
 
