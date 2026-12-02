@@ -6,6 +6,7 @@ import { NoFootage } from "@/components/inspections/no-footage";
 import type { FrameRef } from "@/lib/domain/types";
 import { evidencePath, isSampleImage } from "@/lib/media";
 import { cn, formatTimestamp } from "@/lib/utils";
+import { onTabListKeyDown } from "@/lib/a11y";
 
 /**
  * Evidence image (the analyzed frame), the source video starting at that moment, and the
@@ -49,12 +50,13 @@ export function DefectEvidence({
 
   return (
     <div>
-      <div role="tablist" aria-label="Evidence view" className="mb-3 flex gap-1.5">
+      <div role="tablist" onKeyDown={onTabListKeyDown} aria-label="Evidence view" className="mb-3 flex gap-1.5">
         {evidenceImage && (
           <button
             type="button"
             role="tab"
             aria-selected={view === "image"}
+            tabIndex={view === "image" ? 0 : -1}
             onClick={() => setView("image")}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium transition-colors",
@@ -69,6 +71,7 @@ export function DefectEvidence({
             type="button"
             role="tab"
             aria-selected={view === "video"}
+            tabIndex={view === "video" ? 0 : -1}
             onClick={() => setView("video")}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium transition-colors",
@@ -83,6 +86,8 @@ export function DefectEvidence({
       <div className="relative overflow-hidden rounded-xl border border-line bg-black">
         {view === "image" && shown ? (
           <img
+            loading="lazy"
+            decoding="async"
             src={evidencePath(shown)}
             alt={`Evidence for ${title} at ${formatTimestamp(shownFrame?.timestampSec ?? timestampSec)}`}
             className="aspect-video w-full object-contain"
@@ -123,7 +128,13 @@ export function DefectEvidence({
                     shown === f.fileName ? "ring-2 ring-volt-400" : "ring-line hover:ring-line-strong",
                   )}
                 >
-                  <img src={evidencePath(f.fileName)} alt="" className="size-full object-cover" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={evidencePath(f.fileName)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
                   <span className="absolute right-1 bottom-1 rounded bg-ink-950/85 px-1 font-mono text-[10px] text-white">
                     {formatTimestamp(f.timestampSec)}
                   </span>

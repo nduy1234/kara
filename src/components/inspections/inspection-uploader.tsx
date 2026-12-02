@@ -314,6 +314,8 @@ export function InspectionUploader({
                 className="relative aspect-video overflow-hidden rounded-md bg-ink-800 ring-1 ring-line"
               >
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={f.url}
                   alt={`Frame at ${formatTimestamp(f.timestampSec)}`}
                   className="size-full object-cover"

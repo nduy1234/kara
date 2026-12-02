@@ -24,7 +24,7 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
             {section.title}
           </p>
           <ul className="space-y-0.5">
-            {section.items.map(({ href, label, icon: Icon, count }) => {
+            {section.items.map(({ href, label, icon: Icon, count, step }) => {
               const active = isActive(pathname, href);
               const n = count ? counts[count] : 0;
               return (
@@ -50,7 +50,14 @@ function NavLinks({ pathname, counts }: { pathname: string; counts: Counts }) {
                       )}
                       aria-hidden
                     />
-                    <span className="flex-1">{label}</span>
+                    <span className="flex-1">
+                      {step && (
+                        <span className="mr-1.5 font-mono text-[10px] text-slate-500" aria-hidden>
+                          {step}
+                        </span>
+                      )}
+                      {label}
+                    </span>
                     {n > 0 && (
                       <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-slate-200 tabular-nums">
                         {n}

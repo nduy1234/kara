@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CircleCheck, ClipboardList, Clock, PlayCircle, Plus, ScanSearch, Sparkles } from "lucide-react";
+import { ArrowUpRight, CircleCheck, ClipboardList, Clock, PlayCircle, Plus, TriangleAlert } from "lucide-react";
 import { ActivityFeed } from "@/components/audit/activity";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { InspectionStatusBadge, STATUS_COLOR } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardLink } from "@/components/ui/card";
 import { DonutChart, MiniBar, ProgressRing, SegmentBar, TrendChart } from "@/components/ui/charts";
 import { EmptyState } from "@/components/ui/empty-state";
+import { WorkflowPipeline } from "@/components/dashboard/workflow-pipeline";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { dashboardMessage } from "@/lib/phantom";
@@ -31,20 +32,28 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={today}
         title="Quality command center"
-        description="Open risk, repair progress, and contractor workload across every inspected project."
+        description="From construction video to verified repairs: what needs you now, and where every defect stands."
         actions={
           <>
             <ButtonLink href="/demo" variant="secondary">
               <PlayCircle className="size-4" aria-hidden /> Guided demo
-            </ButtonLink>
-            <ButtonLink href="/coordinator" variant="secondary">
-              <Sparkles className="size-4" aria-hidden /> Coordinator
             </ButtonLink>
             <ButtonLink href="/inspections">
               <Plus className="size-4" aria-hidden /> New inspection
             </ButtonLink>
           </>
         }
+      />
+
+      <WorkflowPipeline
+        c={{
+          inspections: d.totals.inspections,
+          toReview: d.byStatus.detected + d.byStatus.awaiting_review + d.byStatus.requires_human_review,
+          open: d.totals.openDefects,
+          inRepair: d.byStatus.assigned + d.byStatus.in_progress + d.byStatus.unresolved,
+          toVerify: d.totals.awaitingVerification,
+          verified: d.totals.verified,
+        }}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -60,7 +69,8 @@ export default async function DashboardPage() {
                 defects verified.
               </p>
               <p className="mt-2 text-xs text-slate-400">
-                AI pass rate {d.passRate === null ? "—" : percent(d.passRate)} over {d.verificationCount} check
+                Verification pass rate {d.passRate === null ? "—" : percent(d.passRate)} over {d.verificationCount}{" "}
+                check
                 {d.verificationCount === 1 ? "" : "s"}
               </p>
             </div>
@@ -70,33 +80,28 @@ export default async function DashboardPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="Inspections"
-          value={d.totals.inspections}
-          icon={ScanSearch}
-          hint={`${d.projects.length} active projects`}
-          href="/inspections"
+          label="Critical open"
+          value={d.totals.criticalOpen}
+          icon={TriangleAlert}
+          accent={d.totals.criticalOpen ? "rose" : "emerald"}
+          hint={d.topCritical ? `First: ${d.topCritical.title}` : "No critical defects open"}
+          href="/punch-list?severity=critical"
         />
         <StatCard
-          label="Outstanding defects"
-          value={d.totals.openDefects}
-          icon={ClipboardList}
-          accent={d.totals.criticalOpen ? "rose" : "amber"}
-          hint={`${d.totals.unassigned} awaiting review · ${d.totals.needsReview} need a decision · ${d.totals.overdue} overdue`}
-          href="/punch-list"
-        />
-        <StatCard
-          label="Awaiting verification"
-          value={d.totals.awaitingVerification}
+          label="Overdue repairs"
+          value={d.totals.overdue}
           icon={Clock}
+          accent={d.totals.overdue ? "amber" : "emerald"}
+          hint={d.totals.overdue ? "Past their due date with a contractor" : "Every repair is on schedule"}
+          href="/coordinator"
+        />
+        <StatCard
+          label="Need your decision"
+          value={d.totals.needsReview}
+          icon={ClipboardList}
           accent="violet"
-          hint={
-            d.totals.awaitingVerification
-              ? "Repair detected. Verification required."
-              : d.totals.unresolved
-                ? `${d.totals.unresolved} unresolved after verification`
-                : "Queue is clear"
-          }
-          href="/verification"
+          hint={d.totals.needsReview ? "Low confidence or safety-critical: a person decides" : "Nothing waiting on you"}
+          href="/punch-list?status=requires_human_review"
         />
         <StatCard
           label="Verified repairs"

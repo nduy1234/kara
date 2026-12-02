@@ -213,7 +213,7 @@ for (const [name, path] of shots) {
 
 // Phantom dock open, and keyboard: Escape closes it.
 await desktop.goto(`${BASE}/`, { waitUntil: "networkidle" });
-await desktop.getByRole("button", { name: "Ask Phantom" }).click();
+await desktop.getByRole("button", { name: /^Ask Phantom/ }).click();
 await desktop.getByRole("dialog", { name: "Phantom assistant" }).waitFor();
 await desktop.waitForTimeout(800);
 await desktop.screenshot({ path: `${OUT}/12-phantom-dock.png` });

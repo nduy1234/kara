@@ -20,7 +20,7 @@ function SampleImage({ src, alt, label }: { src: string; alt: string; label: str
   return (
     <figure className="overflow-hidden rounded-lg border border-line bg-ink-900">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/${src}`} alt={alt} className="aspect-video w-full object-cover" />
+      <img loading="lazy" decoding="async" src={`/${src}`} alt={alt} className="aspect-video w-full object-cover" />
       <figcaption className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs text-slate-300">
         <span className="truncate">{label}</span>
         <span className="shrink-0 rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">

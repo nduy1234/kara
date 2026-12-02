@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Lightbulb, X } from "lucide-react";
 import { api } from "@/lib/api-client";
+import type { CoordinatorPlan } from "@/lib/domain/coordinator";
 import { dashboardMessage, routeGuide, type PhantomMessage } from "@/lib/phantom";
 import { cn } from "@/lib/utils";
 import { Ghost } from "./ghost";
@@ -21,10 +22,15 @@ interface DashboardSummary {
   topCritical: { id: string; title: string; location: string } | null;
 }
 
-/** Floating Phantom assistant: page tips plus a live status summary and next steps. */
+/**
+ * Floating Phantom assistant. It names the single most urgent thing to do next (the top of the
+ * repair coordinator's queue), shows how many items need the inspector on its button, and gives
+ * page tips. It never acts on its own: every suggestion is a link the inspector follows.
+ */
 export function PhantomDock() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState<CoordinatorPlan | null>(null);
   const [status, setStatus] = useState<PhantomMessage | null>(null);
   const [loadError, setLoadError] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -53,6 +59,22 @@ export function PhantomDock() {
   }, [open, pathname, close]);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // Refresh the plan on every page so the badge reflects what just changed.
+  useEffect(() => {
+    let cancelled = false;
+    api<CoordinatorPlan>("/api/coordinator")
+      .then((p) => !cancelled && setPlan(p))
+      .catch(() => !cancelled && setPlan(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, open]);
+
+  const next = plan?.queue.find((q) => q.action.kind !== "wait" && q.action.kind !== "none") ?? null;
+  const needYou = plan
+    ? plan.counts.awaitingApproval + plan.counts.needsDecision + plan.counts.toVerify + plan.counts.overdue
+    : 0;
 
   return (
     <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-3 sm:right-6 sm:bottom-6">
@@ -84,6 +106,21 @@ export function PhantomDock() {
             </button>
           </div>
           <div className="space-y-4 p-4">
+            {next && (
+              <div className="rounded-xl border border-volt-400/40 bg-volt-500/10 p-3">
+                <p className="text-[11px] font-semibold tracking-wide text-volt-300 uppercase">My next move for you</p>
+                <p className="mt-1 text-sm font-semibold text-white">{next.action.label}</p>
+                <p className="text-xs text-slate-300">
+                  {next.title} · {next.action.reason}
+                </p>
+                <Link
+                  href={next.action.href}
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-volt-200 hover:text-white"
+                >
+                  Go there <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+            )}
             <div>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
                 <Lightbulb className="size-3.5 text-amber-300" aria-hidden />
@@ -125,7 +162,7 @@ export function PhantomDock() {
         onClick={() => (open ? close() : setOpen(true))}
         aria-expanded={open}
         aria-controls="phantom-panel"
-        aria-label={open ? "Close Phantom" : "Ask Phantom"}
+        aria-label={open ? "Close Phantom" : `Ask Phantom${needYou ? `, ${needYou} items need you` : ""}`}
         className={cn(
           "group flex items-center gap-2 rounded-full border border-volt-400/40 bg-ink-850/95 p-1.5 sm:pr-4 text-sm font-medium text-white shadow-[0_10px_40px_-10px_rgb(22_143_255/0.8)] backdrop-blur transition-colors hover:border-volt-300",
           open && "border-volt-300",
@@ -133,6 +170,14 @@ export function PhantomDock() {
       >
         <Ghost className="size-8" animate={!open} />
         <span className="hidden sm:inline">{open ? "Close" : "Ask Phantom"}</span>
+        {!open && needYou > 0 && (
+          <span
+            className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-ink-950 tabular-nums"
+            aria-hidden
+          >
+            {needYou}
+          </span>
+        )}
       </button>
     </div>
   );
