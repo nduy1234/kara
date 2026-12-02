@@ -91,7 +91,7 @@ async function runVerification(
     frames = [{ fileName, timestampSec: 0 }];
   } else {
     const duration = evidence.kind === "video" ? evidence.durationSec : null;
-    if (evidence.kind === "video") checkVideo(evidence.file, settings.maxUploadMb); // before any file is written
+    if (evidence.kind === "video") await checkVideo(evidence.file, settings.maxUploadMb); // before any file is written
     frames = await saveFrames(evidence.frames, FRAME_LIMITS.verification, duration);
     if (evidence.kind === "video") video = await saveVideo(evidence.file, settings.maxUploadMb, duration);
   }

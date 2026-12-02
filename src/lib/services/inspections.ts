@@ -62,7 +62,7 @@ export async function createInspection(input: {
   if (!projects.some((p) => p.id === input.projectId)) throw new HttpError(400, "Unknown project.");
 
   const durationSec = input.durationSec ?? null;
-  checkVideo(input.file, settings.maxUploadMb); // before any file is written
+  await checkVideo(input.file, settings.maxUploadMb); // before any file is written
   const frames = await saveFrames(input.frames, FRAME_LIMITS.inspection, durationSec);
   const video = await saveVideo(input.file, settings.maxUploadMb, durationSec);
 
@@ -113,6 +113,7 @@ async function runAnalysis(id: string): Promise<Inspection> {
   const { inspection, settings } = await mutateDb((db) => {
     const found = db.inspections.find((i) => i.id === id);
     if (!found) throw new HttpError(404, "Inspection not found.");
+    if (found.isSample) throw new HttpError(409, "Sample inspections use illustrations and cannot be analyzed.");
     if (!found.video) throw new HttpError(400, "This inspection has no video to analyze.");
     if (found.frames.length === 0)
       throw new HttpError(400, "This inspection has no extracted frames. Upload the video again.");

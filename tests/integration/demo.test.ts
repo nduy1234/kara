@@ -115,6 +115,26 @@ describe("Project Riverside guided demo [demo-experience]", () => {
     assert.notEqual(second.inspection!.id, first.inspection!.id);
     const record = await app.projects.getProjectRecord(demo.DEMO_PROJECT_ID);
     assert.equal(record!.inspections.length, 1, "the project record shows only the current run");
+    const dashboard = await (await import("@/lib/services/dashboard")).getDashboard();
+    assert.equal(
+      dashboard.projects.find((p) => p.id === demo.DEMO_PROJECT_ID)!.inspections,
+      1,
+      "archived runs are not counted",
+    );
+    assert.ok(!dashboard.recentInspections.some((i) => i.id === first.inspection!.id));
+  });
+
+  test("a sample walkthrough cannot be sent for analysis", async () => {
+    const s = await demo.nextDemoStep();
+    await assert.rejects(
+      app.inspections.analyzeInspection(s.inspection!.id),
+      (e: { status?: number; message: string }) => {
+        assert.equal(e.status, 409);
+        assert.match(e.message, /Sample inspections/);
+        return true;
+      },
+    );
+    assert.equal((await app.store.readDb()).inspections.find((i) => i.id === s.inspection!.id)!.status, "uploaded");
   });
 
   test("the API route drives the demo and rejects unknown actions", async () => {

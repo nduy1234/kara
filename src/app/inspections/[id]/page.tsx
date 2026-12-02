@@ -147,7 +147,20 @@ export default async function InspectionDetailPage({ params }: { params: Promise
           </CardBody>
         </Card>
       )}
-      {(inspection.status === "uploaded" || inspection.status === "failed") && (
+      {inspection.isSample && inspection.status !== "completed" && (
+        <Card className="mt-6">
+          <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-300">
+              This is a sample walkthrough made of illustrations, not a video, so it cannot be analyzed. Its findings
+              come from the guided demo.
+            </p>
+            <ButtonLink href="/demo" variant="secondary">
+              Continue the guided demo
+            </ButtonLink>
+          </CardBody>
+        </Card>
+      )}
+      {!inspection.isSample && (inspection.status === "uploaded" || inspection.status === "failed") && (
         <Card className="mt-6">
           <CardBody className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-300">
