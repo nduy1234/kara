@@ -62,8 +62,8 @@ test("every page renders with a heading, no console errors, and no sideways scro
 test.describe("not found", () => {
   // The browser logs the 404 document response itself as a console error.
   test.use({ allowedConsoleErrors: [/status of 404/] });
-  test("no broken internal links on any page", async ({ page, api, request, isMobile }) => {
-    test.skip(Boolean(isMobile), "same links at every width");
+  test("no broken internal links on any page", async ({ page, api, request }) => {
+    test.skip(test.info().project.name !== "desktop", "same links at every width");
     const hrefs = new Set<string>();
     for (const url of await pages(api)) {
       await page.goto(url, { waitUntil: "networkidle" });
@@ -79,8 +79,8 @@ test.describe("not found", () => {
     expect(broken).toEqual([]);
   });
 
-  test("tab lists work with the arrow keys [ux-accessibility-responsive]", async ({ page, api, isMobile }) => {
-    test.skip(Boolean(isMobile), "keyboard");
+  test("tab lists work with the arrow keys [ux-accessibility-responsive]", async ({ page, api }) => {
+    test.skip(test.info().project.name !== "desktop", "keyboard");
     const [inspection] = await api.get<Array<{ id: string }>>("/api/inspections");
     await page.goto(`/inspections/${inspection!.id}`, { waitUntil: "networkidle" });
     const tabs = page.getByRole("tablist", { name: "Filter findings" }).getByRole("tab");
@@ -111,12 +111,14 @@ test("pages, API responses, and media carry the security headers [security-priva
     expect(h["referrer-policy"], url).toBe("strict-origin-when-cross-origin");
     expect(h["permissions-policy"], url).toContain("camera=()");
     expect(h["x-powered-by"], url).toBeUndefined();
+    expect(h["content-security-policy"], url).toContain("default-src 'self'");
+    expect(h["content-security-policy"], url).toContain("frame-ancestors 'none'");
   }
 });
 
 test.describe("keyboard access", () => {
-  test("the skip link and main navigation work from the keyboard", async ({ page, isMobile }) => {
-    test.skip(Boolean(isMobile), "desktop navigation");
+  test("the skip link and main navigation work from the keyboard", async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "desktop navigation");
     await page.goto("/");
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: /skip to/i });
