@@ -169,3 +169,6 @@ playwright-report/
 
 # QA browser output (Playwright MCP --output-dir)
 qa/artifacts/
+
+# Demo video build output (demo-video/README.md)
+demo-video/out/

@@ -1,0 +1,9 @@
+# Editing and QA (install torch first from https://download.pytorch.org/whl/cpu; UTMOS needs it)
+numpy>=1.26
+scipy>=1.11
+pillow>=10
+soundfile>=0.12
+pyloudnorm>=0.1.1
+fonttools>=4.50
+brotli>=1.1
+faster-whisper==1.2.1

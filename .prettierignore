@@ -13,3 +13,7 @@ qa/artifacts
 
 # Markdown (specs, steering, docs) is hand-formatted; EARS criteria and tables stay as written.
 *.md
+
+# Demo video build output and published files
+demo-video/out
+demo-video/deliverables
