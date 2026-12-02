@@ -350,7 +350,7 @@ async function settle(page, extra = 250) {
 
 let screencast;
 /** Fade to a chapter card, change page off-camera (the load is cut), then fade back in. */
-async function chapter(page, { eyebrow = "", title = "", go, hold = 800, showCursor = true }) {
+async function chapter(page, { eyebrow = "", title = "", go, hold = 650, showCursor = true }) {
   cursorOn(false);
   await veil(page, { on: true, ms: 420, title, eyebrow });
   await sleep(title ? 560 : 440);
@@ -491,20 +491,20 @@ async function sceneUpload(page) {
   });
   mark("scene", { id: "upload" });
   let c = await cue("up-1", { gap: 0 });
-  await type(page, page.locator("#title"), UPLOAD_TITLE, 24);
-  await hover(page, page.locator("#projectId"), { ms: 380 });
-  await page.locator("#projectId").selectOption({ label: "Harbor View Residences" });
-  await type(page, page.locator("#location"), "Level 2, east corridor", 24);
-  await untilCueEnd();
-
-  c = await cue("up-2");
   const chooser = page.waitForEvent("filechooser");
   await click(page, page.locator('label[for="video"]'), { fy: 0.45 });
   await (await chooser).setFiles(UPLOAD_CLIP);
   await page.getByLabel("Video preview").waitFor();
+  await untilCueEnd();
+
+  c = await cue("up-2");
   const progress = page.getByText(/Extracting frames|representative frames ready/).first();
   await progress.waitFor({ timeout: 30000 }).catch(() => {});
-  await spot(progress, 2400, 6);
+  await spot(progress, 2200, 6);
+  await type(page, page.locator("#title"), UPLOAD_TITLE, 22);
+  await hover(page, page.locator("#projectId"), { ms: 360 });
+  await page.locator("#projectId").selectOption({ label: "Harbor View Residences" });
+  await type(page, page.locator("#location"), "Interior, demolition stage", 22);
   const ready = page.getByText(/representative frames ready for analysis/);
   await untilCueEnd();
   if (!(await exists(ready))) {
@@ -635,7 +635,9 @@ async function sceneVerify(page, fireId) {
   await page.waitForURL(/\/verification\?defect=/);
   await page.getByRole("heading", { level: 1, name: "Before and after" }).waitFor();
   const sliderTab = page.getByRole("tab", { name: "Slider" });
-  await click(page, sliderTab, { ms: 600 });
+  await hover(page, sliderTab, { ms: 600 });
+  await sleepUntil(c.at("slider") - 0.45);
+  await click(page, sliderTab, { ms: 200 });
   const slider = page.getByRole("slider", { name: "Wipe between original and follow-up" });
   await slider.waitFor();
   await reveal(page, slider, { block: 0.62, ms: 600 });
@@ -644,9 +646,9 @@ async function sceneVerify(page, fireId) {
   const yS = sb.y + sb.height / 2;
   await moveTo(page, sb.x + (sb.width * val) / 100, yS, 420);
   await page.mouse.down();
-  await dragTo(page, sb.x + sb.width * 0.1, yS, 650);
-  await dragTo(page, sb.x + sb.width * 0.9, yS, 900);
-  await dragTo(page, sb.x + sb.width * 0.5, yS, 450);
+  await dragTo(page, sb.x + sb.width * 0.12, yS, 520);
+  await dragTo(page, sb.x + sb.width * 0.88, yS, 760);
+  await dragTo(page, sb.x + sb.width * 0.5, yS, 380);
   await page.mouse.up();
   mark("still", { name: "slider" });
   await untilCueEnd();

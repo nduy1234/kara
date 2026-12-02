@@ -29,6 +29,7 @@ import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
 from PIL import Image, ImageDraw, ImageFilter
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import fftconvolve, lfilter, resample_poly
 
 HERE = Path(__file__).resolve().parent
@@ -205,10 +206,39 @@ for m in cue_marks:
     voice[s : s + len(a)] += a[: max(0, len(voice) - s)]
     placed.append({"id": m["id"], "start": round(v, 3), "end": round(v + len(a) / SR, 3), "text": c["text"]})
 voice = voice[:n_samples]
+
+
+def limiter(x, ceiling_db=-1.5, look_ms=3.0, release_ms=90.0):
+    """Peak limiter: gain is lowered a few ms before each peak and recovers smoothly."""
+    ceiling = 10 ** (ceiling_db / 20)
+    need = np.minimum(1.0, ceiling / np.maximum(np.abs(x), 1e-9))
+    look = int(SR * look_ms / 1000)
+    need = minimum_filter1d(need, size=2 * look + 1)
+    rel = math.exp(-1.0 / (SR * release_ms / 1000))
+    out = np.empty(len(need), np.float32)
+    cur = 1.0
+    for i, v in enumerate(need.tolist()):
+        cur = v if v < cur else v + (cur - v) * rel
+        out[i] = cur
+    out = np.minimum(out, uniform_filter1d(out, size=look))
+    return np.clip(x * out, -ceiling, ceiling)
+
+
 meter = pyln.Meter(SR)
 gain_db = -16.0 - meter.integrated_loudness(voice.astype(np.float64))
 voice *= 10 ** (gain_db / 20)
-log(f"narration: {len(placed)} lines, gain {gain_db:+.1f} dB to -16 LUFS, peak {20 * np.log10(np.abs(voice).max() + 1e-9):.1f} dBFS")
+raw_peak = 20 * np.log10(np.abs(voice).max() + 1e-9)
+for _ in range(3):  # limiting lowers loudness slightly; re-aim at -16 LUFS
+    voice = limiter(voice)
+    trim_db = -16.0 - meter.integrated_loudness(voice.astype(np.float64))
+    if abs(trim_db) < 0.2:
+        break
+    voice *= 10 ** (trim_db / 20)
+voice = limiter(voice)
+log(
+    f"narration: {len(placed)} lines, gain {gain_db:+.1f} dB to -16 LUFS, peak {raw_peak:.1f} dBFS before limiting, "
+    f"{20 * np.log10(np.abs(voice).max() + 1e-9):.1f} dBFS after, {meter.integrated_loudness(voice.astype(np.float64)):.1f} LUFS"
+)
 sf.write(OUT / f"{NAME}-narration.wav", voice, SR, subtype="PCM_24")
 
 # ------------------------------------------------------------------ 4. music bed (generated here)
@@ -276,11 +306,11 @@ def make_music(seconds):
     ir /= np.abs(ir).sum(axis=1, keepdims=True) / 6
     wet = np.stack([fftconvolve(out[c], ir[c])[:n] for c in range(2)]).astype(np.float32)
     mix = 0.62 * out + 0.38 * wet
-    return mix[:, : int(seconds * SR)]
+    return mix
 
 
 if MUSIC:
-    music = make_music(total)
+    music = make_music(total)[:, :n_samples]
     music_lufs = meter.integrated_loudness(music.T.astype(np.float64))
     music *= 10 ** ((-27.0 - music_lufs) / 20)
     # duck 7 dB under the voice (fast attack, slow release)
@@ -297,7 +327,8 @@ if MUSIC:
     fi, fo = int(1.5 * SR), int(3.0 * SR)
     fade[:fi] = np.linspace(0, 1, fi)
     fade[-fo:] = np.linspace(1, 0, fo)
-    music = music[:, :n_samples] * gain[:n_samples] * fade
+    music = np.pad(music, ((0, 0), (0, max(0, n_samples - music.shape[1]))))[:, :n_samples]
+    music = music * gain[:n_samples] * fade
     log(f"music: generated pad at -27 LUFS before ducking, -7 dB under the voice")
 else:
     music = np.zeros((2, n_samples), np.float32)

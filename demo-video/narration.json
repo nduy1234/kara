@@ -86,7 +86,11 @@
       "scene": "verify",
       "text": "In Project Riverside, two of three repairs are visually verified. The exposed wiring is still unresolved, so it stays open."
     },
-    { "id": "vf-6", "scene": "verify", "text": "Open any result to compare the before and after." },
+    {
+      "id": "vf-6",
+      "scene": "verify",
+      "text": "Open any result to compare the before and after, side by side or with a slider."
+    },
     {
       "id": "vf-7",
       "scene": "verify",

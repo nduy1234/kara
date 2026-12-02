@@ -156,7 +156,7 @@ jobs:
           cp demo-video/out/qa/qa-report.md dist/ 2>/dev/null || true
           cp demo-video/out/footage/credits.txt dist/CREDITS.txt 2>/dev/null || true
           cp -r demo-video/out/qa review/ 2>/dev/null || true
-          cp demo-video/out/final/timeline.json demo-video/out/record/marks.json demo-video/out/tts/tts.json review/ 2>/dev/null || true
+          cp demo-video/out/final/timeline.json demo-video/out/record/marks.json demo-video/out/record/frames.jsonl demo-video/out/tts/tts.json review/ 2>/dev/null || true
           cp demo-video/out/record/report.pdf demo-video/out/record/failure.png "$RUNNER_TEMP/server.log" review/ 2>/dev/null || true
           ls -la dist review
       - uses: actions/upload-artifact@v4
