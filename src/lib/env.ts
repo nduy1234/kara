@@ -1,5 +1,6 @@
 import "server-only";
 import path from "node:path";
+import { DEFAULT_GEMINI_MODEL } from "@/lib/ai/models";
 
 /** Accept https endpoints, or plain http only for local model servers. */
 function safeBaseUrl(raw: string | undefined): string {
@@ -25,7 +26,7 @@ function timeoutMs(raw: string | undefined): number {
 /** Server-only environment access. Never import this from client components. */
 export const env = {
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
-  geminiModel: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+  geminiModel: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
   openaiApiKey: process.env.OPENAI_API_KEY?.trim() || null,
   openaiBaseUrl: safeBaseUrl(process.env.OPENAI_BASE_URL),
   openaiModel: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",

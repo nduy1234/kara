@@ -5,6 +5,7 @@ import type { Defect, ProviderName, Settings } from "@/lib/domain/types";
 import type { FrameData } from "@/lib/files";
 import { HttpError } from "@/lib/http";
 import { DemoProvider } from "./demo";
+import { resolveGeminiModel } from "./models";
 import { GeminiProvider } from "./gemini";
 import { OpenAICompatibleProvider } from "./openai";
 
@@ -61,7 +62,11 @@ export function providerStatus(settings: Settings): ProviderStatus {
   const keys = { gemini: Boolean(env.geminiApiKey), openai: Boolean(env.openaiApiKey) };
   const openaiHost = new URL(env.openaiBaseUrl).host;
   const base = { keys, openaiHost };
-  const gemini = { ...base, active: "gemini" as const, model: settings.model, isRealAI: true };
+  const geminiModel = resolveGeminiModel(settings.model);
+  const gemini = { ...base, active: "gemini" as const, model: geminiModel.model, isRealAI: true };
+  const retiredNote = geminiModel.replaced
+    ? ` ${geminiModel.replaced} was retired by Google on 1 Dec 2026, so ${geminiModel.model} is used instead.`
+    : "";
   const openai = { ...base, active: "openai" as const, model: settings.openaiModel, isRealAI: true };
   const demo = { ...base, active: "demo" as const, model: "demo-v2", isRealAI: false, apiKeyConfigured: true };
 
@@ -70,7 +75,11 @@ export function providerStatus(settings: Settings): ProviderStatus {
       return { ...demo, reason: "Demo mode selected in Settings. Results are simulated and are not AI analysis." };
     case "gemini":
       return keys.gemini
-        ? { ...gemini, apiKeyConfigured: true, reason: "Gemini selected and GEMINI_API_KEY is configured." }
+        ? {
+            ...gemini,
+            apiKeyConfigured: true,
+            reason: `Gemini selected and GEMINI_API_KEY is configured.${retiredNote}`,
+          }
         : {
             ...gemini,
             apiKeyConfigured: false,
@@ -90,7 +99,7 @@ export function providerStatus(settings: Settings): ProviderStatus {
         return {
           ...gemini,
           apiKeyConfigured: true,
-          reason: "Auto: using Gemini because GEMINI_API_KEY is configured.",
+          reason: `Auto: using Gemini because GEMINI_API_KEY is configured.${retiredNote}`,
         };
       if (keys.openai)
         return {

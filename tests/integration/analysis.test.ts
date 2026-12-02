@@ -280,6 +280,28 @@ describe("AI provider failures [video-inspection-workflow 3.5]", () => {
     assert.equal(fake.requests.length, 2);
   });
 
+  test("a reasoning model that rejects temperature is retried without it [video-inspection-workflow 3.5]", async () => {
+    const i = await upload(1);
+    fake.reply(
+      {
+        status: 400,
+        json: {
+          error: {
+            message: "Unsupported parameter: 'temperature' is not supported with this model.",
+            param: "temperature",
+          },
+        },
+      },
+      FakeOpenAI.completion(analysis([{}])),
+    );
+    await app.inspections.analyzeInspection(i.id);
+    assert.equal(fake.requests.length, 2);
+    const [first, second] = fake.requests as Array<{ body: Record<string, unknown> }>;
+    assert.equal(first!.body.temperature, 0.2);
+    assert.equal("temperature" in second!.body, false);
+    assert.deepEqual(second!.body.response_format, { type: "json_object" });
+  });
+
   test("does not retry a client error such as a bad key", async () => {
     const i = await upload(1);
     fake.reply({ status: 401, json: { error: { message: "Incorrect API key" } } });

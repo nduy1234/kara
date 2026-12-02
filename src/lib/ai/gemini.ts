@@ -4,6 +4,7 @@ import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { FrameData } from "@/lib/files";
 import { inspectionPrompt } from "./inspection-prompt";
 import { parseModelJson, redactSecrets } from "./json";
+import { geminiTemperature } from "./models";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 import { validateAnalysis, validateVerification } from "./validate";
 import { verificationPrompt } from "./verification-prompt";
@@ -54,7 +55,7 @@ export class GeminiProvider implements AIProvider {
       response = await this.client.models.generateContent({
         model: this.model,
         contents: [{ role: "user", parts }],
-        config: { responseMimeType: "application/json", temperature: 0.2 },
+        config: { responseMimeType: "application/json", temperature: geminiTemperature(this.model) },
       });
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
