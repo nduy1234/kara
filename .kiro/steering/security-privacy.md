@@ -30,7 +30,7 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 
 ## Files and media
 
-- Uploads: allow-listed types only (MP4, MOV, WebM), size checked against `maxUploadMb`, saved as `<uuid>.<ext>`. Never use client file names on disk.
+- Uploads: the leading bytes must match the claimed container (`hasVideoSignature`). Allow-listed types only (MP4, MOV, WebM), size checked against `maxUploadMb`, saved as `<uuid>.<ext>`. Never use client file names on disk.
 - Frames: JPEG only, signature `FF D8 FF` checked, max 1.5 MB each, 1–24 per inspection and 1–8 per verification, timestamps within the video. Field names are `frame:<milliseconds>`; never trust client file names.
 - Media route: serve only names matching `^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$` from the uploads folder; anything else is 404.
 - Never build a file path from unvalidated input.
@@ -39,7 +39,8 @@ Spec: #[[file:.kiro/specs/security-privacy-testing/requirements.md]]
 
 - Rely on React escaping. Do not use `dangerouslySetInnerHTML`.
 - CSV cells starting with `= + - @ \t \r` are prefixed with `'`.
-- Security headers live in `next.config.ts`. Do not remove them.
+- Security headers, including the Content-Security-Policy, live in `next.config.ts`. Do not remove them. A new external origin (CDN, analytics, font host) needs a CSP change and a reason; prefer self-hosting.
+- State-changing requests from other sites are refused by `route()` (`assertSameOrigin`). JSON bodies go through `jsonBody()` (415 for a non-JSON content type, 400 for malformed JSON).
 
 ## Privacy
 

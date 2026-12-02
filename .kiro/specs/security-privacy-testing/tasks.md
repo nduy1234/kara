@@ -24,13 +24,13 @@
 - [x] 8. README note on AI provider data-use terms
   - _Requirements: 5.4_
 
-- [ ] 9. Video magic-byte check (frames already check the JPEG signature)
+- [x] 9. Video magic-byte check (`hasVideoSignature` in `src/lib/files.ts`; `tests/unit/http.test.ts`, `tests/integration/upload.test.ts`)
   - _Requirements: 2.5_
 
-- [ ] 10. Content-Security-Policy header
+- [x] 10. Content-Security-Policy header (`next.config.ts`; checked in `tests/e2e/pages.spec.ts`, and every browser test fails on CSP violations)
   - _Requirements: 4.4_
 
-- [ ] 11. Inspection deletion with media cleanup
+- [x] 11. Decide inspection deletion: not supported, because the record is permanent (README Limitations)
   - _Requirements: 5.6_
 
 - [x] 12. Unit tests in CI
@@ -43,3 +43,6 @@
 
 - [x] 14. Same-origin check for writes, JSON body handling, model-name paths, provider error redaction (`src/lib/http.ts`, `tests/unit/http.test.ts`, `tests/integration/api-security.test.ts`)
   - _Requirements: 1.5, 2.4, 2.6, 2.7_
+
+- [x] 15. ESLint (`eslint.config.mjs`, `npm run lint`) and `npm audit --omit=dev` in CI
+  - _Requirements: 7.8_

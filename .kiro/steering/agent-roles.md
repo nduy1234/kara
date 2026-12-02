@@ -30,7 +30,9 @@ These files are used by several agents. Agents may read them but not edit them. 
 - `src/lib/ai/provider.ts`, `gemini.ts`, `openai.ts`, `validate.ts`, `json.ts`, `demo.ts`
 - `src/lib/services/{audit,journal,record,reports,projects,dashboard,settings}.ts`, `src/lib/reports/**`
 - `src/components/{ui,layout,phantom,journal,audit,settings}/**`, app shell pages, journal, report, media, project, dashboard, and settings routes
-- `src/lib/http.ts`, `src/lib/files.ts`, `src/lib/jobs.ts`, `src/lib/env.ts`
+- `src/lib/http.ts`, `src/lib/files.ts`, `src/lib/jobs.ts`, `src/lib/env.ts`, `src/lib/a11y.ts`, `src/lib/ai/models.ts`
+- The guided demo and dashboard: `src/lib/services/demo.ts`, `src/app/demo/**`, `src/app/api/demo/**`, `src/components/{demo,dashboard}/**`
+- `next.config.ts` (security headers and CSP), `eslint.config.mjs`, `playwright.config.ts` is QA-owned
 - `tests/unit/helpers.ts`, `tests/support/**`, `tests/hooks/**`, `scripts/hooks/**`, `scripts/check-*.mjs`, `scripts/run-tests.mjs`, `scripts/test-related.mjs`, `tsconfig.test.json`
 - `.kiro/**`, `package.json`, `package-lock.json`, `.github/**`, `README.md`, `docs/**`, `LICENSE`
 

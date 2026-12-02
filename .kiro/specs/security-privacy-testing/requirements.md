@@ -28,7 +28,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 2. IF validation fails THEN THE SYSTEM SHALL respond 400 with a message and a list of `{ path, message }` issues.
 3. THE SYSTEM SHALL validate all record IDs as UUIDs.
 4. THE SYSTEM SHALL restrict model settings to letters, digits, `.`, `-`, `_`, `:`, and `/` (max 80 chars), and SHALL reject names that are paths (`..` or `.` segments, a leading or trailing `/`, or `//`).
-5. WHEN an upload is accepted THE SYSTEM SHALL check the file's leading bytes match MP4/MOV (`ftyp`) or WebM (`1A 45 DF A3`) signatures. **(Phase 4)**
+5. WHEN an upload is accepted THE SYSTEM SHALL check that the file's leading bytes match the claimed container: an MP4/M4V/MOV box (`ftyp`, `moov`, `mdat`, `wide`, `free`, `skip`, `pnot`) at byte 4, or the WebM header `1A 45 DF A3`, and SHALL respond 400 and store nothing otherwise.
 6. IF a state-changing request comes from another site (`Sec-Fetch-Site` other than same-origin or none, or an `Origin` that does not match the host) THEN THE SYSTEM SHALL respond 403 and change nothing.
 7. THE SYSTEM SHALL respond 415 to a JSON endpoint called without a JSON content type, and 400 to a body that is not valid JSON.
 
@@ -52,7 +52,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 1. THE SYSTEM SHALL send `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, and a `Permissions-Policy` that disables camera, microphone, and geolocation.
 2. THE SYSTEM SHALL NOT send the `X-Powered-By` header.
 3. IF an unexpected error occurs THEN THE SYSTEM SHALL respond 500 with "Internal server error" and log only the error message server-side.
-4. THE SYSTEM SHALL send a Content-Security-Policy limiting scripts, styles, fonts, and media to `self`. **(Phase 4)**
+4. THE SYSTEM SHALL send a Content-Security-Policy that limits scripts, styles, fonts, media, and connections to `self` (plus `blob:` and `data:` images and `blob:` media for browser-extracted frames), forbids plugins and framing, and restricts `base-uri` and `form-action` to `self`.
 5. THE CSV exports (punch list and journal) SHALL neutralize spreadsheet formula injection.
 
 ### Requirement 5: Privacy
@@ -66,7 +66,7 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 3. WHEN Demo AI is active THE SYSTEM SHALL send no data to any external service.
 4. THE README SHALL tell operators to review Google's Gemini API data-use terms and use a paid tier for client footage.
 5. THE inspection prompt SHALL ask only about construction defects and SHALL NOT ask the model to identify people.
-6. WHEN an inspector deletes an inspection THE SYSTEM SHALL delete its videos, defects, and verifications and record a `inspection.deleted` audit event without the deleted content. **(Phase 4)**
+6. THE SYSTEM SHALL NOT delete inspections, videos, frames, defects, or verifications, because they form the permanent inspection record (see audit-journal-history 2.2); THE README SHALL state that removing client footage requires deleting `DATA_DIR` by hand.
 
 ### Requirement 6: Known gaps (documented, accepted for the hackathon)
 
@@ -90,3 +90,4 @@ PhantomInspect handles job-site video that can show people, addresses, and clien
 5. A pull request SHALL NOT be merged while CI is failing.
 6. CI SHALL also run integration tests (real services and store in a temporary `DATA_DIR`, with a local fake AI provider) with a coverage report, and browser end-to-end tests with Playwright against the production build that fail on any page error or unexpected console error.
 7. THE repository SHALL provide Kiro hooks that run the tests related to a change: on file save (IDE and CLI) and before the agent finishes a turn.
+8. CI SHALL run ESLint (Next.js core-web-vitals and TypeScript rules, including React Hooks and jsx-a11y rules) and a production dependency audit that fails on high or critical advisories.

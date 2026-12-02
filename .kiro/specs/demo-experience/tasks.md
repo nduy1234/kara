@@ -6,3 +6,5 @@
   - _Requirements: 3.1, 3.2_
 - [x] 3. Integration and browser tests, including reset and journal verification
   - _Requirements: 2.6, 2.7, 3.1, 3.3_
+- [x] 4. Sample walkthroughs cannot be analyzed; archived runs are excluded from the dashboard (`tests/integration/demo.test.ts`)
+  - _Requirements: 3.4, 3.5_

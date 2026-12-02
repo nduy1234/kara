@@ -32,5 +32,8 @@
   - CI screenshots every screen at 390, 820, and 1440 px and fails on horizontal page scroll
   - _Requirements: 2.1_
 
-- [ ] 9. axe-core scan of every route in CI
-  - _Requirements: 4.1, 4.2, 4.4_
+- [x] 9. axe-core scan of every route in CI (`tests/e2e/a11y.spec.ts`); brand fills darkened to 6.1:1, label-in-name fixes
+  - _Requirements: 4.1, 4.2, 4.4, 4.10_
+
+- [x] 10. Arrow-key tab lists (`src/lib/a11y.ts`) and a tablet viewport (820 px) in the page checks
+  - _Requirements: 4.11, 2.1_

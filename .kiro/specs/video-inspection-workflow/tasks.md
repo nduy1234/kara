@@ -62,3 +62,6 @@
 
 - [x] 17. Frame extraction: pure planning helpers with unit tests; clamp candidate times; fail cleanly on unreadable stored frames; browser tests with real WebM clips (`tests/unit/frames.test.ts`, `tests/e2e/upload.spec.ts`)
   - _Requirements: 6.1, 6.2, 6.4, 6.8, 6.9_
+
+- [x] 18. Current default Gemini model, retired-name mapping, and unsupported-parameter fallback (`src/lib/ai/models.ts`, `tests/integration/gemini.test.ts`, `analysis.test.ts`)
+  - _Requirements: 5.9, 5.10_
