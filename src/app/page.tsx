@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, CircleCheck, ClipboardList, Clock, Plus, ScanSearch, Sparkles } from "lucide-react";
+import { ArrowUpRight, CircleCheck, ClipboardList, Clock, PlayCircle, Plus, ScanSearch, Sparkles } from "lucide-react";
 import { ActivityFeed } from "@/components/audit/activity";
 import { PhantomCallout } from "@/components/phantom/phantom-callout";
 import { InspectionStatusBadge, STATUS_COLOR } from "@/components/ui/badge";
@@ -34,6 +34,9 @@ export default async function DashboardPage() {
         description="Open risk, repair progress, and contractor workload across every inspected project."
         actions={
           <>
+            <ButtonLink href="/demo" variant="secondary">
+              <PlayCircle className="size-4" aria-hidden /> Guided demo
+            </ButtonLink>
             <ButtonLink href="/coordinator" variant="secondary">
               <Sparkles className="size-4" aria-hidden /> Coordinator
             </ButtonLink>

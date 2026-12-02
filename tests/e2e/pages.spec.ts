@@ -22,6 +22,7 @@ async function pages(api: Api): Promise<string[]> {
     "/contractors",
     "/audit",
     "/settings",
+    "/demo",
   ];
 }
 

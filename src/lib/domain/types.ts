@@ -135,6 +135,8 @@ export interface Inspection {
   analyses: AnalysisRun[];
   /** Set when every repair task from this inspection is visually verified or dismissed. */
   closedAt: string | null;
+  /** Set when a Demo reset archived this sample inspection. Kept for the journal, hidden from lists. */
+  archivedAt?: string | null;
 }
 
 export interface AnalysisRun {

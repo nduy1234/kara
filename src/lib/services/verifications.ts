@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { assertProviderReady, providerActor, resolveProvider } from "@/lib/ai/provider";
+import { assertProviderReady, providerActor, resolveProvider, type AIProvider } from "@/lib/ai/provider";
 import { DEFECT_STATUS_LABEL, statusAfterOverride, VERIFIABLE_STATUSES } from "@/lib/domain/status";
 import type { VerificationResult } from "@/lib/domain/schemas";
 import {
@@ -32,7 +32,8 @@ import { afterStatusChange, frameMedia, shortHash } from "./record";
 export type FollowUpEvidence =
   | { kind: "video"; file: File; frames: FrameUpload[]; durationSec: number | null }
   | { kind: "images"; frames: FrameUpload[] }
-  | { kind: "sample" };
+  /** `fileName`: a sample illustration (Riverside demo); defaults to the category's "after" image. */
+  | { kind: "sample"; fileName?: string };
 
 const REAL_FRAME = /^[0-9a-f-]{36}\.jpg$/;
 
@@ -40,13 +41,17 @@ const REAL_FRAME = /^[0-9a-f-]{36}\.jpg$/;
  * Before/after repair verification [repair-verification 1–6]: retrieve the original evidence,
  * store the follow-up evidence, compare, decide one of three outcomes, update the task, and journal it.
  */
-export function verifyRepair(defectId: string, evidence: FollowUpEvidence): Promise<Verification> {
+export function verifyRepair(
+  defectId: string,
+  evidence: FollowUpEvidence,
+  scripted?: AIProvider,
+): Promise<Verification> {
   // One comparison per task at a time; a second upload would race the first and leave two
   // conflicting results for the same attempt [repair-verification 1.9].
   return runExclusive(
     `verify:${defectId}`,
     "A verification is already running for this task. Wait for its result.",
-    () => runVerification(defectId, evidence),
+    () => runVerification(defectId, evidence, scripted),
   );
 }
 
@@ -56,15 +61,21 @@ function assertVerifiable(status: DefectStatus, previousCount: number): void {
   }
 }
 
-async function runVerification(defectId: string, evidence: FollowUpEvidence): Promise<Verification> {
+/** `scripted` is only for the Riverside demo: a simulated provider (isRealAI false) with fixed results. */
+async function runVerification(
+  defectId: string,
+  evidence: FollowUpEvidence,
+  scripted?: AIProvider,
+): Promise<Verification> {
   const db = await readDb();
   const defect = db.defects.find((d) => d.id === defectId);
   if (!defect) throw new HttpError(404, "Repair task not found.");
   const previous = db.verifications.filter((v) => v.defectId === defectId);
   assertVerifiable(defect.status, previous.length);
   const settings = db.settings;
-  assertProviderReady(settings);
-  const provider = resolveProvider(settings);
+  if (scripted?.isRealAI) throw new Error("Scripted providers must be simulated.");
+  if (!scripted) assertProviderReady(settings);
+  const provider = scripted ?? resolveProvider(settings);
   const inspection = db.inspections.find((i) => i.id === defect.inspectionId);
 
   // Seeded sample evidence exists only for sample tasks, and only in Demo mode.
@@ -75,7 +86,9 @@ async function runVerification(defectId: string, evidence: FollowUpEvidence): Pr
   let frames: FrameRef[];
   let video: VideoRef | null = null;
   if (evidence.kind === "sample") {
-    frames = [{ fileName: AFTER_ILLUSTRATION[defect.category], timestampSec: 0 }];
+    const fileName = evidence.fileName ?? AFTER_ILLUSTRATION[defect.category];
+    if (!/^samples\/[a-z-]+\.svg$/.test(fileName)) throw new HttpError(400, "Unknown sample evidence.");
+    frames = [{ fileName, timestampSec: 0 }];
   } else {
     const duration = evidence.kind === "video" ? evidence.durationSec : null;
     if (evidence.kind === "video") checkVideo(evidence.file, settings.maxUploadMb); // before any file is written
@@ -263,7 +276,10 @@ export async function overrideVerification(
 
 export async function listRecentVerifications(limit = 10) {
   const db = await readDb();
-  return [...db.verifications]
+  // Verifications of tasks archived by a Demo reset stay in the journal but are not "recent".
+  const live = new Set(db.defects.filter((d) => !d.supersededAt).map((d) => d.id));
+  return db.verifications
+    .filter((v) => live.has(v.defectId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, limit)
     .map((v) => {
