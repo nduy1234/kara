@@ -11,7 +11,7 @@ Built for the Kiroween 2026 hackathon with [Kiro](https://kiro.dev). MIT license
 | | |
 |---|---|
 | **Public app URL** | **https://phantominspect.onrender.com**: Demo mode on Render's free plan, so no keys or account are needed. After 15 minutes without visitors it sleeps, and the next visit takes about a minute. Data resets to the sample project when it restarts. |
-| **Demo video** | Not uploaded yet. The link will be added here once it is published. |
+| **Demo video** | [PhantomInspect-demo.mp4](https://github.com/nduy1234/kara/releases/download/demo-video-v1/PhantomInspect-demo.mp4) (2:40, 1080p, narrated, 42 MB) from the [demo-video-v1 release](https://github.com/nduy1234/kara/releases/tag/demo-video-v1). It was recorded from the running app in Demo mode, so the AI results shown are simulated and labeled that way. How it is built: [demo-video/README.md](demo-video/README.md). |
 | **Try it without keys** | Open the guided demo at https://phantominspect.onrender.com/demo, or run it locally: `npm install && npm run build && npm start`, then open http://localhost:3000/demo |
 
 ## Product overview
