@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -19,37 +20,64 @@ UA = "PhantomInspectDemoVideo/1.0 (https://github.com/nduy1234/kara; demo video 
 API = "https://commons.wikimedia.org/w/api.php"
 OUT = Path(os.environ.get("OUT", "scout-footage"))
 OUT.mkdir(parents=True, exist_ok=True)
+TMP = OUT / "tmp"
+TMP.mkdir(exist_ok=True)
 
 QUERIES = [
-    "construction site interior",
-    "building under construction interior",
-    "drywall",
+    "home inspection",
+    "house inspection",
+    "building inspection",
+    "FEMA inspector",
+    "flood damaged home interior",
+    "water damage house",
+    "damaged ceiling",
+    "mold remediation",
+    "drywall repair",
     "drywall installation",
-    "renovation interior",
-    "construction walkthrough",
-    "house construction",
-    "construction inspection",
-    "apartment construction",
-    "unfinished building interior",
-    "construction work indoors",
-    "plastering wall",
-    "crack in wall",
-    "electrical wiring installation",
-    "timber framing house",
-    "USACE construction",
+    "construction site tour",
+    "construction site walk",
+    "unfinished interior",
+    "house under construction interior",
+    "building interior under construction",
+    "new construction house",
+    "apartment renovation",
+    "renovation work interior",
+    "Habitat for Humanity house build",
+    "electrician wiring house",
+    "plumbing installation",
+    "concrete floor pour",
     "construction progress",
-    "building renovation",
-    "interior finishing works",
-    "water damage ceiling",
+    "barracks construction",
+    "school construction",
+    "hospital construction",
+    "framing house construction",
+    "construction worker interior",
 ]
-LICENSE_OK = re.compile(r"^(cc0|cc[- ]zero|public domain|pd\b|pd-|cc[- ]by(-sa)?[- ]?\d)", re.I)
+LICENSE_OK = re.compile(r"^(cc0|cc[- ]zero|public domain|pd\b|pd-|cc[- ]by[- ]?\d)", re.I)  # no ShareAlike
+LICENSE_SA = re.compile(r"^cc[- ]by-sa", re.I)
+BAD = re.compile(
+    r"police|shoot|bodycam|deputy|suspect|sheriff|arrest|cuffs|war\b|shelling|missile|bomb|senat|protest|"
+    r"epstein|weaving|basket|funeral|church service|interview|speech|lecture|music video",
+    re.I,
+)
+
+
+def get(url, timeout=60, retries=4):
+    for k in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and k < retries - 1:
+                time.sleep(5 * (k + 1))
+                continue
+            raise
 
 
 def api(params):
     params = {**params, "format": "json", "formatversion": "2"}
-    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+    return json.loads(get(API + "?" + urllib.parse.urlencode(params)))
 
 
 def strip_html(s):
@@ -64,27 +92,32 @@ for rank_q, q in enumerate(QUERIES):
                 "action": "query",
                 "generator": "search",
                 "gsrnamespace": 6,
-                "gsrlimit": 40,
+                "gsrlimit": 30,
                 "gsrsearch": f"{q} filetype:video",
                 "prop": "videoinfo",
                 "viprop": "url|size|mime|extmetadata|derivatives",
-                "viextmetadatafilter": "LicenseShortName|Artist|ImageDescription|DateTimeOriginal|LicenseUrl|AttributionRequired",
+                "viextmetadatafilter": "LicenseShortName|Artist|ImageDescription|DateTimeOriginal|LicenseUrl|Credit",
             }
         )
     except Exception as e:  # keep scouting if one query fails
         print(f"query failed: {q}: {e}", file=sys.stderr)
         continue
+    time.sleep(0.5)
     for page in data.get("query", {}).get("pages", []):
         info = (page.get("videoinfo") or [None])[0]
         if not info:
             continue
         meta = info.get("extmetadata", {})
         lic = strip_html(meta.get("LicenseShortName", {}).get("value", ""))
+        desc = strip_html(meta.get("ImageDescription", {}).get("value", ""))
         dur = float(info.get("duration") or 0)
         w, h = int(info.get("width") or 0), int(info.get("height") or 0)
-        if not LICENSE_OK.search(lic) or not (8 <= dur <= 900) or w < 1280 or h < 700 or w < h:
-            continue
         title = page["title"]
+        sa = bool(LICENSE_SA.search(lic))
+        if not (LICENSE_OK.search(lic) or sa) or BAD.search(title + " " + desc[:200]):
+            continue
+        if not (8 <= dur <= 1200) or w < 1280 or h < 700 or w < h:
+            continue
         derivs = [d for d in info.get("derivatives", []) if "webm" in d.get("type", "")]
         small = sorted(derivs, key=lambda d: abs(int(d.get("height") or 0) - 360))
         c = found.setdefault(
@@ -99,9 +132,11 @@ for rank_q, q in enumerate(QUERIES):
                 "duration": round(dur, 1),
                 "bytes": info.get("size"),
                 "license": lic,
+                "share_alike": sa,
                 "license_url": meta.get("LicenseUrl", {}).get("value", ""),
                 "artist": strip_html(meta.get("Artist", {}).get("value", ""))[:200],
-                "description": strip_html(meta.get("ImageDescription", {}).get("value", ""))[:300],
+                "credit": strip_html(meta.get("Credit", {}).get("value", ""))[:200],
+                "description": desc[:400],
                 "date": strip_html(meta.get("DateTimeOriginal", {}).get("value", ""))[:40],
                 "preview": (small[0]["src"] if small else info.get("url")),
                 "derivatives": [
@@ -113,9 +148,10 @@ for rank_q, q in enumerate(QUERIES):
             },
         )
         c["queries"].append(q)
-        c["best_rank"] = min(c["best_rank"], rank_q * 100 + int(page.get("index", 99)))
+        c["best_rank"] = min(c["best_rank"], int(page.get("index", 99)))
 
-cands = sorted(found.values(), key=lambda c: (-len(c["queries"]), c["best_rank"]))[:48]
+# Prefer attribution-only licenses, then relevance.
+cands = sorted(found.values(), key=lambda c: (c["share_alike"], c["best_rank"], -len(c["queries"])))[:42]
 (OUT / "candidates.json").write_text(json.dumps(cands, indent=2))
 print(f"{len(found)} usable files, keeping {len(cands)}")
 
@@ -128,49 +164,56 @@ def esc(s):
 
 rows = []
 for i, c in enumerate(cands):
+    src = TMP / f"c{i:02d}.webm"
+    try:
+        src.write_bytes(get(c["preview"], timeout=180))
+    except Exception as e:
+        print(f"download failed #{i} {c['title']}: {e}", file=sys.stderr)
+        continue
+    time.sleep(1)
     tiles = []
     for k, frac in enumerate((0.12, 0.37, 0.62, 0.87)):
-        png = OUT / f"t{i:02d}-{k}.png"
-        t = max(0.5, c["duration"] * frac)
+        png = TMP / f"t{i:02d}-{k}.png"
+        t = max(0.3, c["duration"] * frac)
         r = subprocess.run(
             [
-                "ffmpeg", "-v", "error", "-y", "-user_agent", UA, "-ss", f"{t:.2f}", "-i", c["preview"],
-                "-frames:v", "1", "-vf", "scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2",
+                "ffmpeg", "-v", "error", "-y", "-ss", f"{t:.2f}", "-i", str(src), "-frames:v", "1",
+                "-vf", "scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2",
                 str(png),
             ],
             capture_output=True,
+            text=True,
             timeout=120,
         )
         if r.returncode == 0 and png.exists():
             tiles.append(png)
-    if len(tiles) < 2:
-        print(f"skip {c['title']}: no frames", file=sys.stderr)
+        elif k == 0:
+            print(f"frame failed #{i}: {r.stderr.strip()[:300]}", file=sys.stderr)
+    src.unlink(missing_ok=True)
+    if not tiles:
         continue
-    label = f"#{i:02d}  {c['duration']:.0f}s  {c['width']}x{c['height']}  {c['license']}  {c['title'][5:70]}"
-    row = OUT / f"row{i:02d}.png"
+    sa = " SA" if c["share_alike"] else ""
+    label = f"#{i:02d}  {c['duration']:.0f}s  {c['width']}x{c['height']}  {c['license']}{sa}  {c['title'][5:75]}"
+    row = TMP / f"row{i:02d}.png"
     inputs = sum([["-i", str(p)] for p in tiles], [])
     n = len(tiles)
     filt = (
         "".join(f"[{j}:v]" for j in range(n))
-        + f"hstack=inputs={n},pad=1280:212:0:32:color=0x111827,"
+        + (f"hstack=inputs={n}," if n > 1 else "null,")
+        + "pad=1280:212:0:32:color=0x111827,"
         + f"drawtext=fontfile={FONT}:text='{esc(label)}':x=8:y=8:fontsize=17:fontcolor=white"
     )
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, str(row)], check=False)
     if row.exists():
         rows.append(row)
-    for p in tiles:
-        p.unlink()
 
 for s in range(0, len(rows), 6):
     chunk = rows[s : s + 6]
     inputs = sum([["-i", str(p)] for p in chunk], [])
-    filt = "".join(f"[{j}:v]" for j in range(len(chunk))) + f"vstack=inputs={len(chunk)}"
-    if len(chunk) == 1:
-        filt = "[0:v]null"
+    filt = "".join(f"[{j}:v]" for j in range(len(chunk))) + f"vstack=inputs={len(chunk)}" if len(chunk) > 1 else "null"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, str(OUT / f"sheet-{s // 6:02d}.png")],
         check=False,
     )
-for p in rows:
-    p.unlink()
+subprocess.run(["rm", "-rf", str(TMP)])
 print("sheets:", sorted(p.name for p in OUT.glob("sheet-*.png")))

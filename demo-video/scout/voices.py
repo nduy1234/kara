@@ -36,6 +36,7 @@ VOICES = [
     "bm_lewis",
     "bm_daniel",
 ]
+SPEEDS = {"am_michael@1.1": ("am_michael", 1.1), "am_fenrir@1.05": ("am_fenrir", 1.05), "am_puck@1.05": ("am_puck", 1.05)}
 BLENDS = {
     "blend_michael60_puck40": [("am_michael", 0.6), ("am_puck", 0.4)],
     "blend_michael50_fenrir50": [("am_michael", 0.5), ("am_fenrir", 0.5)],
@@ -61,9 +62,11 @@ def synth(pipe, voice, speed=1.0):
 
 
 results = []
-for name in VOICES + list(BLENDS):
+for name in VOICES + list(BLENDS) + list(SPEEDS):
     t0 = time.time()
-    if name in BLENDS:
+    if name in SPEEDS:
+        audio, tokens = synth(pa, SPEEDS[name][0], SPEEDS[name][1])
+    elif name in BLENDS:
         v = sum(pa.load_voice(n) * w for n, w in BLENDS[name])
         audio, tokens = synth(pa, v)
     else:
@@ -90,11 +93,13 @@ def wer(ref, hyp):
 
 
 try:
+    import librosa
     from faster_whisper import WhisperModel
 
     wm = WhisperModel("small.en", device="cpu", compute_type="int8")
     for r in results:
-        segs, _ = wm.transcribe(str(OUT / f"{r['voice']}.wav"), beam_size=5, language="en")
+        y16, _ = librosa.load(OUT / f"{r['voice']}.wav", sr=16000)
+        segs, _ = wm.transcribe(y16.astype(np.float32), beam_size=5, language="en")
         r["transcript"] = " ".join(s.text.strip() for s in segs)
         r["wer"] = round(wer(TEXT, r["transcript"]), 3)
 except Exception as e:
@@ -104,7 +109,7 @@ except Exception as e:
 try:
     import librosa
 
-    mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True)
+    mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True, skip_validation=True)
     for r in results:
         y, _ = librosa.load(OUT / f"{r['voice']}.wav", sr=16000)
         with torch.no_grad():
