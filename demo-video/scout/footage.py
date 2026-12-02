@@ -53,6 +53,10 @@ QUERIES = [
     "framing house construction",
     "construction worker interior",
 ]
+if os.environ.get("QUERIES"):
+    QUERIES = [q for q in os.environ["QUERIES"].split("|") if q.strip()]
+TITLES = [t for t in os.environ.get("TITLES", "").split("|") if t.strip()]
+NFRAMES = int(os.environ.get("NFRAMES", "4"))
 LICENSE_OK = re.compile(r"^(cc0|cc[- ]zero|public domain|pd\b|pd-|cc[- ]by[- ]?\d)", re.I)  # no ShareAlike
 LICENSE_SA = re.compile(r"^cc[- ]by-sa", re.I)
 BAD = re.compile(
@@ -85,15 +89,19 @@ def strip_html(s):
 
 
 found = {}
-for rank_q, q in enumerate(QUERIES):
+for rank_q, q in enumerate(([("titles", "|".join(TITLES))] if TITLES else []) + QUERIES):
     try:
+        base = {"titles": q[1]} if isinstance(q, tuple) else {
+            "generator": "search",
+            "gsrnamespace": 6,
+            "gsrlimit": 30,
+            "gsrsearch": f"{q} filetype:video",
+        }
+        q = q[0] if isinstance(q, tuple) else q
         data = api(
             {
                 "action": "query",
-                "generator": "search",
-                "gsrnamespace": 6,
-                "gsrlimit": 30,
-                "gsrsearch": f"{q} filetype:video",
+                **base,
                 "prop": "videoinfo",
                 "viprop": "url|size|mime|extmetadata|derivatives",
                 "viextmetadatafilter": "LicenseShortName|Artist|ImageDescription|DateTimeOriginal|LicenseUrl|Credit",
@@ -148,7 +156,7 @@ for rank_q, q in enumerate(QUERIES):
             },
         )
         c["queries"].append(q)
-        c["best_rank"] = min(c["best_rank"], int(page.get("index", 99)))
+        c["best_rank"] = min(c["best_rank"], -1 if q == "titles" else int(page.get("index", 99)))
 
 # Prefer attribution-only licenses, then relevance.
 cands = sorted(found.values(), key=lambda c: (c["share_alike"], c["best_rank"], -len(c["queries"])))[:42]
@@ -172,7 +180,7 @@ for i, c in enumerate(cands):
         continue
     time.sleep(1)
     tiles = []
-    for k, frac in enumerate((0.12, 0.37, 0.62, 0.87)):
+    for k, frac in enumerate([(j + 0.5) / NFRAMES for j in range(NFRAMES)]):
         png = TMP / f"t{i:02d}-{k}.png"
         t = max(0.3, c["duration"] * frac)
         r = subprocess.run(
@@ -197,10 +205,17 @@ for i, c in enumerate(cands):
     row = TMP / f"row{i:02d}.png"
     inputs = sum([["-i", str(p)] for p in tiles], [])
     n = len(tiles)
+    groups = [list(range(j, min(j + 4, n))) for j in range(0, n, 4)]
+    parts, labels = [], []
+    for g_i, g in enumerate(groups):
+        ins = "".join(f"[{j}:v]" for j in g)
+        parts.append(f"{ins}hstack=inputs={len(g)},pad=1280:180:0:0:color=0x111827[r{g_i}]" if len(g) > 1 else f"{ins}pad=1280:180:0:0:color=0x111827[r{g_i}]")
+        labels.append(f"[r{g_i}]")
+    stack = f"{''.join(labels)}vstack=inputs={len(labels)}" if len(labels) > 1 else f"{labels[0]}null"
+    height = 32 + 180 * len(groups)
     filt = (
-        "".join(f"[{j}:v]" for j in range(n))
-        + (f"hstack=inputs={n}," if n > 1 else "null,")
-        + "pad=1280:212:0:32:color=0x111827,"
+        ";".join(parts)
+        + f";{stack},pad=1280:{height}:0:32:color=0x111827,"
         + f"drawtext=fontfile={FONT}:text='{esc(label)}':x=8:y=8:fontsize=17:fontcolor=white"
     )
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", filt, str(row)], check=False)

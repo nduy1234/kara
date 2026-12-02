@@ -20,6 +20,9 @@ jobs:
         run: python3 demo-video/scout/footage.py
         env:
           OUT: scout-footage
+          NFRAMES: "8"
+          TITLES: "File:Corps of Engineers drives progress at Camp Humphreys (975826).webm|File:Camp White at Table Rocks (45174839324).webm|File:Hudson Yards Construction Time Lapse 2012-2016.webm"
+          QUERIES: "Baustelle|Rohbau|Innenausbau|Trockenbau|Sanierung Altbau|Bauarbeiten|chantier construction|chantier|obra en construcción|cantiere edile|building site|gutted house|house renovation|interior demolition|USACE renovation|USACE barracks|civil engineer construction|NAVFAC construction|apartment under construction|construction site interior walk"
       - name: pdf.js release assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,6 +35,7 @@ jobs:
           path: scout-footage
 
   voices:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
