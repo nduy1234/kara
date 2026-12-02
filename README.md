@@ -153,7 +153,7 @@ Integration tests run the real services against a throwaway data directory and a
 
 ### Results
 
-These are from the final pre-submission audit: GitHub Actions on the audit branch, the same checks run locally, and again on `main` after merging. GitHub Actions runs every check on every push.
+These are from the final pre-submission audit: GitHub Actions run [46821820470](https://github.com/nduy1234/kara/actions/runs/46821820470) on the audit pull request, the same checks run locally, and a clean clone set up with the steps above. GitHub Actions runs every check on every push.
 
 | Check | Result |
 |---|---|
@@ -170,6 +170,8 @@ These are from the final pre-submission audit: GitHub Actions on the audit branc
 | API smoke test | 148 checks passed |
 | Journal tamper detection (edit and truncation) | Both detected |
 | Browser walkthrough | 0 console errors; 9-page PDF with 18 embedded images |
+| Coverage (unit + integration) | 92.4% lines, 86.8% branches, 91.3% functions of the code the Node tests load |
+| Clean setup (fresh clone, `.env.local` from `.env.example`, build, start) | All pages 200, Demo mode active, guided demo ends 2 of 3 verified, reset works, journal verifies |
 | Spec traceability | 11 specs, 335 acceptance criteria, all covered by tasks |
 
 ### Security checks
