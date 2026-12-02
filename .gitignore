@@ -172,3 +172,4 @@ qa/artifacts/
 
 # Demo video build output (demo-video/README.md)
 demo-video/out/
+__pycache__/
