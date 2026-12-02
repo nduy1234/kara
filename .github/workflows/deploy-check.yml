@@ -1,0 +1,47 @@
+name: Live deploy check
+
+# Read-only checks of the public deployment from GitHub's servers: every page, security headers, no
+# exposed keys, and the main pages in Chromium at desktop and phone width. It never changes data.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Public URL to check
+        default: https://phantominspect.onrender.com
+  schedule:
+    - cron: "17 6 * * *"
+  pull_request:
+    paths:
+      - README.md
+      - Dockerfile
+      - render.yaml
+      - scripts/deploy-check.mjs
+      - .github/workflows/deploy-check.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_URL: ${{ inputs.url || 'https://phantominspect.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium > /dev/null
+      - name: Check ${{ env.BASE_URL }}
+        run: node scripts/deploy-check.mjs --browser
+        env:
+          SCREENSHOT: live-dashboard.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-dashboard
+          path: live-dashboard.png
+          if-no-files-found: ignore
