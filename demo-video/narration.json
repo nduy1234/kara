@@ -41,7 +41,7 @@
       "scene": "workflow",
       "text": "The next clicks turn them into repair tasks, assign contractors, and simulate their repairs."
     },
-    { "id": "up-1", "scene": "upload", "text": "Now, a real construction video." },
+    { "id": "up-1", "scene": "upload", "text": "Now, a real construction video: a renovation site in Paris." },
     {
       "id": "up-2",
       "scene": "upload",

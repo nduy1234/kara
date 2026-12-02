@@ -120,7 +120,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
           nohup npx next start -p 3000 > "$RUNNER_TEMP/server.log" 2>&1 &
-          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3000/ && break; sleep 1; done
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3000/api/settings && break; sleep 1; done
           curl -s http://127.0.0.1:3000/api/settings | python3 -c "import json,sys; p=json.load(sys.stdin)['data']['provider']; print('AI provider:', p['active'], p['model'], '(real AI)' if p['isRealAI'] else '(Demo mode, no AI key)')"
       - name: Record the running app (Playwright, 1920x1080)
         env:

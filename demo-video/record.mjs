@@ -320,7 +320,9 @@ async function click(page, locator, opts = {}) {
 
 async function type(page, locator, text, delay = 30) {
   await click(page, locator);
-  await page.keyboard.type(text, { delay });
+  await locator.pressSequentially(text, { delay });
+  const value = await locator.inputValue();
+  if (value !== text) throw new Error(`Typing into the field failed: got "${value}"`);
 }
 
 const exists = async (locator) => (await locator.count()) > 0;
@@ -491,20 +493,21 @@ async function sceneUpload(page) {
   });
   mark("scene", { id: "upload" });
   let c = await cue("up-1", { gap: 0 });
+  await type(page, page.locator("#title"), UPLOAD_TITLE, 22);
+  await hover(page, page.locator("#projectId"), { ms: 340 });
+  await page.locator("#projectId").selectOption({ label: "Harbor View Residences" });
+  await type(page, page.locator("#location"), "Interior, demolition stage", 22);
+  await untilCueEnd();
+
+  c = await cue("up-2");
   const chooser = page.waitForEvent("filechooser");
   await click(page, page.locator('label[for="video"]'), { fy: 0.45 });
   await (await chooser).setFiles(UPLOAD_CLIP);
   await page.getByLabel("Video preview").waitFor();
-  await untilCueEnd();
-
-  c = await cue("up-2");
   const progress = page.getByText(/Extracting frames|representative frames ready/).first();
   await progress.waitFor({ timeout: 30000 }).catch(() => {});
-  await spot(progress, 2200, 6);
-  await type(page, page.locator("#title"), UPLOAD_TITLE, 22);
-  await hover(page, page.locator("#projectId"), { ms: 360 });
-  await page.locator("#projectId").selectOption({ label: "Harbor View Residences" });
-  await type(page, page.locator("#location"), "Interior, demolition stage", 22);
+  await reveal(page, progress, { block: 0.5, ms: 700 });
+  await spot(progress, 2600, 6);
   const ready = page.getByText(/representative frames ready for analysis/);
   await untilCueEnd();
   if (!(await exists(ready))) {
@@ -520,7 +523,15 @@ async function sceneUpload(page) {
   c = await cue("up-3");
   const submit = page.getByRole("button", { name: /^Upload and (run demo inspection|inspect)$/ });
   await click(page, submit);
-  const done = page.waitForURL(/\/inspections\/[0-9a-f-]{36}$/, { timeout: 900000 });
+  const done = page.waitForURL(/\/inspections\/[0-9a-f-]{36}$/, { timeout: aiMode === "real" ? 900000 : 90000 });
+  await page
+    .getByText(/^Uploading|Preparing demo findings|Phantom is inspecting/)
+    .first()
+    .waitFor({ timeout: 15000 })
+    .catch(async () => {
+      if (!/\/inspections\/[0-9a-f-]{36}$/.test(page.url()))
+        throw new Error("The upload did not start after clicking submit");
+    });
   if (aiMode === "real") {
     await sleep(2000);
     const began = now();
