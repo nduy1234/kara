@@ -75,7 +75,7 @@ export function DemoRunner({ initial }: { initial: DemoState }) {
                 >
                   <span className="font-mono text-xs">{i + 1}</span>
                   <span>{label}</span>
-                  {state === "done" && <CircleCheck className="ml-auto size-4 text-emerald-300" aria-label="done" />}
+                  {state === "done" && <CircleCheck className="ml-auto size-4 shrink-0 text-emerald-300" aria-label="done" />}
                 </li>
               );
             })}
