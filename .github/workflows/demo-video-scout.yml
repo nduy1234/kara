@@ -1,0 +1,55 @@
+# Temporary: research runs for the demo video (footage search, voice audition). Removed before merge.
+name: Demo video scout
+
+on:
+  push:
+    branches: [feat/demo-video]
+    paths: ["demo-video/scout/**", ".github/workflows/demo-video-scout.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  footage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - name: Search Wikimedia Commons and build contact sheets
+        run: python3 demo-video/scout/footage.py
+        env:
+          OUT: scout-footage
+      - name: pdf.js release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/mozilla/pdf.js/releases/latest --jq '.tag_name, (.assets[].name)'
+          gh api repos/mozilla/pdf.js/releases/tags/v4.10.38 --jq '.assets[].name' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scout-footage
+          path: scout-footage
+
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng > /dev/null
+      - name: Install Kokoro (CPU), Whisper and analysis tools
+        run: |
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "kokoro>=0.9.4" soundfile faster-whisper librosa
+          pip list 2>/dev/null | grep -iE "^(torch|kokoro|misaki|faster-whisper|librosa) "
+      - name: Audition voices
+        run: python demo-video/scout/voices.py
+        env:
+          OUT: scout-voices
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scout-voices
+          path: scout-voices
