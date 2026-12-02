@@ -419,7 +419,7 @@ async function sceneIntro(page) {
       { at: at(c.at("from")) - 120, fn: "tagline" },
     ],
   );
-  await untilCueEnd(0.9);
+  await untilCueEnd(0.5);
   mark("still", { name: "intro-logo" });
 }
 
@@ -647,19 +647,19 @@ async function sceneVerify(page, fireId) {
   await page.getByRole("heading", { level: 1, name: "Before and after" }).waitFor();
   const sliderTab = page.getByRole("tab", { name: "Slider" });
   await hover(page, sliderTab, { ms: 600 });
-  await sleepUntil(c.at("slider") - 0.45);
+  await sleepUntil(c.at("or") - 0.45);
   await click(page, sliderTab, { ms: 200 });
   const slider = page.getByRole("slider", { name: "Wipe between original and follow-up" });
   await slider.waitFor();
-  await reveal(page, slider, { block: 0.62, ms: 600 });
+  await reveal(page, slider, { block: 0.62, ms: 300 });
   const sb = await slider.boundingBox();
   const val = Number(await slider.inputValue().catch(() => "50")) || 50;
   const yS = sb.y + sb.height / 2;
-  await moveTo(page, sb.x + (sb.width * val) / 100, yS, 420);
+  await moveTo(page, sb.x + (sb.width * val) / 100, yS, 300);
   await page.mouse.down();
-  await dragTo(page, sb.x + sb.width * 0.12, yS, 520);
-  await dragTo(page, sb.x + sb.width * 0.88, yS, 760);
-  await dragTo(page, sb.x + sb.width * 0.5, yS, 380);
+  await dragTo(page, sb.x + sb.width * 0.12, yS, 440);
+  await dragTo(page, sb.x + sb.width * 0.88, yS, 640);
+  await dragTo(page, sb.x + sb.width * 0.5, yS, 320);
   await page.mouse.up();
   mark("still", { name: "slider" });
   await untilCueEnd();
@@ -738,21 +738,27 @@ async function sceneReport(page) {
   await untilCueEnd();
 
   // Scroll targets: find text in the PDF and scroll it to a position in the viewer.
-  const find = (text) =>
-    page.evaluate(async (text) => {
-      const app = window.PDFViewerApplication;
-      for (let i = 1; i <= app.pdfDocument.numPages; i++) {
-        const content = await (await app.pdfDocument.getPage(i)).getTextContent();
-        const item = content.items.find((it) => it.str && it.str.includes(text));
-        if (!item) continue;
-        const view = app.pdfViewer.getPageView(i - 1);
-        const [, y] = view.viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
-        return view.div.offsetTop + y;
-      }
-      return null;
-    }, text);
+  /** Position of the first occurrence of `text` at or below `after` (so the viewer only scrolls forward). */
+  const find = (text, after) =>
+    page.evaluate(
+      async ({ text, after }) => {
+        const app = window.PDFViewerApplication;
+        for (let i = 1; i <= app.pdfDocument.numPages; i++) {
+          const content = await (await app.pdfDocument.getPage(i)).getTextContent();
+          const view = app.pdfViewer.getPageView(i - 1);
+          for (const item of content.items) {
+            if (!item.str || !item.str.includes(text)) continue;
+            const [, y] = view.viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+            if (view.div.offsetTop + y >= after) return view.div.offsetTop + y;
+          }
+        }
+        return null;
+      },
+      { text, after },
+    );
   const scrollPdf = async (text, block, ms) => {
-    const y = await find(text);
+    const top = await page.$eval("#viewerContainer", (el) => el.scrollTop);
+    const y = await find(text, top);
     if (y == null) return log(`  (PDF text "${text}" not found)`);
     await scrollTo(page, y - H * block, ms, "#viewerContainer");
   };

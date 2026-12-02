@@ -136,7 +136,7 @@ jobs:
           node demo-video/record.mjs
       - name: Python tools for editing and checks
         run: |
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r demo-video/requirements-edit.txt
       - name: Edit and encode (cursor, narration, captions, music)
         run: python demo-video/assemble.py

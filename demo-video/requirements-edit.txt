@@ -1,4 +1,4 @@
-# Editing and QA (install torch first from https://download.pytorch.org/whl/cpu; UTMOS needs it)
+# Editing and QA (install torch and torchaudio first from https://download.pytorch.org/whl/cpu; UTMOS needs both)
 numpy>=1.26
 scipy>=1.11
 pillow>=10

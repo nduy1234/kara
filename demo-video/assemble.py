@@ -5,7 +5,8 @@ Inputs: the recorder output (frames, marks, pointer track), the narration lines 
 and narration.json. Steps:
   1. Map recording time to video time, dropping the cut waits.
   2. Build a constant 30 fps frame sequence and draw the cursor and click ripples onto it.
-  3. Lay each narration line at the moment its screen action started; normalise to -16 LUFS.
+  3. Lay each narration line at the moment its screen action started; normalise so the stereo
+     mix plays at -14 LUFS (YouTube's playback reference), with a -1.5 dBFS peak limiter.
   4. Add a quiet generated ambient pad (original, license-free) that ducks under the voice.
   5. Write captions (SRT, VTT, and ASS for burning in).
   6. Encode the narrated MP4 (H.264/AAC) and the voiceless captioned WebM (VP9) in one pass.
@@ -224,20 +225,29 @@ def limiter(x, ceiling_db=-1.5, look_ms=3.0, release_ms=90.0):
     return np.clip(x * out, -ceiling, ceiling)
 
 
+TARGET_LUFS = -14.0  # the stereo mix; YouTube plays louder videos quieter and does not raise quiet ones
+MUSIC_LUFS = TARGET_LUFS - 14.0  # the pad sits 14 dB under the voice before ducking
 meter = pyln.Meter(SR)
-gain_db = -16.0 - meter.integrated_loudness(voice.astype(np.float64))
+
+
+def heard_lufs(mono):
+    """Loudness of the voice as played: the same signal on both stereo channels reads 3 dB above mono."""
+    return meter.integrated_loudness(np.stack([mono, mono], axis=1).astype(np.float64))
+
+
+gain_db = TARGET_LUFS - heard_lufs(voice)
 voice *= 10 ** (gain_db / 20)
 raw_peak = 20 * np.log10(np.abs(voice).max() + 1e-9)
-for _ in range(3):  # limiting lowers loudness slightly; re-aim at -16 LUFS
+for _ in range(3):  # limiting lowers loudness slightly; re-aim at the target
     voice = limiter(voice)
-    trim_db = -16.0 - meter.integrated_loudness(voice.astype(np.float64))
+    trim_db = TARGET_LUFS - heard_lufs(voice)
     if abs(trim_db) < 0.2:
         break
     voice *= 10 ** (trim_db / 20)
 voice = limiter(voice)
 log(
-    f"narration: {len(placed)} lines, gain {gain_db:+.1f} dB to -16 LUFS, peak {raw_peak:.1f} dBFS before limiting, "
-    f"{20 * np.log10(np.abs(voice).max() + 1e-9):.1f} dBFS after, {meter.integrated_loudness(voice.astype(np.float64)):.1f} LUFS"
+    f"narration: {len(placed)} lines, gain {gain_db:+.1f} dB to {TARGET_LUFS:.0f} LUFS (stereo), peak {raw_peak:.1f} dBFS "
+    f"before limiting, {20 * np.log10(np.abs(voice).max() + 1e-9):.1f} dBFS after, {heard_lufs(voice):.1f} LUFS"
 )
 sf.write(OUT / f"{NAME}-narration.wav", voice, SR, subtype="PCM_24")
 
@@ -312,7 +322,7 @@ def make_music(seconds):
 if MUSIC:
     music = make_music(total)[:, :n_samples]
     music_lufs = meter.integrated_loudness(music.T.astype(np.float64))
-    music *= 10 ** ((-27.0 - music_lufs) / 20)
+    music *= 10 ** ((MUSIC_LUFS - music_lufs) / 20)
     # duck 7 dB under the voice (fast attack, slow release)
     env = np.abs(voice)
     win = int(0.03 * SR)
@@ -329,7 +339,7 @@ if MUSIC:
     fade[-fo:] = np.linspace(1, 0, fo)
     music = np.pad(music, ((0, 0), (0, max(0, n_samples - music.shape[1]))))[:, :n_samples]
     music = music * gain[:n_samples] * fade
-    log(f"music: generated pad at -27 LUFS before ducking, -7 dB under the voice")
+    log(f"music: generated pad at {MUSIC_LUFS:.0f} LUFS before ducking, -7 dB more under the voice")
 else:
     music = np.zeros((2, n_samples), np.float32)
 

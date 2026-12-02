@@ -86,7 +86,8 @@ def grab(key):
     mm = re.search(rf"{key}:\s+(-?[\d.]+)", summary)
     return float(mm.group(1)) if mm else None
 loud = {"integrated_lufs": grab("I"), "lra_lu": grab("LRA"), "true_peak_dbfs": grab("Peak")}
-check("loudness", loud["integrated_lufs"] is not None and -18 <= loud["integrated_lufs"] <= -13 and (loud["true_peak_dbfs"] or 0) <= -0.5, json.dumps(loud))
+# assemble.py aims the mix at -14 LUFS; allow 1.5 LU either way and keep the true peak under -0.5 dBTP
+check("loudness", loud["integrated_lufs"] is not None and -15.5 <= loud["integrated_lufs"] <= -12.5 and (loud["true_peak_dbfs"] or 0) <= -0.5, json.dumps(loud))
 
 # ------------------------------------------------------------ narration: Whisper and UTMOS
 voice, sr = sf.read(wav, dtype="float32")
