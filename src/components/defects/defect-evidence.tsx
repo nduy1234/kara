@@ -60,7 +60,7 @@ export function DefectEvidence({
             onClick={() => setView("image")}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-              view === "image" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+              view === "image" ? "bg-volt-600 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
             )}
           >
             Evidence image
@@ -75,7 +75,7 @@ export function DefectEvidence({
             onClick={() => setView("video")}
             className={cn(
               "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-              view === "video" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+              view === "video" ? "bg-volt-600 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
             )}
           >
             Source video
@@ -121,7 +121,6 @@ export function DefectEvidence({
                 <button
                   type="button"
                   onClick={() => pick(f)}
-                  aria-label={`Show frame at ${formatTimestamp(f.timestampSec)}${f.fileName === evidenceImage ? " (evidence)" : ""}`}
                   aria-pressed={shown === f.fileName}
                   className={cn(
                     "relative block aspect-video w-full overflow-hidden rounded-md ring-1 transition",
@@ -135,11 +134,12 @@ export function DefectEvidence({
                     alt=""
                     className="size-full object-cover"
                   />
+                  <span className="sr-only">Show frame at </span>
                   <span className="absolute right-1 bottom-1 rounded bg-ink-950/85 px-1 font-mono text-[10px] text-white">
                     {formatTimestamp(f.timestampSec)}
-                  </span>
+                  </span>{" "}
                   {f.fileName === evidenceImage && (
-                    <span className="absolute top-1 left-1 rounded bg-volt-500 px-1 text-[9px] font-semibold text-white">
+                    <span className="absolute top-1 left-1 rounded bg-volt-600 px-1 text-[9px] font-semibold text-white">
                       Evidence
                     </span>
                   )}

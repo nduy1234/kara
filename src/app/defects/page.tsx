@@ -11,7 +11,7 @@ import { listProjects } from "@/lib/services/contractors";
 import { listDefects } from "@/lib/services/defects";
 import { getSettings } from "@/lib/services/settings";
 import { parseDefectFilter, type RawSearchParams } from "@/lib/search-params";
-import { cn, formatTimestamp, humanize } from "@/lib/utils";
+import { cn, formatTimestamp } from "@/lib/utils";
 import { evidencePath } from "@/lib/media";
 import { CATEGORY_LABEL } from "@/lib/domain/types";
 

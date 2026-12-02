@@ -25,7 +25,8 @@
   --color-volt-300: #7cc6ff;
   --color-volt-400: #3eabff;
   --color-volt-500: #168fff;
-  --color-volt-600: #0b72e0;
+  /* Solid fills behind white text: 6.1:1 (WCAG AA) [ux-accessibility-responsive 4.4]. */
+  --color-volt-600: #0960c2;
   --color-volt-700: #0a59b0;
 
   --animate-float: float 6s ease-in-out infinite;

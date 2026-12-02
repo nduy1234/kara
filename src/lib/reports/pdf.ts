@@ -1,6 +1,6 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
-import type { ChainCheck, RecordStatus } from "@/lib/domain/journal";
+import type { ChainCheck } from "@/lib/domain/journal";
 import { DEFECT_STATUS_LABEL } from "@/lib/domain/status";
 import { PRIORITY_LABEL } from "@/lib/domain/coordinator";
 import {

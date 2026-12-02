@@ -80,12 +80,12 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
               className={cn(
                 "rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset",
                 !filter.kind
-                  ? "bg-volt-500 text-white ring-volt-400"
+                  ? "bg-volt-600 text-white ring-volt-400"
                   : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
               )}
             >
               All{" "}
-              <span className="opacity-70 tabular-nums">{Object.values(page.counts).reduce((a, b) => a + b, 0)}</span>
+              <span className="opacity-90 tabular-nums">{Object.values(page.counts).reduce((a, b) => a + b, 0)}</span>
             </Link>
             {JOURNAL_KINDS.filter((k) => page.counts[k] > 0).map((k) => (
               <Link
@@ -95,12 +95,12 @@ export default async function JournalPage({ searchParams }: { searchParams: Prom
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset",
                   filter.kind === k
-                    ? "bg-volt-500 text-white ring-volt-400"
+                    ? "bg-volt-600 text-white ring-volt-400"
                     : "bg-white/[0.03] text-slate-300 ring-line hover:text-white",
                 )}
               >
                 <span className="size-1.5 rounded-full" style={{ background: KIND_STYLE[k].dot }} aria-hidden />
-                {JOURNAL_KIND_LABEL[k]} <span className="opacity-70 tabular-nums">{page.counts[k]}</span>
+                {JOURNAL_KIND_LABEL[k]} <span className="opacity-90 tabular-nums">{page.counts[k]}</span>
               </Link>
             ))}
           </nav>

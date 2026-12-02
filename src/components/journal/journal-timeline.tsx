@@ -43,7 +43,7 @@ export function JournalTimeline({ events, lookups }: { events: AuditEvent[]; loo
     <div className="space-y-8">
       {groupByDay(events).map((g) => (
         <section key={g.day} aria-labelledby={`day-${g.day}`}>
-          <h3
+          <h2
             id={`day-${g.day}`}
             className="sticky top-14 z-10 mb-4 inline-flex items-center gap-2 rounded-full bg-ink-800/95 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-200 uppercase ring-1 ring-line backdrop-blur lg:top-2"
           >
@@ -51,7 +51,7 @@ export function JournalTimeline({ events, lookups }: { events: AuditEvent[]; loo
             <span className="font-normal text-slate-500 normal-case">
               {g.events.length} event{g.events.length === 1 ? "" : "s"}
             </span>
-          </h3>
+          </h2>
           <ol className="relative ml-4 border-l border-line pl-6">
             {g.events.map((e) => {
               const style = KIND_STYLE[e.kind] ?? KIND_STYLE.admin;

@@ -86,7 +86,10 @@ describe("validate.mjs (Stop hook)", () => {
     write("src/a.ts", "export const a = 1;\n");
     const r = validate();
     assert.equal(r.code, 0);
-    assert.match(r.stderr, /skipped Prettier, TypeScript, Related tests because dependencies are not installed/);
+    assert.match(
+      r.stderr,
+      /skipped Prettier, ESLint, TypeScript, Related tests because dependencies are not installed/,
+    );
   });
 });
 

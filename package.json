@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test": "npm run test:unit && npm run test:integration && npm run test:hooks",
     "test:unit": "node scripts/run-tests.mjs unit",
     "test:integration": "node scripts/run-tests.mjs integration",
@@ -23,7 +24,7 @@
     "format:check": "prettier --check .",
     "check:specs": "node scripts/check-specs.mjs",
     "check:kiro": "node scripts/check-kiro-config.mjs",
-    "check": "npm run format:check && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:hooks && npm run check:specs && npm run check:kiro",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test:unit && npm run test:integration && npm run test:hooks && npm run check:specs && npm run check:kiro",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
@@ -37,11 +38,14 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
     "prettier": "3.9.10",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.0"

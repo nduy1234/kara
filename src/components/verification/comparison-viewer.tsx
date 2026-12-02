@@ -87,21 +87,31 @@ export function ComparisonViewer({
   const [mode, setMode] = useState<Mode>("side");
   const [index, setIndex] = useState(Math.min(bestAfterIndex, Math.max(0, after.length - 1)));
   const [split, setSplit] = useState(50);
-  const [heat, setHeat] = useState<{ url: string; changed: number } | null>(null);
-  const [heatError, setHeatError] = useState(false);
+  // Heatmap results are keyed by the image pair, so switching images never shows a stale result.
+  const [heatResult, setHeatResult] = useState<{ key: string; url: string; changed: number } | null>(null);
+  const [heatErrorKey, setHeatErrorKey] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const current = after[index];
   const beforeSrc = before ? evidencePath(before.fileName) : null;
   const afterSrc = current ? evidencePath(current.fileName) : null;
 
-  useEffect(() => setIndex(Math.min(bestAfterIndex, Math.max(0, after.length - 1))), [bestAfterIndex, after.length]);
+  // Re-select the provider's clearest image when a different result is shown (state adjusted
+  // during render instead of in an effect).
+  const selectionKey = `${bestAfterIndex}:${after.length}`;
+  const [lastSelectionKey, setLastSelectionKey] = useState(selectionKey);
+  if (selectionKey !== lastSelectionKey) {
+    setLastSelectionKey(selectionKey);
+    setIndex(Math.min(bestAfterIndex, Math.max(0, after.length - 1)));
+  }
+
+  const heatKey = mode === "changes" && beforeSrc && afterSrc ? `${beforeSrc}|${afterSrc}` : null;
+  const heat = heatResult && heatResult.key === heatKey ? heatResult : null;
+  const heatError = heatKey !== null && heatErrorKey === heatKey;
 
   // Compute the change heatmap when the Changes view is open.
   useEffect(() => {
-    if (mode !== "changes" || !beforeSrc || !afterSrc) return;
+    if (!heatKey || !beforeSrc || !afterSrc) return;
     let cancelled = false;
-    setHeat(null);
-    setHeatError(false);
     (async () => {
       try {
         const [a, b] = await Promise.all([load(beforeSrc), load(afterSrc)]);
@@ -126,15 +136,15 @@ export function ComparisonViewer({
           out.data[i * 4 + 3] = Math.round(t * 190);
         }
         ctx.putImageData(out, 0, 0);
-        if (!cancelled) setHeat({ url: c.toDataURL("image/png"), changed: changed / la.length });
+        if (!cancelled) setHeatResult({ key: heatKey, url: c.toDataURL("image/png"), changed: changed / la.length });
       } catch {
-        if (!cancelled) setHeatError(true);
+        if (!cancelled) setHeatErrorKey(heatKey);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [mode, beforeSrc, afterSrc]);
+  }, [heatKey, beforeSrc, afterSrc]);
 
   const tabs: Array<{ key: Mode; label: string; icon: typeof Columns2 }> = [
     { key: "side", label: "Side by side", icon: Columns2 },
@@ -186,7 +196,7 @@ export function ComparisonViewer({
               disabled={key !== "side" && (!beforeSrc || !afterSrc)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-40",
-                mode === key ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+                mode === key ? "bg-volt-600 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
               )}
             >
               <Icon className="size-3.5" aria-hidden /> {label}

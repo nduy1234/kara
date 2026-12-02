@@ -4,7 +4,7 @@
 //   PostTaskExec  (.kiro/hooks/validate-after-task.json)  node scripts/hooks/validate.mjs --full
 //
 // Default mode checks only what the uncommitted changes touch; --full checks the whole repo.
-// Checks: Prettier, TypeScript, the unit and integration tests related to the change (all of them
+// Checks: Prettier, ESLint, TypeScript, the unit and integration tests related to the change (all of them
 // with --full), hook-script tests, spec traceability, Kiro config.
 // On failure it exits 1 with a summary on stderr, which a Stop hook hands back to the agent so it
 // keeps working. stdout stays empty because Kiro reads a Stop hook's stdout as a JSON decision.
@@ -46,12 +46,14 @@ if (fingerprint && stampFile && existsSync(stampFile) && readFileSync(stampFile,
 const touches = (re) => full || changed.some((f) => re.test(f));
 const prettier = projectBin(root, "prettier/bin/prettier.cjs");
 const tsc = projectBin(root, "typescript/bin/tsc");
+const eslint = projectBin(root, "eslint/bin/eslint.js");
 const node = process.execPath;
 
 /** [name, applies, needs node_modules, command, args] */
 const formattable = full
   ? ["."]
   : changed.filter((f) => /\.(ts|tsx|js|mjs|cjs|jsx|json|css)$/.test(f) && existsSync(path.join(root, f)));
+const lintable = full ? ["."] : formattable.filter((f) => /\.(ts|tsx|js|mjs|cjs|jsx)$/.test(f));
 const hookTests = existsSync(path.join(root, "tests/hooks"))
   ? readdirSync(path.join(root, "tests/hooks"))
       .filter((f) => f.endsWith(".test.mjs"))
@@ -63,6 +65,12 @@ const checks = [
     formattable.length > 0,
     prettier,
     () => [node, prettier, "--check", "--ignore-unknown", "--log-level", "warn", ...formattable],
+  ],
+  [
+    "ESLint",
+    lintable.length > 0,
+    eslint,
+    () => [node, eslint, "--max-warnings", "0", "--no-warn-ignored", ...lintable],
   ],
   ["TypeScript", touches(/\.(ts|tsx)$|^tsconfig.*\.json$|^package\.json$/), tsc, () => [node, tsc, "--noEmit"]],
   full

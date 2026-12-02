@@ -201,11 +201,11 @@ export function InspectionWorkspace({
               className={cn(
                 "rounded-full px-3 py-1 text-xs font-medium transition-colors",
                 filter === t.key
-                  ? "bg-volt-500 text-white"
+                  ? "bg-volt-600 text-white"
                   : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white",
               )}
             >
-              {t.label} <span className="tabular-nums opacity-70">{counts[t.key]}</span>
+              {t.label} <span className="tabular-nums opacity-90">{counts[t.key]}</span>
             </button>
           ))}
         </div>
