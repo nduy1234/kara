@@ -25,7 +25,10 @@ export const JournalFilterSchema = z.object({
 export type JournalFilter = z.infer<typeof JournalFilterSchema>;
 
 /** Parse filters from a URL or page search params, ignoring invalid values one field at a time. */
-export function parseJournalFilter(get: (key: string) => string | undefined, defaults: Partial<JournalFilter> = {}): JournalFilter {
+export function parseJournalFilter(
+  get: (key: string) => string | undefined,
+  defaults: Partial<JournalFilter> = {},
+): JournalFilter {
   const out: Record<string, unknown> = { ...defaults };
   for (const key of Object.keys(JournalFilterSchema.shape) as Array<keyof JournalFilter>) {
     const raw = get(key);
@@ -88,16 +91,35 @@ export async function journalCsv(f: JournalFilter): Promise<string> {
   const contractor = new Map(db.contractors.map((c) => [c.id, c.company]));
   const task = new Map(db.defects.map((d) => [d.id, d.title]));
   return csvRows([
-    ["Seq", "Time (UTC)", "Category", "Action", "Actor", "Project", "Inspection ID", "Task", "Contractor", "Message", "Evidence", "Previous hash", "Hash"],
+    [
+      "Seq",
+      "Time (UTC)",
+      "Category",
+      "Action",
+      "Actor",
+      "Project",
+      "Inspection ID",
+      "Task",
+      "Contractor",
+      "Message",
+      "Evidence",
+      "Previous hash",
+      "Hash",
+    ],
     ...events.map((e) => [
-      e.seq, e.at, e.kind, e.action, e.actor,
-      e.projectId ? project.get(e.projectId) ?? e.projectId : "",
+      e.seq,
+      e.at,
+      e.kind,
+      e.action,
+      e.actor,
+      e.projectId ? (project.get(e.projectId) ?? e.projectId) : "",
       e.inspectionId ?? "",
-      e.defectId ? task.get(e.defectId) ?? e.defectId : "",
-      e.contractorId ? contractor.get(e.contractorId) ?? e.contractorId : "",
+      e.defectId ? (task.get(e.defectId) ?? e.defectId) : "",
+      e.contractorId ? (contractor.get(e.contractorId) ?? e.contractorId) : "",
       e.message,
       e.media.map((m) => `${m.label}: ${m.fileName}${m.sha256 ? ` (${m.sha256})` : ""}`).join(" | "),
-      e.prevHash, e.hash,
+      e.prevHash,
+      e.hash,
     ]),
   ]);
 }

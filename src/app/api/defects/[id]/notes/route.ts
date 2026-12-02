@@ -1,13 +1,13 @@
 import type { NextRequest } from "next/server";
 import { AddNoteSchema } from "@/lib/domain/schemas";
-import { ok, route } from "@/lib/http";
+import { ok, route, routeId } from "@/lib/http";
 import { addTaskNote } from "@/lib/services/defects";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const POST = route(async (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
-  const { id } = await ctx.params;
+  const id = await routeId(ctx.params);
   const { text } = AddNoteSchema.parse(await req.json());
   return ok(await addTaskNote(id, text), 201);
 });

@@ -20,7 +20,14 @@ export function ProgressRing({
   const pct = value === null ? 0 : Math.max(0, Math.min(1, value));
   return (
     <div className="relative grid grid-cols-1 shrink-0 place-items-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" role="img" aria-label={`${label}: ${value === null ? "no data" : `${Math.round(pct * 100)}%`}`}>
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+        role="img"
+        aria-label={`${label}: ${value === null ? "no data" : `${Math.round(pct * 100)}%`}`}
+      >
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(255 255 255 / 0.06)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
@@ -42,7 +49,9 @@ export function ProgressRing({
         </defs>
       </svg>
       <div className="absolute text-center">
-        <p className="font-display text-2xl font-semibold text-white tabular-nums">{value === null ? "—" : `${Math.round(pct * 100)}%`}</p>
+        <p className="font-display text-2xl font-semibold text-white tabular-nums">
+          {value === null ? "—" : `${Math.round(pct * 100)}%`}
+        </p>
         {sublabel && <p className="text-[11px] text-slate-400">{sublabel}</p>}
       </div>
     </div>
@@ -59,11 +68,20 @@ export function SegmentBar({ segments, className }: { segments: Segment[]; class
   const total = segments.reduce((s, x) => s + x.value, 0);
   return (
     <div className={className}>
-      <div className="flex h-2.5 overflow-hidden rounded-full bg-white/5" role="img" aria-label={segments.map((s) => `${s.label} ${s.value}`).join(", ")}>
+      <div
+        className="flex h-2.5 overflow-hidden rounded-full bg-white/5"
+        role="img"
+        aria-label={segments.map((s) => `${s.label} ${s.value}`).join(", ")}
+      >
         {total > 0 &&
           segments.map((s) =>
             s.value > 0 ? (
-              <div key={s.label} className="h-full transition-[width] duration-700 first:rounded-l-full last:rounded-r-full" style={{ width: `${(s.value / total) * 100}%`, background: s.color }} title={`${s.label}: ${s.value}`} />
+              <div
+                key={s.label}
+                className="h-full transition-[width] duration-700 first:rounded-l-full last:rounded-r-full"
+                style={{ width: `${(s.value / total) * 100}%`, background: s.color }}
+                title={`${s.label}: ${s.value}`}
+              />
             ) : null,
           )}
       </div>
@@ -82,7 +100,15 @@ export function SegmentBar({ segments, className }: { segments: Segment[]; class
   );
 }
 
-export function DonutChart({ segments, centerLabel, size = 148 }: { segments: Segment[]; centerLabel: string; size?: number }) {
+export function DonutChart({
+  segments,
+  centerLabel,
+  size = 148,
+}: {
+  segments: Segment[];
+  centerLabel: string;
+  size?: number;
+}) {
   const total = segments.reduce((s, x) => s + x.value, 0);
   const stroke = 16;
   const r = (size - stroke) / 2;
@@ -121,17 +147,17 @@ export function DonutChart({ segments, centerLabel, size = 148 }: { segments: Se
         <p className="text-[11px] text-slate-400">{centerLabel}</p>
       </div>
       <div className="sr-only">
-      <table>
-        <caption>{centerLabel}</caption>
-        <tbody>
-          {segments.map((s) => (
-            <tr key={s.label}>
-              <th scope="row">{s.label}</th>
-              <td>{s.value}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        <table>
+          <caption>{centerLabel}</caption>
+          <tbody>
+            {segments.map((s) => (
+              <tr key={s.label}>
+                <th scope="row">{s.label}</th>
+                <td>{s.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -149,7 +175,8 @@ export function TrendChart({
   const max = Math.max(2, ...data.map((d) => Math.max(d.found, d.resolved)));
   const x = (i: number) => pad.l + (i / Math.max(1, data.length - 1)) * (width - pad.l - pad.r);
   const y = (v: number) => pad.t + (1 - v / max) * (height - pad.t - pad.b);
-  const line = (key: "found" | "resolved") => data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
+  const line = (key: "found" | "resolved") =>
+    data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
   const area = (key: "found" | "resolved") => `${line(key)} L${x(data.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
   // Count back from today so the last label never collides with its neighbour.
   const ticks = data.filter((_, i) => (data.length - 1 - i) % 3 === 0);
@@ -168,7 +195,15 @@ export function TrendChart({
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75, 1].map((f) => (
-          <line key={f} x1={pad.l} x2={width - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="rgb(148 163 184 / 0.08)" strokeDasharray="3 4" />
+          <line
+            key={f}
+            x1={pad.l}
+            x2={width - pad.r}
+            y1={y(max * f)}
+            y2={y(max * f)}
+            stroke="rgb(148 163 184 / 0.08)"
+            strokeDasharray="3 4"
+          />
         ))}
         <path d={area("found")} fill="url(#found-fill)" />
         <path d={area("resolved")} fill="url(#resolved-fill)" />
@@ -185,32 +220,76 @@ export function TrendChart({
         {ticks.map((d) => {
           const i = data.indexOf(d);
           return (
-            <text key={d.date} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} fill="#94a3b8" fontSize="10">
-              {new Date(d.date + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+            <text
+              key={d.date}
+              x={x(i)}
+              y={height - 6}
+              textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
+              fill="#94a3b8"
+              fontSize="10"
+            >
+              {new Date(d.date + "T00:00:00Z").toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                timeZone: "UTC",
+              })}
             </text>
           );
         })}
       </svg>
       <div className="mt-2 flex gap-4 text-xs text-slate-300">
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-volt-400" aria-hidden />Found</span>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-400" aria-hidden />Resolved</span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-4 rounded bg-volt-400" aria-hidden />
+          Found
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-4 rounded bg-emerald-400" aria-hidden />
+          Resolved
+        </span>
       </div>
       <div className="sr-only">
-      <table>
-        <caption>Defects found and resolved per day, last {data.length} days</caption>
-        <thead><tr><th scope="col">Date</th><th scope="col">Found</th><th scope="col">Resolved</th></tr></thead>
-        <tbody>{data.map((d) => <tr key={d.date}><td>{d.date}</td><td>{d.found}</td><td>{d.resolved}</td></tr>)}</tbody>
-      </table>
+        <table>
+          <caption>Defects found and resolved per day, last {data.length} days</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Found</th>
+              <th scope="col">Resolved</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.date}>
+                <td>{d.date}</td>
+                <td>{d.found}</td>
+                <td>{d.resolved}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );
 }
 
-export function MiniBar({ value, max, tone = "volt", className }: { value: number; max: number; tone?: "volt" | "rose" | "amber" | "emerald"; className?: string }) {
+export function MiniBar({
+  value,
+  max,
+  tone = "volt",
+  className,
+}: {
+  value: number;
+  max: number;
+  tone?: "volt" | "rose" | "amber" | "emerald";
+  className?: string;
+}) {
   const colors = { volt: "bg-volt-400", rose: "bg-rose-400", amber: "bg-amber-400", emerald: "bg-emerald-400" };
   return (
     <div className={cn("h-1.5 rounded-full bg-white/5", className)} aria-hidden>
-      <div className={cn("h-1.5 rounded-full transition-[width] duration-700", colors[tone])} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
+      <div
+        className={cn("h-1.5 rounded-full transition-[width] duration-700", colors[tone])}
+        style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }}
+      />
     </div>
   );
 }

@@ -16,7 +16,9 @@ export function linksFor(db: Readonly<Database>, entityType: AuditEntityType, en
   const none: EventLinks = { projectId: null, inspectionId: null, defectId: null, contractorId: null };
   const fromDefect = (defectId: string): EventLinks => {
     const d = db.defects.find((x) => x.id === defectId);
-    return d ? { projectId: d.projectId, inspectionId: d.inspectionId, defectId: d.id, contractorId: d.contractorId } : { ...none, defectId };
+    return d
+      ? { projectId: d.projectId, inspectionId: d.inspectionId, defectId: d.id, contractorId: d.contractorId }
+      : { ...none, defectId };
   };
   switch (entityType) {
     case "project":

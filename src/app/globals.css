@@ -13,6 +13,9 @@
   --color-ink-750: #18223a;
   --color-ink-700: #212c47;
   --color-ink-600: #2e3b5a;
+  /* Lightened from Tailwind's #62748e so slate-500 text meets 4.5:1 on ink-750 and darker
+     (5.0:1 on ink-800) [ux-accessibility-responsive 4.4]. */
+  --color-slate-500: #7a8ba5;
   --color-line: #1a2440;
   --color-line-strong: #26324f;
 
@@ -33,29 +36,65 @@
   --animate-pulse-ring: pulse-ring 2s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 
   @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
   }
   @keyframes blink {
-    0%, 92%, 100% { transform: scaleY(1); }
-    95% { transform: scaleY(0.1); }
+    0%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    95% {
+      transform: scaleY(0.1);
+    }
   }
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
   @keyframes shimmer {
-    from { background-position: -200% 0; }
-    to { background-position: 200% 0; }
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
   }
   @keyframes scan {
-    0%, 100% { transform: translateY(0); opacity: 0; }
-    10%, 90% { opacity: 1; }
-    50% { transform: translateY(calc(var(--scan-h, 100px) - 2px)); }
+    0%,
+    100% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    10%,
+    90% {
+      opacity: 1;
+    }
+    50% {
+      transform: translateY(calc(var(--scan-h, 100px) - 2px));
+    }
   }
   @keyframes pulse-ring {
-    0% { transform: scale(0.9); opacity: 0.7; }
-    100% { transform: scale(1.6); opacity: 0; }
+    0% {
+      transform: scale(0.9);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(1.6);
+      opacity: 0;
+    }
   }
 }
 
@@ -68,11 +107,15 @@
     @apply bg-ink-950 text-slate-100;
     /* Faint blueprint grid with an electric glow at the top right. */
     background-image:
-      radial-gradient(1100px 520px at 85% -10%, rgb(22 143 255 / 0.10), transparent 60%),
+      radial-gradient(1100px 520px at 85% -10%, rgb(22 143 255 / 0.1), transparent 60%),
       radial-gradient(700px 400px at -10% 110%, rgb(22 143 255 / 0.05), transparent 60%),
       linear-gradient(rgb(148 163 184 / 0.035) 1px, transparent 1px),
       linear-gradient(90deg, rgb(148 163 184 / 0.035) 1px, transparent 1px);
-    background-size: auto, auto, 40px 40px, 40px 40px;
+    background-size:
+      auto,
+      auto,
+      40px 40px,
+      40px 40px;
     background-attachment: fixed;
   }
   :focus-visible {
@@ -87,7 +130,12 @@
 }
 
 @utility skeleton {
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.03) 0%, rgb(255 255 255 / 0.08) 50%, rgb(255 255 255 / 0.03) 100%);
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.03) 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    rgb(255 255 255 / 0.03) 100%
+  );
   background-size: 200% 100%;
   animation: var(--animate-shimmer);
 }

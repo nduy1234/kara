@@ -41,9 +41,18 @@ export function ConfidenceMeter({
         aria-label={`${label} ${pct}%, ${band.label.toLowerCase()}`}
       >
         <div className={cn("h-1.5 rounded-full", band.bar)} style={{ width: `${pct}%` }} />
-        <span className="absolute -top-0.5 h-2.5 w-px bg-slate-300/70" style={{ left: `${threshold * 100}%` }} title={`Threshold ${Math.round(threshold * 100)}%`} aria-hidden />
+        <span
+          className="absolute -top-0.5 h-2.5 w-px bg-slate-300/70"
+          style={{ left: `${threshold * 100}%` }}
+          title={`Threshold ${Math.round(threshold * 100)}%`}
+          aria-hidden
+        />
       </div>
-      {compact && <p className={cn("mt-1 text-[11px] tabular-nums", band.tone)}>{pct}% {band.label.toLowerCase()}</p>}
+      {compact && (
+        <p className={cn("mt-1 text-[11px] tabular-nums", band.tone)}>
+          {pct}% {band.label.toLowerCase()}
+        </p>
+      )}
     </div>
   );
 }

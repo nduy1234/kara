@@ -38,7 +38,7 @@ Every project has a complete, chronological, append-only record of what happened
 2. THE store SHALL reject, before saving, any mutation that changes or removes an existing journal event, verification result, verification decision, task note, analysis run, uploaded inspection evidence, a task's original evidence, or any inspection, task, or verification record. The whole mutation SHALL be discarded.
 3. EACH event's hash SHALL be `SHA-256(previous hash + canonical JSON of the event)`, starting from 64 zeros, with consecutive sequence numbers.
 4. THE journal page SHALL recompute the chain and show "Journal verified" with the event count and head hash, or the first broken event and the reason.
-5. `scripts/verify-journal.mjs` SHALL verify a saved database without running the app and exit non-zero if any event was changed, removed, or reordered.
+5. `scripts/verify-journal.mjs` SHALL verify a saved database without running the app and exit non-zero if any event was changed, removed, or reordered. Because a chain cannot show that its newest events were deleted, WHEN a head hash recorded earlier is passed with `--head` THE script SHALL also exit non-zero unless that event is still in the chain.
 6. WHEN data from an earlier version is loaded THE SYSTEM SHALL add links and categories to legacy events, chain them, save immediately, and record a `system.migrated` event.
 
 ### Requirement 3: Verification history is never overwritten

@@ -49,7 +49,8 @@ export function assertAppendOnly(prev: Readonly<Database>, next: Readonly<Databa
   for (const i of prev.inspections) {
     const n = nextInspections.get(i.id);
     if (!n) throw new IntegrityError(`inspection ${i.id} was removed.`);
-    if (!same(i.frames, n.frames) || !same(i.video, n.video)) throw new IntegrityError(`uploaded evidence of inspection ${i.id} was changed.`);
+    if (!same(i.frames, n.frames) || !same(i.video, n.video))
+      throw new IntegrityError(`uploaded evidence of inspection ${i.id} was changed.`);
     assertPrefix(`Analysis runs of inspection ${i.id}`, i.analyses, n.analyses);
   }
 }

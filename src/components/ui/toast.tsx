@@ -45,7 +45,12 @@ function ToastCard({ item, onClose }: { item: ToastItem; onClose: (id: number) =
         <p className="text-sm font-medium text-white">{item.title}</p>
         {item.body && <p className="mt-0.5 text-xs text-slate-300">{item.body}</p>}
       </div>
-      <button type="button" onClick={() => onClose(item.id)} className="rounded p-0.5 text-slate-400 hover:text-white" aria-label="Dismiss notification">
+      <button
+        type="button"
+        onClick={() => onClose(item.id)}
+        className="rounded p-0.5 text-slate-400 hover:text-white"
+        aria-label="Dismiss notification"
+      >
         <X className="size-4" aria-hidden />
       </button>
     </li>

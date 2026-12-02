@@ -47,7 +47,9 @@ export default async function VerificationPage({ searchParams }: { searchParams:
   const history = selected?.verifications ?? [];
   const v = history.find((x) => x.id === first(sp.v)) ?? history[0] ?? null;
   const isLatest = v !== null && v.id === history[0]?.id;
-  const canVerify = d ? VERIFIABLE_STATUSES.includes(d.status) && !(d.status === "requires_human_review" && history.length === 0) : false;
+  const canVerify = d
+    ? VERIFIABLE_STATUSES.includes(d.status) && !(d.status === "requires_human_review" && history.length === 0)
+    : false;
   const safety = d ? isSafetyCritical(d) : false;
   const before = v?.before ?? (d?.evidenceImage ? { fileName: d.evidenceImage, timestampSec: d.timestampSec } : null);
 
@@ -69,9 +71,16 @@ export default async function VerificationPage({ searchParams }: { searchParams:
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Verification queue" description={`${queue.length} task${queue.length === 1 ? "" : "s"} submitted, pending, or awaiting a decision`} />
+            <CardHeader
+              title="Verification queue"
+              description={`${queue.length} task${queue.length === 1 ? "" : "s"} submitted, pending, or awaiting a decision`}
+            />
             {queue.length === 0 ? (
-              <EmptyState mood="happy" title="Nothing to verify." description="Tasks appear here when a contractor submits a repair." />
+              <EmptyState
+                mood="happy"
+                title="Nothing to verify."
+                description="Tasks appear here when a contractor submits a repair."
+              />
             ) : (
               <ul className="space-y-1 p-2">
                 {queue.map((q) => (
@@ -79,14 +88,26 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     <Link
                       href={`/verification?defect=${q.id}`}
                       aria-current={q.id === selectedId ? "true" : undefined}
-                      className={cn("flex gap-3 rounded-xl p-2.5 transition-colors", q.id === selectedId ? "bg-volt-500/10 ring-1 ring-volt-400/40" : "hover:bg-white/[0.04]")}
+                      className={cn(
+                        "flex gap-3 rounded-xl p-2.5 transition-colors",
+                        q.id === selectedId ? "bg-volt-500/10 ring-1 ring-volt-400/40" : "hover:bg-white/[0.04]",
+                      )}
                     >
                       <span className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-md bg-ink-800 ring-1 ring-line">
-                        {q.evidenceImage && <img src={evidencePath(q.evidenceImage)} alt="" loading="lazy" className="size-full object-cover" />}
+                        {q.evidenceImage && (
+                          <img
+                            src={evidencePath(q.evidenceImage)}
+                            alt=""
+                            loading="lazy"
+                            className="size-full object-cover"
+                          />
+                        )}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-white">{q.title}</span>
-                        <span className="block truncate text-xs text-slate-400">{q.contractor?.company ?? "Unassigned"} · @ {formatTimestamp(q.timestampSec)}</span>
+                        <span className="block truncate text-xs text-slate-400">
+                          {q.contractor?.company ?? "Unassigned"} · @ {formatTimestamp(q.timestampSec)}
+                        </span>
                         <span className="mt-1 flex flex-wrap gap-1">
                           <StatusBadge status={q.status} />
                           {isSafetyCritical(q) && <Badge tone="rose">Safety-critical</Badge>}
@@ -103,7 +124,16 @@ export default async function VerificationPage({ searchParams }: { searchParams:
         <div className="space-y-6 xl:col-span-8">
           {!d ? (
             <Card>
-              <EmptyState mood="happy" title="No defect selected." description="Choose a defect above, or open one from the queue." action={<ButtonLink href="/coordinator" variant="secondary">Open the coordinator</ButtonLink>} />
+              <EmptyState
+                mood="happy"
+                title="No defect selected."
+                description="Choose a defect above, or open one from the queue."
+                action={
+                  <ButtonLink href="/coordinator" variant="secondary">
+                    Open the coordinator
+                  </ButtonLink>
+                }
+              />
             </Card>
           ) : (
             <>
@@ -118,8 +148,15 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={d.status} />
                       <SeverityBadge severity={d.severity} />
-                      {safety && <Badge tone="rose" dot>Safety-critical</Badge>}
-                      <Link href={`/defects/${d.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-volt-300 hover:text-volt-200">
+                      {safety && (
+                        <Badge tone="rose" dot>
+                          Safety-critical
+                        </Badge>
+                      )}
+                      <Link
+                        href={`/defects/${d.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-volt-300 hover:text-volt-200"
+                      >
                         Task <ArrowUpRight className="size-3.5" aria-hidden />
                       </Link>
                     </div>
@@ -132,19 +169,28 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                     bestAfterIndex={v?.bestAfterIndex ?? 0}
                     observations={v?.observations ?? []}
                     beforeLabel={`Detected ${formatDateTime(d.detectedAt)} · @ ${formatTimestamp(d.timestampSec)}`}
-                    afterLabel={v ? `${v.sourceType === "video" ? "Video" : v.sourceType === "images" ? "Photos" : "Sample"} · ${formatDateTime(v.createdAt)}` : undefined}
+                    afterLabel={
+                      v
+                        ? `${v.sourceType === "video" ? "Video" : v.sourceType === "images" ? "Photos" : "Sample"} · ${formatDateTime(v.createdAt)}`
+                        : undefined
+                    }
                   />
                 </CardBody>
               </Card>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <Card>
-                  <CardHeader title={v ? "Verification result" : "No verification yet"} description={v && !isLatest ? "Earlier attempt" : undefined} />
+                  <CardHeader
+                    title={v ? "Verification result" : "No verification yet"}
+                    description={v && !isLatest ? "Earlier attempt" : undefined}
+                  />
                   <CardBody>
                     {v ? (
                       <VerificationResult v={v} threshold={settings.confidenceThreshold} />
                     ) : (
-                      <p className="text-sm text-slate-400">Upload follow-up evidence to compare it with the original.</p>
+                      <p className="text-sm text-slate-400">
+                        Upload follow-up evidence to compare it with the original.
+                      </p>
                     )}
                   </CardBody>
                 </Card>
@@ -158,25 +204,50 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                       location: d.location,
                     })}
                   />
-                  {v && isLatest && (d.status === "requires_human_review" || d.status === "visually_verified" || d.status === "unresolved") && (
-                    <Card glow={d.status === "requires_human_review"}>
-                      <CardHeader title={d.status === "requires_human_review" ? "Human decision required" : "Change the outcome"} icon={<ShieldCheck className="size-4" aria-hidden />} />
-                      <CardBody>
-                        <HumanDecision verificationId={v.id} aiVerdict={v.verdict} safetyCritical={v.safetyCritical} pending={d.status === "requires_human_review"} current={d.status === "visually_verified" || d.status === "unresolved" ? d.status : null} />
-                      </CardBody>
-                    </Card>
-                  )}
+                  {v &&
+                    isLatest &&
+                    (d.status === "requires_human_review" ||
+                      d.status === "visually_verified" ||
+                      d.status === "unresolved") && (
+                      <Card glow={d.status === "requires_human_review"}>
+                        <CardHeader
+                          title={
+                            d.status === "requires_human_review" ? "Human decision required" : "Change the outcome"
+                          }
+                          icon={<ShieldCheck className="size-4" aria-hidden />}
+                        />
+                        <CardBody>
+                          <HumanDecision
+                            verificationId={v.id}
+                            aiVerdict={v.verdict}
+                            safetyCritical={v.safetyCritical || safety}
+                            pending={d.status === "requires_human_review"}
+                            current={d.status === "visually_verified" || d.status === "unresolved" ? d.status : null}
+                          />
+                        </CardBody>
+                      </Card>
+                    )}
                   {canVerify ? (
                     <Card>
-                      <CardHeader title={history.length ? "Upload new follow-up evidence" : "Upload follow-up evidence"} description="Video or up to 8 photos of the repaired area" />
+                      <CardHeader
+                        title={history.length ? "Upload new follow-up evidence" : "Upload follow-up evidence"}
+                        description="Video or up to 8 photos of the repaired area"
+                      />
                       <CardBody>
-                        <VerifyForm defectId={d.id} isRealAI={provider.isRealAI} sampleAvailable={Boolean(d.inspection?.isSample)} />
+                        <VerifyForm
+                          defectId={d.id}
+                          isRealAI={provider.isRealAI}
+                          sampleAvailable={Boolean(d.inspection?.isSample)}
+                        />
                       </CardBody>
                     </Card>
                   ) : (
                     <p className="rounded-xl border border-line bg-ink-900/50 p-4 text-sm text-slate-300">
-                      This task is <span className="font-medium text-white">{DEFECT_STATUS_LABEL[d.status]}</span>. Follow-up uploads open when the contractor submits the repair.{" "}
-                      <Link href={`/defects/${d.id}`} className="font-medium text-volt-300 hover:text-volt-200">Open the task</Link>
+                      This task is <span className="font-medium text-white">{DEFECT_STATUS_LABEL[d.status]}</span>.
+                      Follow-up uploads open when the contractor submits the repair.{" "}
+                      <Link href={`/defects/${d.id}`} className="font-medium text-volt-300 hover:text-volt-200">
+                        Open the task
+                      </Link>
                     </p>
                   )}
                 </div>
@@ -188,11 +259,28 @@ export default async function VerificationPage({ searchParams }: { searchParams:
                   <ul className="divide-y divide-line">
                     {history.map((h, i) => (
                       <li key={h.id}>
-                        <Link href={`/verification?defect=${d.id}&v=${h.id}`} aria-current={h.id === v?.id ? "true" : undefined} className={cn("flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]", h.id === v?.id && "bg-white/[0.03]")}>
+                        <Link
+                          href={`/verification?defect=${d.id}&v=${h.id}`}
+                          aria-current={h.id === v?.id ? "true" : undefined}
+                          className={cn(
+                            "flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]",
+                            h.id === v?.id && "bg-white/[0.03]",
+                          )}
+                        >
                           <span className="font-mono text-xs text-slate-500">#{history.length - i}</span>
-                          <Badge tone={OUTCOME_TONE[effectiveOutcome(h)]} dot>{OUTCOME_LABEL[effectiveOutcome(h)]}</Badge>
-                          {h.decisions.length > 0 && <Badge tone="violet">{h.decisions.length} human decision{h.decisions.length === 1 ? "" : "s"} · original {OUTCOME_LABEL[h.outcome].toLowerCase()}</Badge>}
-                          <span className="text-xs text-slate-400">{percent(h.confidence)} · {h.frames.length} image{h.frames.length === 1 ? "" : "s"} · {h.provider === "demo" ? "Demo mode" : h.model}</span>
+                          <Badge tone={OUTCOME_TONE[effectiveOutcome(h)]} dot>
+                            {OUTCOME_LABEL[effectiveOutcome(h)]}
+                          </Badge>
+                          {h.decisions.length > 0 && (
+                            <Badge tone="violet">
+                              {h.decisions.length} human decision{h.decisions.length === 1 ? "" : "s"} · original{" "}
+                              {OUTCOME_LABEL[h.outcome].toLowerCase()}
+                            </Badge>
+                          )}
+                          <span className="text-xs text-slate-400">
+                            {percent(h.confidence)} · {h.frames.length} image{h.frames.length === 1 ? "" : "s"} ·{" "}
+                            {h.provider === "demo" ? "Demo mode" : h.model}
+                          </span>
                           <span className="ml-auto text-xs text-slate-400">{formatDateTime(h.createdAt)}</span>
                         </Link>
                       </li>
@@ -208,21 +296,30 @@ export default async function VerificationPage({ searchParams }: { searchParams:
       <Card className="mt-6">
         <CardHeader title="Recent results" description="Latest repair verifications across all projects" />
         {recent.length === 0 ? (
-          <CardBody><p className="text-sm text-slate-400">No verifications yet.</p></CardBody>
+          <CardBody>
+            <p className="text-sm text-slate-400">No verifications yet.</p>
+          </CardBody>
         ) : (
           <ul className="divide-y divide-line">
             {recent.map(({ v: r, d: rd }) => (
               <li key={r.id}>
-                <Link href={rd ? `/verification?defect=${rd.id}&v=${r.id}` : "/verification"} className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4">
+                <Link
+                  href={rd ? `/verification?defect=${rd.id}&v=${r.id}` : "/verification"}
+                  className="flex flex-col gap-1 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4"
+                >
                   <span className="flex shrink-0 items-center gap-2">
-                    <Badge tone={OUTCOME_TONE[effectiveOutcome(r)]} dot>{OUTCOME_LABEL[effectiveOutcome(r)]}</Badge>
+                    <Badge tone={OUTCOME_TONE[effectiveOutcome(r)]} dot>
+                      {OUTCOME_LABEL[effectiveOutcome(r)]}
+                    </Badge>
                     {r.provider === "demo" && <Badge tone="amber">Demo</Badge>}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-white">{rd?.title ?? "Deleted task"}</span>
                     <span className="block truncate text-xs text-slate-400">{r.outcomeReasons[0]}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-slate-400 tabular-nums">{percent(r.confidence)} · {formatDateTime(r.createdAt)}</span>
+                  <span className="shrink-0 text-xs text-slate-400 tabular-nums">
+                    {percent(r.confidence)} · {formatDateTime(r.createdAt)}
+                  </span>
                 </Link>
               </li>
             ))}

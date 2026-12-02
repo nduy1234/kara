@@ -53,10 +53,12 @@ export default async function DashboardPage() {
               <p className="text-xs font-medium tracking-wide text-slate-400 uppercase">Repair progress</p>
               <p className="mt-1 text-sm text-slate-300">
                 <span className="font-semibold text-white">{d.totals.verified}</span> of{" "}
-                <span className="font-semibold text-white">{d.totals.verified + d.totals.openDefects}</span> actionable defects verified.
+                <span className="font-semibold text-white">{d.totals.verified + d.totals.openDefects}</span> actionable
+                defects verified.
               </p>
               <p className="mt-2 text-xs text-slate-400">
-                AI pass rate {d.passRate === null ? "—" : percent(d.passRate)} over {d.verificationCount} check{d.verificationCount === 1 ? "" : "s"}
+                AI pass rate {d.passRate === null ? "—" : percent(d.passRate)} over {d.verificationCount} check
+                {d.verificationCount === 1 ? "" : "s"}
               </p>
             </div>
           </CardBody>
@@ -64,7 +66,13 @@ export default async function DashboardPage() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Inspections" value={d.totals.inspections} icon={ScanSearch} hint={`${d.projects.length} active projects`} href="/inspections" />
+        <StatCard
+          label="Inspections"
+          value={d.totals.inspections}
+          icon={ScanSearch}
+          hint={`${d.projects.length} active projects`}
+          href="/inspections"
+        />
         <StatCard
           label="Outstanding defects"
           value={d.totals.openDefects}
@@ -78,7 +86,13 @@ export default async function DashboardPage() {
           value={d.totals.awaitingVerification}
           icon={Clock}
           accent="violet"
-          hint={d.totals.awaitingVerification ? "Repair detected. Verification required." : d.totals.unresolved ? `${d.totals.unresolved} unresolved after verification` : "Queue is clear"}
+          hint={
+            d.totals.awaitingVerification
+              ? "Repair detected. Verification required."
+              : d.totals.unresolved
+                ? `${d.totals.unresolved} unresolved after verification`
+                : "Queue is clear"
+          }
           href="/verification"
         />
         <StatCard
@@ -87,7 +101,11 @@ export default async function DashboardPage() {
           icon={CircleCheck}
           accent="emerald"
           progress={d.repairProgress}
-          hint={d.repairProgress === null ? "No actionable defects yet" : `${percent(d.repairProgress)} of actionable defects`}
+          hint={
+            d.repairProgress === null
+              ? "No actionable defects yet"
+              : `${percent(d.repairProgress)} of actionable defects`
+          }
           href="/punch-list?status=visually_verified"
         />
       </div>
@@ -113,7 +131,10 @@ export default async function DashboardPage() {
             <ul className="w-full space-y-2.5">
               {(["critical", "major", "minor"] as const).map((s) => (
                 <li key={s}>
-                  <Link href={`/punch-list?severity=${s}`} className="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-white/[0.04]">
+                  <Link
+                    href={`/punch-list?severity=${s}`}
+                    className="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-white/[0.04]"
+                  >
                     <span className="flex items-center gap-2 text-slate-300">
                       <span className="size-2.5 rounded-sm" style={{ background: SEVERITY_COLORS[s] }} aria-hidden />
                       {s[0]!.toUpperCase() + s.slice(1)}
@@ -128,10 +149,25 @@ export default async function DashboardPage() {
       </div>
 
       <Card className="mt-6">
-        <CardHeader title="Repair pipeline" description="Where every repair task sits right now" action={<CardLink href="/coordinator">Coordinator</CardLink>} />
+        <CardHeader
+          title="Repair pipeline"
+          description="Where every repair task sits right now"
+          action={<CardLink href="/coordinator">Coordinator</CardLink>}
+        />
         <CardBody>
           <SegmentBar
-            segments={(["awaiting_review", "requires_human_review", "assigned", "in_progress", "unresolved", "repair_submitted", "verification_pending", "visually_verified"] as const).map((st) => ({
+            segments={(
+              [
+                "awaiting_review",
+                "requires_human_review",
+                "assigned",
+                "in_progress",
+                "unresolved",
+                "repair_submitted",
+                "verification_pending",
+                "visually_verified",
+              ] as const
+            ).map((st) => ({
               label: DEFECT_STATUS_LABEL[st],
               value: st === "awaiting_review" ? d.byStatus.awaiting_review + d.byStatus.detected : d.byStatus[st],
               color: STATUS_COLOR[st],
@@ -142,7 +178,11 @@ export default async function DashboardPage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <CardHeader title="Projects" description="Open risk and progress by project" action={<CardLink href="/projects">Project records</CardLink>} />
+          <CardHeader
+            title="Projects"
+            description="Open risk and progress by project"
+            action={<CardLink href="/projects">Project records</CardLink>}
+          />
           {d.projects.length === 0 ? (
             <EmptyState title="No projects yet" />
           ) : (
@@ -150,11 +190,21 @@ export default async function DashboardPage() {
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="text-[11px] tracking-wide text-slate-400 uppercase">
                   <tr className="border-b border-line">
-                    <th scope="col" className="px-5 py-2.5 font-medium">Project</th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">Inspections</th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">Open</th>
-                    <th scope="col" className="px-3 py-2.5 font-medium">Critical</th>
-                    <th scope="col" className="w-40 px-5 py-2.5 font-medium">Progress</th>
+                    <th scope="col" className="px-5 py-2.5 font-medium">
+                      Project
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      Inspections
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      Open
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      Critical
+                    </th>
+                    <th scope="col" className="w-40 px-5 py-2.5 font-medium">
+                      Progress
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -163,16 +213,30 @@ export default async function DashboardPage() {
                     return (
                       <tr key={p.id} className="transition-colors hover:bg-white/[0.03]">
                         <td className="px-5 py-3">
-                          <Link href={`/projects/${p.id}`} className="font-medium text-white hover:text-volt-200">{p.name}</Link>
-                          <p className="text-xs text-slate-400">{p.address} · last walk {formatDate(p.lastInspection)}</p>
+                          <Link href={`/projects/${p.id}`} className="font-medium text-white hover:text-volt-200">
+                            {p.name}
+                          </Link>
+                          <p className="text-xs text-slate-400">
+                            {p.address} · last walk {formatDate(p.lastInspection)}
+                          </p>
                         </td>
                         <td className="px-3 py-3 text-slate-300 tabular-nums">{p.inspections}</td>
                         <td className="px-3 py-3 text-slate-300 tabular-nums">{p.open}</td>
-                        <td className={p.critical ? "px-3 py-3 font-semibold text-rose-300 tabular-nums" : "px-3 py-3 text-slate-400 tabular-nums"}>{p.critical}</td>
+                        <td
+                          className={
+                            p.critical
+                              ? "px-3 py-3 font-semibold text-rose-300 tabular-nums"
+                              : "px-3 py-3 text-slate-400 tabular-nums"
+                          }
+                        >
+                          {p.critical}
+                        </td>
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2">
                             <MiniBar value={p.verified} max={p.total} tone="emerald" className="flex-1" />
-                            <span className="w-9 text-right text-xs text-slate-300 tabular-nums">{p.total ? percent(pct) : "—"}</span>
+                            <span className="w-9 text-right text-xs text-slate-300 tabular-nums">
+                              {p.total ? percent(pct) : "—"}
+                            </span>
                           </div>
                         </td>
                       </tr>
@@ -210,14 +274,22 @@ export default async function DashboardPage() {
           <ul className="divide-y divide-line">
             {d.recentInspections.map((i) => (
               <li key={i.id}>
-                <Link href={`/inspections/${i.id}`} className="group flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]">
+                <Link
+                  href={`/inspections/${i.id}`}
+                  className="group flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]"
+                >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-white">{i.title}</p>
-                    <p className="text-xs text-slate-400">{formatDate(i.createdAt)} · {i.location || "No location"}</p>
+                    <p className="text-xs text-slate-400">
+                      {formatDate(i.createdAt)} · {i.location || "No location"}
+                    </p>
                   </div>
                   <span className="flex shrink-0 items-center gap-2">
                     <InspectionStatusBadge status={i.status} />
-                    <ArrowUpRight className="size-4 text-slate-500 transition-colors group-hover:text-volt-300" aria-hidden />
+                    <ArrowUpRight
+                      className="size-4 text-slate-500 transition-colors group-hover:text-volt-300"
+                      aria-hidden
+                    />
                   </span>
                 </Link>
               </li>

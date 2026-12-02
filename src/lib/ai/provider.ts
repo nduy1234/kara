@@ -70,15 +70,37 @@ export function providerStatus(settings: Settings): ProviderStatus {
     case "gemini":
       return keys.gemini
         ? { ...gemini, apiKeyConfigured: true, reason: "Gemini selected and GEMINI_API_KEY is configured." }
-        : { ...gemini, apiKeyConfigured: false, reason: "Gemini selected but GEMINI_API_KEY is missing. Analysis will fail until it is set." };
+        : {
+            ...gemini,
+            apiKeyConfigured: false,
+            reason: "Gemini selected but GEMINI_API_KEY is missing. Analysis will fail until it is set.",
+          };
     case "openai":
       return keys.openai
         ? { ...openai, apiKeyConfigured: true, reason: `OpenAI-compatible provider at ${openaiHost} is configured.` }
-        : { ...openai, apiKeyConfigured: false, reason: "OpenAI-compatible provider selected but OPENAI_API_KEY is missing. Analysis will fail until it is set." };
+        : {
+            ...openai,
+            apiKeyConfigured: false,
+            reason:
+              "OpenAI-compatible provider selected but OPENAI_API_KEY is missing. Analysis will fail until it is set.",
+          };
     case "auto":
-      if (keys.gemini) return { ...gemini, apiKeyConfigured: true, reason: "Auto: using Gemini because GEMINI_API_KEY is configured." };
-      if (keys.openai) return { ...openai, apiKeyConfigured: true, reason: `Auto: using the OpenAI-compatible provider at ${openaiHost}.` };
-      return { ...demo, reason: "Auto: no AI credentials are configured, so PhantomInspect runs in Demo mode with simulated results." };
+      if (keys.gemini)
+        return {
+          ...gemini,
+          apiKeyConfigured: true,
+          reason: "Auto: using Gemini because GEMINI_API_KEY is configured.",
+        };
+      if (keys.openai)
+        return {
+          ...openai,
+          apiKeyConfigured: true,
+          reason: `Auto: using the OpenAI-compatible provider at ${openaiHost}.`,
+        };
+      return {
+        ...demo,
+        reason: "Auto: no AI credentials are configured, so PhantomInspect runs in Demo mode with simulated results.",
+      };
   }
 }
 
@@ -88,7 +110,11 @@ export function resolveProvider(settings: Settings): AIProvider {
     case "gemini":
       return new GeminiProvider(env.geminiApiKey, status.model);
     case "openai":
-      return new OpenAICompatibleProvider({ apiKey: env.openaiApiKey, baseUrl: env.openaiBaseUrl, model: status.model });
+      return new OpenAICompatibleProvider({
+        apiKey: env.openaiApiKey,
+        baseUrl: env.openaiBaseUrl,
+        model: status.model,
+      });
     case "demo":
       return new DemoProvider();
   }

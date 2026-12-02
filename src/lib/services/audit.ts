@@ -28,7 +28,14 @@ export function recordAudit(
 
 /** Newest-first events for one or more records (used by detail pages). */
 export async function listAudit(
-  opts: { entityId?: string; entityIds?: string[]; entityType?: AuditEntityType; defectId?: string; inspectionId?: string; limit?: number } = {},
+  opts: {
+    entityId?: string;
+    entityIds?: string[];
+    entityType?: AuditEntityType;
+    defectId?: string;
+    inspectionId?: string;
+    limit?: number;
+  } = {},
 ): Promise<AuditEvent[]> {
   const db = await readDb();
   let events = [...db.audit].reverse();

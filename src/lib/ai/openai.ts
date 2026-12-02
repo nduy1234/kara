@@ -1,9 +1,11 @@
 import "server-only";
 import type { AnalysisResult, VerificationResult } from "@/lib/domain/schemas";
 import type { FrameData } from "@/lib/files";
-import { inspectionPrompt, parseModelJson, verificationPrompt } from "./prompts";
+import { inspectionPrompt } from "./inspection-prompt";
+import { parseModelJson } from "./json";
 import type { AIProvider, AnalyzeInput, VerifyInput } from "./provider";
 import { validateAnalysis, validateVerification } from "./validate";
+import { verificationPrompt } from "./verification-prompt";
 
 type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail: "auto" } };
 
@@ -32,13 +34,18 @@ export class OpenAICompatibleProvider implements AIProvider {
   }
 
   async analyzeInspection(input: AnalyzeInput): Promise<AnalysisResult> {
-    const content: ContentPart[] = [{ type: "text", text: inspectionPrompt({ ...input, frameCount: input.frames.length }) }];
-    for (const f of input.frames) content.push({ type: "text", text: `Frame ${f.index} at ${f.timestampSec.toFixed(1)}s` }, image(f));
+    const content: ContentPart[] = [
+      { type: "text", text: inspectionPrompt({ ...input, frameCount: input.frames.length }) },
+    ];
+    for (const f of input.frames)
+      content.push({ type: "text", text: `Frame ${f.index} at ${f.timestampSec.toFixed(1)}s` }, image(f));
     return validateAnalysis(await this.complete(content), input.frames.length);
   }
 
   async verifyRepair(input: VerifyInput): Promise<VerificationResult> {
-    const content: ContentPart[] = [{ type: "text", text: verificationPrompt(input.defect, Boolean(input.before), input.after.length) }];
+    const content: ContentPart[] = [
+      { type: "text", text: verificationPrompt(input.defect, Boolean(input.before), input.after.length) },
+    ];
     if (input.before) content.push({ type: "text", text: "BEFORE" }, image(input.before));
     input.after.forEach((f, i) => content.push({ type: "text", text: `AFTER ${i}` }, image(f)));
     return validateVerification(await this.complete(content), input.after.length);
@@ -59,8 +66,13 @@ export class OpenAICompatibleProvider implements AIProvider {
     });
     if (!res.ok) {
       // Surface the provider's error message, never the request (which holds the key header).
-      const detail = await res.json().then((b: { error?: { message?: string } }) => b?.error?.message).catch(() => null);
-      throw new Error(`OpenAI-compatible API returned ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ""}`);
+      const detail = await res
+        .json()
+        .then((b: { error?: { message?: string } }) => b?.error?.message)
+        .catch(() => null);
+      throw new Error(
+        `OpenAI-compatible API returned ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ""}`,
+      );
     }
     const body = (await res.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
     const text = body.choices?.[0]?.message?.content;

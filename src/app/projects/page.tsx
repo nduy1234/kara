@@ -32,10 +32,19 @@ export default async function ProjectsPage() {
                 <div className="space-y-4 p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Link href={`/projects/${r.project.id}`} className="font-display text-lg font-semibold text-white hover:text-volt-200">{r.project.name}</Link>
+                      <Link
+                        href={`/projects/${r.project.id}`}
+                        className="font-display text-lg font-semibold text-white hover:text-volt-200"
+                      >
+                        {r.project.name}
+                      </Link>
                       <p className="text-xs text-slate-400">{r.project.address}</p>
                     </div>
-                    <Link href={`/projects/${r.project.id}`} aria-label={`Open ${r.project.name}`} className="text-slate-500 hover:text-volt-300">
+                    <Link
+                      href={`/projects/${r.project.id}`}
+                      aria-label={`Open ${r.project.name}`}
+                      className="text-slate-500 hover:text-volt-300"
+                    >
                       <ArrowUpRight className="size-5" aria-hidden />
                     </Link>
                   </div>
@@ -53,13 +62,27 @@ export default async function ProjectsPage() {
                       </div>
                     ))}
                   </dl>
-                  <div className="flex h-2 overflow-hidden rounded-full bg-white/5" role="img" aria-label={`${r.record.verified} of ${r.record.total} verified`}>
+                  <div
+                    className="flex h-2 overflow-hidden rounded-full bg-white/5"
+                    role="img"
+                    aria-label={`${r.record.verified} of ${r.record.total} verified`}
+                  >
                     {[...PIPELINE, "unresolved", "requires_human_review", "dismissed"].map((s) => {
                       const n = r.tasks.filter((t) => t.status === s).length;
-                      return n ? <span key={s} style={{ width: `${(n / total) * 100}%`, background: STATUS_COLOR[s as keyof typeof STATUS_COLOR] }} /> : null;
+                      return n ? (
+                        <span
+                          key={s}
+                          style={{
+                            width: `${(n / total) * 100}%`,
+                            background: STATUS_COLOR[s as keyof typeof STATUS_COLOR],
+                          }}
+                        />
+                      ) : null;
                     })}
                   </div>
-                  <p className="text-xs text-slate-500">{last ? `Last inspection ${formatDate(last.createdAt)}` : "No inspections yet"}</p>
+                  <p className="text-xs text-slate-500">
+                    {last ? `Last inspection ${formatDate(last.createdAt)}` : "No inspections yet"}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     <Link href={`/projects/${r.project.id}`} className={buttonClass("secondary", "sm")}>
                       <History className="size-3.5" aria-hidden /> Open record

@@ -32,5 +32,5 @@
 - [x] 9. Timeline markers under the evidence player
   - _Requirements: 4.1_
 
-- [ ] 10. Unit tests for `FindingSchema`, `normalizeCategory`, and Demo provider determinism
+- [x] 10. Unit tests for `FindingSchema`, `normalizeCategory`, and Demo provider determinism (`tests/unit/validate.test.ts`, `demo-inspection.test.ts`)
   - _Requirements: 1.3, 1.5, 1.7_

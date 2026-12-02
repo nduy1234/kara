@@ -46,7 +46,10 @@ export function suggestContractor(
   contractors: Contractor[],
   openLoad: Record<string, number>,
 ): Contractor | null {
-  const keywords = [...(TITLE_TRADE.find(([re]) => re.test(d.title))?.[1] ?? []), ...CATEGORY_TRADE[d.category].keywords];
+  const keywords = [
+    ...(TITLE_TRADE.find(([re]) => re.test(d.title))?.[1] ?? []),
+    ...CATEGORY_TRADE[d.category].keywords,
+  ];
   const ranked = contractors
     .map((c) => ({ c, score: tradeScore(c, keywords), load: openLoad[c.id] ?? 0 }))
     .filter((x) => x.score > 0)
@@ -60,7 +63,12 @@ const SAFETY_CATEGORIES: DefectCategory[] = ["exposed_wiring", "missing_material
 const BASE_PRIORITY: Record<Severity, Priority> = { critical: 1, major: 2, minor: 3 };
 const DUE_DAYS: Record<Priority, number> = { 1: 2, 2: 5, 3: 10, 4: 14 };
 
-export const PRIORITY_LABEL: Record<Priority, string> = { 1: "P1 · Urgent", 2: "P2 · High", 3: "P3 · Normal", 4: "P4 · Low" };
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  1: "P1 · Urgent",
+  2: "P2 · High",
+  3: "P3 · Normal",
+  4: "P4 · Low",
+};
 
 export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(toIso.slice(0, 10)) - Date.parse(fromIso.slice(0, 10))) / 86_400_000);
@@ -115,7 +123,8 @@ export function suggestDueDate(priority: Priority, today: string): string {
 
 /* ---------- Next action ---------- */
 
-export type ActionKind = "review" | "approve_assign" | "follow_up" | "verify" | "send_back" | "decide" | "wait" | "none";
+export type ActionKind =
+  "review" | "approve_assign" | "follow_up" | "verify" | "send_back" | "decide" | "wait" | "none";
 
 export interface NextAction {
   kind: ActionKind;
@@ -138,30 +147,86 @@ export function nextAction(
     case "detected":
     case "awaiting_review":
       return ctx.suggestedName
-        ? { kind: "approve_assign", label: `Review and approve for ${ctx.suggestedName}`, reason: "AI-generated task waiting for your approval.", href, urgency: base - 3 }
-        : { kind: "review", label: "Review and choose a contractor", reason: "No contractor matches this trade yet.", href, urgency: base - 3 };
+        ? {
+            kind: "approve_assign",
+            label: `Review and approve for ${ctx.suggestedName}`,
+            reason: "AI-generated task waiting for your approval.",
+            href,
+            urgency: base - 3,
+          }
+        : {
+            kind: "review",
+            label: "Review and choose a contractor",
+            reason: "No contractor matches this trade yet.",
+            href,
+            urgency: base - 3,
+          };
     case "requires_human_review":
-      return { kind: "decide", label: "Review the evidence and decide", reason: "The AI was not confident enough to decide on its own.", href, urgency: base - 4 };
+      return {
+        kind: "decide",
+        label: "Review the evidence and decide",
+        reason: "The AI was not confident enough to decide on its own.",
+        href,
+        urgency: base - 4,
+      };
     case "assigned":
     case "in_progress":
       if (late)
-        return { kind: "follow_up", label: `Follow up with ${ctx.contractorName ?? "the contractor"}`, reason: `${late} day${late === 1 ? "" : "s"} overdue.`, href, urgency: base - 6 - Math.min(late, 9) };
+        return {
+          kind: "follow_up",
+          label: `Follow up with ${ctx.contractorName ?? "the contractor"}`,
+          reason: `${late} day${late === 1 ? "" : "s"} overdue.`,
+          href,
+          urgency: base - 6 - Math.min(late, 9),
+        };
       return {
         kind: "wait",
-        label: d.status === "assigned" ? `Waiting for ${ctx.contractorName ?? "contractor"} to start` : `${ctx.contractorName ?? "Contractor"} is working on it`,
-        reason: dueIn === null ? "No due date set." : dueIn === 0 ? "Due today." : `Due in ${dueIn} day${dueIn === 1 ? "" : "s"}.`,
+        label:
+          d.status === "assigned"
+            ? `Waiting for ${ctx.contractorName ?? "contractor"} to start`
+            : `${ctx.contractorName ?? "Contractor"} is working on it`,
+        reason:
+          dueIn === null
+            ? "No due date set."
+            : dueIn === 0
+              ? "Due today."
+              : `Due in ${dueIn} day${dueIn === 1 ? "" : "s"}.`,
         href,
         urgency: base + 5 + (dueIn ?? 5),
       };
     case "repair_submitted":
-      return { kind: "verify", label: "Record a follow-up video and verify", reason: "The contractor reports the repair is done.", href: `/verification?defect=${d.id}`, urgency: base - 5 };
+      return {
+        kind: "verify",
+        label: "Record a follow-up video and verify",
+        reason: "The contractor reports the repair is done.",
+        href: `/verification?defect=${d.id}`,
+        urgency: base - 5,
+      };
     case "verification_pending":
-      return { kind: "wait", label: "Verification in progress", reason: "Phantom is comparing before and after.", href: `/verification?defect=${d.id}`, urgency: base + 2 };
+      return {
+        kind: "wait",
+        label: "Verification in progress",
+        reason: "Phantom is comparing before and after.",
+        href: `/verification?defect=${d.id}`,
+        urgency: base + 2,
+      };
     case "unresolved":
-      return { kind: "send_back", label: `Send back to ${ctx.contractorName ?? "the contractor"}`, reason: "The follow-up still shows the defect.", href, urgency: base - 5 };
+      return {
+        kind: "send_back",
+        label: `Send back to ${ctx.contractorName ?? "the contractor"}`,
+        reason: "The follow-up still shows the defect.",
+        href,
+        urgency: base - 5,
+      };
     case "visually_verified":
     case "dismissed":
-      return { kind: "none", label: "No action needed", reason: d.status === "dismissed" ? "Dismissed." : "Repair verified.", href, urgency: 999 };
+      return {
+        kind: "none",
+        label: "No action needed",
+        reason: d.status === "dismissed" ? "Dismissed." : "Repair verified.",
+        href,
+        urgency: 999,
+      };
   }
 }
 
@@ -197,18 +262,26 @@ export function buildPlan(
   const items: CoordinatorItem[] = defects
     .filter((d) => OPEN_STATUSES.includes(d.status))
     .map((d) => {
-      const contractor = d.contractorId ? byId.get(d.contractorId) ?? null : null;
-      const suggested = d.suggestedContractorId ? byId.get(d.suggestedContractorId) ?? null : null;
+      const contractor = d.contractorId ? (byId.get(d.contractorId) ?? null) : null;
+      const suggested = d.suggestedContractorId ? (byId.get(d.suggestedContractorId) ?? null) : null;
       return {
         defectId: d.id,
         title: d.title,
         status: d.status,
         priority: d.priority,
-        recommendedPriority: recommendPriority(d, { today: opts.today, threshold: opts.threshold, failedVerifications: opts.failedVerifications[d.id] }),
+        recommendedPriority: recommendPriority(d, {
+          today: opts.today,
+          threshold: opts.threshold,
+          failedVerifications: opts.failedVerifications[d.id],
+        }),
         overdueDays: overdueDays(d, opts.today),
         contractorName: contractor?.company ?? null,
         suggestedContractor: suggested ? { id: suggested.id, name: suggested.company } : null,
-        action: nextAction(d, { today: opts.today, contractorName: contractor?.company ?? null, suggestedName: suggested?.company ?? null }),
+        action: nextAction(d, {
+          today: opts.today,
+          contractorName: contractor?.company ?? null,
+          suggestedName: suggested?.company ?? null,
+        }),
       };
     })
     .sort((a, b) => a.action.urgency - b.action.urgency);
@@ -231,19 +304,29 @@ export function buildPlan(
 /** Workload per contractor (open contractor-owned tasks) for suggestions. */
 export function openLoad(defects: Defect[]): Record<string, number> {
   const load: Record<string, number> = {};
-  for (const d of defects) if (d.contractorId && CONTRACTOR_STATUSES.includes(d.status)) load[d.contractorId] = (load[d.contractorId] ?? 0) + 1;
+  for (const d of defects)
+    if (d.contractorId && CONTRACTOR_STATUSES.includes(d.status))
+      load[d.contractorId] = (load[d.contractorId] ?? 0) + 1;
   return load;
 }
 
 /**
  * Draft a reminder for the inspector to copy and send themselves. PhantomInspect never sends it.
  */
-export function draftReminder(d: Pick<Defect, "title" | "location" | "dueDate" | "recommendation">, contractor: Pick<Contractor, "name" | "company">, late: number | null): string {
+export function draftReminder(
+  d: Pick<Defect, "title" | "location" | "dueDate" | "recommendation">,
+  contractor: Pick<Contractor, "name" | "company">,
+  late: number | null,
+): string {
   return [
     `Hi ${contractor.name.split(" ")[0]},`,
     "",
     `Following up on "${d.title}"${d.location ? ` at ${d.location}` : ""}.`,
-    late ? `It was due ${d.dueDate} and is now ${late} day${late === 1 ? "" : "s"} overdue.` : d.dueDate ? `It is due ${d.dueDate}.` : "",
+    late
+      ? `It was due ${d.dueDate} and is now ${late} day${late === 1 ? "" : "s"} overdue.`
+      : d.dueDate
+        ? `It is due ${d.dueDate}.`
+        : "",
     d.recommendation ? `Required fix: ${d.recommendation}` : "",
     "",
     "Please reply with an updated completion date, or let me know when it is ready for verification.",

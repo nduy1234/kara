@@ -12,7 +12,13 @@ export function RecordStatusBadge({ status, large = false }: { status: RecordSta
         : "bg-slate-400/10 text-slate-300 ring-slate-400/20";
   const Icon = status.state === "closed" ? CircleCheck : status.state === "open" ? CircleDot : CircleDashed;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full ring-1 ring-inset", tone, large ? "px-3 py-1 text-sm font-semibold" : "px-2 py-0.5 text-[11px] font-medium")}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full ring-1 ring-inset",
+        tone,
+        large ? "px-3 py-1 text-sm font-semibold" : "px-2 py-0.5 text-[11px] font-medium",
+      )}
+    >
       <Icon className={large ? "size-4" : "size-3"} aria-hidden />
       {status.label}
     </span>

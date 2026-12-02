@@ -2,12 +2,21 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export function Card({ className, children, glow = false }: { className?: string; children: ReactNode; glow?: boolean }) {
+export function Card({
+  className,
+  children,
+  glow = false,
+}: {
+  className?: string;
+  children: ReactNode;
+  glow?: boolean;
+}) {
   return (
     <section
       className={cn(
         "relative min-w-0 rounded-2xl border border-line bg-ink-850/85 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.04),0_24px_48px_-32px_rgb(0_0_0/0.8)] backdrop-blur-sm",
-        glow && "border-volt-500/30 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05),0_0_0_1px_rgb(22_143_255/0.08),0_24px_60px_-30px_rgb(22_143_255/0.45)]",
+        glow &&
+          "border-volt-500/30 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05),0_0_0_1px_rgb(22_143_255/0.08),0_24px_60px_-30px_rgb(22_143_255/0.45)]",
         className,
       )}
     >

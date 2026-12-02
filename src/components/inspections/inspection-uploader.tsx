@@ -23,7 +23,8 @@ function validateFile(f: File, maxUploadMb: number): string | null {
   const okType = /^video\/(mp4|quicktime|webm|x-m4v)$/.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
   if (!okType) return `"${f.name}" is not a supported video. Use MP4, MOV, or WebM.`;
   if (f.size === 0) return "That file is empty.";
-  if (f.size > maxUploadMb * 1024 * 1024) return `That video is ${formatBytes(f.size)}. The limit is ${maxUploadMb} MB.`;
+  if (f.size > maxUploadMb * 1024 * 1024)
+    return `That video is ${formatBytes(f.size)}. The limit is ${maxUploadMb} MB.`;
   return null;
 }
 
@@ -96,7 +97,8 @@ export function InspectionUploader({
           setLiveFrames((prev) => [...prev.slice(-11), frame]);
         },
       });
-      if (result.durationSec > MAX_DURATION_SEC) throw new Error("Videos longer than 30 minutes are not supported. Trim the walkthrough and try again.");
+      if (result.durationSec > MAX_DURATION_SEC)
+        throw new Error("Videos longer than 30 minutes are not supported. Trim the walkthrough and try again.");
       result.frames.forEach((fr) => track(fr.url));
       setDuration(result.durationSec);
       setFrames(result.frames);
@@ -135,7 +137,11 @@ export function InspectionUploader({
       toast(
         isRealAI
           ? { kind: "success", title: "Inspection complete", body: "Review the findings and their evidence frames." }
-          : { kind: "info", title: "Demo inspection ready", body: "Findings are simulated samples on your real frames. No AI analysis was performed." },
+          : {
+              kind: "info",
+              title: "Demo inspection ready",
+              body: "Findings are simulated samples on your real frames. No AI analysis was performed.",
+            },
       );
       router.push(`/inspections/${inspection.id}`);
       router.refresh();
@@ -157,10 +163,23 @@ export function InspectionUploader({
   }
 
   const steps = [
-    { label: "Read video", detail: duration ? `${formatTimestamp(duration)} · ${file ? formatBytes(file.size) : ""}` : "" },
-    { label: "Extract representative frames", detail: phase === "extracting" ? `Scanning ${scan.done}/${scan.total}` : `${frames.length} frames with timestamps` },
-    { label: "Upload video and frames", detail: phase === "uploading" ? `${Math.round(progress * 100)}%` : phase === "analyzing" ? "Done" : "" },
-    { label: isRealAI ? `Analyze frames with ${providerLabel}` : "Attach simulated demo findings", detail: isRealAI ? "Defects, severity, confidence" : "Demo mode: no AI analysis" },
+    {
+      label: "Read video",
+      detail: duration ? `${formatTimestamp(duration)} · ${file ? formatBytes(file.size) : ""}` : "",
+    },
+    {
+      label: "Extract representative frames",
+      detail:
+        phase === "extracting" ? `Scanning ${scan.done}/${scan.total}` : `${frames.length} frames with timestamps`,
+    },
+    {
+      label: "Upload video and frames",
+      detail: phase === "uploading" ? `${Math.round(progress * 100)}%` : phase === "analyzing" ? "Done" : "",
+    },
+    {
+      label: isRealAI ? `Analyze frames with ${providerLabel}` : "Attach simulated demo findings",
+      detail: isRealAI ? "Defects, severity, confidence" : "Demo mode: no AI analysis",
+    },
     { label: "Build structured findings", detail: "Evidence image and timestamp on every finding" },
   ];
   const currentStep = phase === "extracting" ? 1 : phase === "ready" ? 2 : phase === "uploading" ? 2 : step;
@@ -170,17 +189,43 @@ export function InspectionUploader({
     return (
       <div className="space-y-6" aria-live="polite">
         <div className="relative overflow-hidden rounded-xl border border-line bg-black">
-          {preview && <video src={preview} muted autoPlay loop playsInline className="aspect-video w-full object-cover opacity-60" />}
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-scan bg-volt-300 shadow-[0_0_20px_4px_rgb(62_171_255/0.8)] [--scan-h:240px]" aria-hidden />
+          {preview && (
+            <video
+              src={preview}
+              muted
+              autoPlay
+              loop
+              playsInline
+              className="aspect-video w-full object-cover opacity-60"
+            />
+          )}
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-0.5 animate-scan bg-volt-300 shadow-[0_0_20px_4px_rgb(62_171_255/0.8)] [--scan-h:240px]"
+            aria-hidden
+          />
           <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-ink-950/80 py-1 pr-3 pl-1 text-xs text-white backdrop-blur">
             <Ghost mood="scanning" className="size-7" />
-            {phase === "uploading" ? `Uploading ${Math.round(progress * 100)}%` : isRealAI ? "Phantom is inspecting the frames…" : "Preparing demo findings…"}
+            {phase === "uploading"
+              ? `Uploading ${Math.round(progress * 100)}%`
+              : isRealAI
+                ? "Phantom is inspecting the frames…"
+                : "Preparing demo findings…"}
           </div>
         </div>
         {phase === "uploading" && (
           <div className="flex items-center gap-3">
-            <div className="h-1.5 flex-1 rounded-full bg-white/5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Upload progress">
-              <div className="h-1.5 rounded-full bg-volt-400 transition-[width]" style={{ width: `${progress * 100}%` }} />
+            <div
+              className="h-1.5 flex-1 rounded-full bg-white/5"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+              aria-label="Upload progress"
+            >
+              <div
+                className="h-1.5 rounded-full bg-volt-400 transition-[width]"
+                style={{ width: `${progress * 100}%` }}
+              />
             </div>
             <Button type="button" size="sm" variant="ghost" onClick={() => abort.current?.abort()}>
               <CircleX className="size-3.5" aria-hidden /> Cancel
@@ -206,7 +251,9 @@ export function InspectionUploader({
           onDrop={onDrop}
           className={cn(
             "group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-colors focus-within:border-volt-400",
-            dragging ? "border-volt-400 bg-volt-500/10" : "border-line-strong bg-ink-900/50 hover:border-volt-400/60 hover:bg-volt-500/5",
+            dragging
+              ? "border-volt-400 bg-volt-500/10"
+              : "border-line-strong bg-ink-900/50 hover:border-volt-400/60 hover:bg-volt-500/5",
           )}
         >
           <span className="grid size-12 place-items-center rounded-full bg-volt-500/10 text-volt-300 ring-1 ring-volt-400/30 transition-transform group-hover:scale-105">
@@ -214,11 +261,25 @@ export function InspectionUploader({
           </span>
           <span className="mt-4 text-sm font-medium text-white">Drop a walkthrough video, or browse</span>
           <span className="mt-1 text-xs text-slate-400">MP4, MOV, or WebM up to {maxUploadMb} MB and 30 minutes</span>
-          <input id="video" type="file" accept={ACCEPT} className="sr-only" onChange={(e) => void choose(e.target.files?.[0])} />
+          <input
+            id="video"
+            type="file"
+            accept={ACCEPT}
+            className="sr-only"
+            onChange={(e) => void choose(e.target.files?.[0])}
+          />
         </label>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-ink-900/60">
-          {preview && <video src={preview} controls playsInline className="aspect-video w-full bg-black" aria-label="Video preview" />}
+          {preview && (
+            <video
+              src={preview}
+              controls
+              playsInline
+              className="aspect-video w-full bg-black"
+              aria-label="Video preview"
+            />
+          )}
           <div className="flex items-center gap-3 px-4 py-3">
             <Film className="size-5 shrink-0 text-volt-300" aria-hidden />
             <div className="min-w-0 flex-1">
@@ -240,15 +301,26 @@ export function InspectionUploader({
           <p className="mb-2 flex items-center justify-between text-xs text-slate-300">
             <span className="flex items-center gap-1.5">
               <Images className="size-3.5 text-volt-300" aria-hidden />
-              {phase === "extracting" ? `Extracting frames… ${scan.done}/${scan.total}` : `${frames.length} representative frames ready for analysis`}
+              {phase === "extracting"
+                ? `Extracting frames… ${scan.done}/${scan.total}`
+                : `${frames.length} representative frames ready for analysis`}
             </span>
             {phase === "ready" && <span className="text-slate-500">Near-duplicate frames skipped</span>}
           </p>
           <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
             {(phase === "ready" ? frames : liveFrames).map((f) => (
-              <li key={f.timestampSec} className="relative aspect-video overflow-hidden rounded-md bg-ink-800 ring-1 ring-line">
-                <img src={f.url} alt={`Frame at ${formatTimestamp(f.timestampSec)}`} className="size-full object-cover" />
-                <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{formatTimestamp(f.timestampSec)}</span>
+              <li
+                key={f.timestampSec}
+                className="relative aspect-video overflow-hidden rounded-md bg-ink-800 ring-1 ring-line"
+              >
+                <img
+                  src={f.url}
+                  alt={`Frame at ${formatTimestamp(f.timestampSec)}`}
+                  className="size-full object-cover"
+                />
+                <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">
+                  {formatTimestamp(f.timestampSec)}
+                </span>
               </li>
             ))}
             {phase === "extracting" && <li className="skeleton aspect-video rounded-md" aria-hidden />}
@@ -263,7 +335,9 @@ export function InspectionUploader({
         <Field label="Project" htmlFor="projectId">
           <Select id="projectId" name="projectId" required>
             {projects.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
             ))}
           </Select>
         </Field>
@@ -274,10 +348,16 @@ export function InspectionUploader({
       <FormError message={error} />
       <Button type="submit" className="w-full" disabled={phase !== "ready"}>
         <Sparkles className="size-4" aria-hidden />
-        {phase === "extracting" ? "Extracting frames…" : isRealAI ? "Upload and inspect" : "Upload and run demo inspection"}
+        {phase === "extracting"
+          ? "Extracting frames…"
+          : isRealAI
+            ? "Upload and inspect"
+            : "Upload and run demo inspection"}
       </Button>
       {!isRealAI && (
-        <p className="text-xs text-amber-200/80">Demo mode: findings will be simulated sample results attached to your real frames, not AI analysis.</p>
+        <p className="text-xs text-amber-200/80">
+          Demo mode: findings will be simulated sample results attached to your real frames, not AI analysis.
+        </p>
       )}
     </form>
   );

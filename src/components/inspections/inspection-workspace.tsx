@@ -59,7 +59,9 @@ export function InspectionWorkspace({
     }),
     [findings],
   );
-  const shown = findings.filter((f) => (filter === "all" ? true : filter === "review" ? f.belowThreshold : f.severity === filter));
+  const shown = findings.filter((f) =>
+    filter === "all" ? true : filter === "review" ? f.belowThreshold : f.severity === filter,
+  );
 
   function seekTo(t: number, play = true) {
     const v = video.current;
@@ -96,7 +98,9 @@ export function InspectionWorkspace({
               playsInline
               preload="metadata"
               className="aspect-video w-full"
-              onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+              onLoadedMetadata={(e) =>
+                Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)
+              }
               onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime)}
             />
           ) : (
@@ -108,10 +112,16 @@ export function InspectionWorkspace({
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
             <span>Evidence timeline</span>
-            <span className="font-mono tabular-nums">{formatTimestamp(current)} / {formatTimestamp(timelineLength)}</span>
+            <span className="font-mono tabular-nums">
+              {formatTimestamp(current)} / {formatTimestamp(timelineLength)}
+            </span>
           </div>
           <div className="relative h-9 rounded-lg border border-line bg-ink-900/70">
-            <div className="absolute inset-y-0 left-0 rounded-l-lg bg-volt-500/10" style={{ width: `${Math.min(100, (current / timelineLength) * 100)}%` }} aria-hidden />
+            <div
+              className="absolute inset-y-0 left-0 rounded-l-lg bg-volt-500/10"
+              style={{ width: `${Math.min(100, (current / timelineLength) * 100)}%` }}
+              aria-hidden
+            />
             {findings.map((f) => (
               <button
                 key={f.id}
@@ -126,7 +136,13 @@ export function InspectionWorkspace({
                 aria-label={`${humanize(f.severity)} at ${formatTimestamp(f.timestampSec)}: ${f.title}`}
                 title={`${formatTimestamp(f.timestampSec)} · ${f.title}`}
               >
-                <span className={cn("block h-5 w-1.5 rounded-full ring-2 ring-ink-900 transition-transform group-hover:scale-y-125", MARKER[f.severity], active === f.id && "scale-y-125 ring-white/80")} />
+                <span
+                  className={cn(
+                    "block h-5 w-1.5 rounded-full ring-2 ring-ink-900 transition-transform group-hover:scale-y-125",
+                    MARKER[f.severity],
+                    active === f.id && "scale-y-125 ring-white/80",
+                  )}
+                />
               </button>
             ))}
           </div>
@@ -154,7 +170,9 @@ export function InspectionWorkspace({
                       )}
                     >
                       <img src={evidencePath(fr.fileName)} alt="" loading="lazy" className="size-full object-cover" />
-                      <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{formatTimestamp(fr.timestampSec)}</span>
+                      <span className="absolute right-0.5 bottom-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">
+                        {formatTimestamp(fr.timestampSec)}
+                      </span>
                     </button>
                   </li>
                 );
@@ -175,7 +193,9 @@ export function InspectionWorkspace({
               onClick={() => setFilter(t.key)}
               className={cn(
                 "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                filter === t.key ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white",
+                filter === t.key
+                  ? "bg-volt-500 text-white"
+                  : "bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] hover:text-white",
               )}
             >
               {t.label} <span className="tabular-nums opacity-70">{counts[t.key]}</span>
@@ -184,7 +204,11 @@ export function InspectionWorkspace({
         </div>
 
         <ol className="mt-4 space-y-2.5 xl:max-h-[34rem] xl:overflow-y-auto xl:pr-1">
-          {shown.length === 0 && <li className="rounded-xl border border-dashed border-line-strong p-6 text-center text-sm text-slate-400">No findings in this view.</li>}
+          {shown.length === 0 && (
+            <li className="rounded-xl border border-dashed border-line-strong p-6 text-center text-sm text-slate-400">
+              No findings in this view.
+            </li>
+          )}
           {shown.map((f) => (
             <li key={f.id}>
               <article
@@ -203,7 +227,12 @@ export function InspectionWorkspace({
                     aria-label={`Play evidence at ${formatTimestamp(f.timestampSec)}`}
                   >
                     {f.evidenceImage ? (
-                      <img src={evidencePath(f.evidenceImage)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                      <img
+                        src={evidencePath(f.evidenceImage)}
+                        alt=""
+                        loading="lazy"
+                        className="absolute inset-0 size-full object-cover"
+                      />
                     ) : (
                       <span className={cn("absolute inset-0 opacity-20", MARKER[f.severity])} aria-hidden />
                     )}
@@ -219,7 +248,11 @@ export function InspectionWorkspace({
                       <Link href={`/defects/${f.id}`} className="text-sm font-medium text-white hover:text-volt-200">
                         {f.title}
                       </Link>
-                      <Link href={`/defects/${f.id}`} className="text-slate-500 hover:text-volt-300" aria-label={`Open details for ${f.title}`}>
+                      <Link
+                        href={`/defects/${f.id}`}
+                        className="text-slate-500 hover:text-volt-300"
+                        aria-label={`Open details for ${f.title}`}
+                      >
                         <ArrowUpRight className="size-4" aria-hidden />
                       </Link>
                     </div>
@@ -241,4 +274,3 @@ export function InspectionWorkspace({
     </div>
   );
 }
-

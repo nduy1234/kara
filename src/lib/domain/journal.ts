@@ -80,7 +80,13 @@ export function verifyChain(events: AuditEvent[], hash: (s: string) => string): 
   let prev = GENESIS_HASH;
   for (let i = 0; i < events.length; i++) {
     const e = events[i]!;
-    const fail = (reason: string): ChainCheck => ({ ok: false, count: events.length, headHash: prev, brokenAt: e.seq ?? i + 1, reason });
+    const fail = (reason: string): ChainCheck => ({
+      ok: false,
+      count: events.length,
+      headHash: prev,
+      brokenAt: e.seq ?? i + 1,
+      reason,
+    });
     if (e.seq !== i + 1) return fail(`Event ${i + 1} has sequence number ${e.seq}.`);
     if (e.prevHash !== prev) return fail(`Event #${e.seq} does not link to the previous event.`);
     const { hash: h, prevHash: _p, ...rest } = e;
@@ -124,8 +130,14 @@ export function recordStatus(
   if (opts.analyzed === 0) return { ...s, state: "processing", label: "Awaiting analysis" };
   if (s.total === 0) return { ...s, state: "closed", label: "Closed: no defects found" };
   if (s.outstanding > 0) {
-    const extra = [s.unresolved && `${s.unresolved} unresolved`, s.needsReview && `${s.needsReview} need review`].filter(Boolean).join(", ");
+    const extra = [s.unresolved && `${s.unresolved} unresolved`, s.needsReview && `${s.needsReview} need review`]
+      .filter(Boolean)
+      .join(", ");
     return { ...s, state: "open", label: `Open: ${s.outstanding} outstanding${extra ? ` (${extra})` : ""}` };
   }
-  return { ...s, state: "closed", label: `Closed: ${s.verified} visually verified${s.dismissed ? `, ${s.dismissed} dismissed` : ""}` };
+  return {
+    ...s,
+    state: "closed",
+    label: `Closed: ${s.verified} visually verified${s.dismissed ? `, ${s.dismissed} dismissed` : ""}`,
+  };
 }

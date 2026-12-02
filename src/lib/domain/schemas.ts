@@ -26,7 +26,10 @@ const CATEGORY_SYNONYMS: Array<[RegExp, DefectCategory]> = [
 
 /** Map model output onto the supported categories; unknown labels fall back to installation_issue. */
 export function normalizeCategory(value: unknown): DefectCategory {
-  const raw = String(value ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const raw = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
   if ((DEFECT_CATEGORIES as readonly string[]).includes(raw)) return raw as DefectCategory;
   return CATEGORY_SYNONYMS.find(([re]) => re.test(raw))?.[1] ?? "installation_issue";
 }
@@ -35,7 +38,13 @@ export const FindingSchema = z.object({
   title: shortText(120),
   description: shortText(1000),
   category: z.preprocess(normalizeCategory, z.enum(DEFECT_CATEGORIES)),
-  severity: z.preprocess((v) => String(v ?? "").trim().toLowerCase(), z.enum(SEVERITIES)),
+  severity: z.preprocess(
+    (v) =>
+      String(v ?? "")
+        .trim()
+        .toLowerCase(),
+    z.enum(SEVERITIES),
+  ),
   location: z.string().trim().max(200).default(""),
   /** Index into the frames the model was given; the evidence image and timestamp come from that frame. */
   frameIndex: z.coerce.number().int().min(0),
@@ -50,7 +59,11 @@ export const AnalysisResultSchema = z.object({
 });
 export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
 
-const lower = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+const lower = (v: unknown) =>
+  String(v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
 
 /** Structured before/after comparison from a provider [repair-verification 2]. */
 export const VerificationResultSchema = z.object({
@@ -82,11 +95,20 @@ export const CreateInspectionFieldsSchema = z.object({
   projectId: id,
   location: z.string().trim().max(200).default(""),
   inspector: z.string().trim().max(80).default("Lead Inspector"),
-  durationSec: z.coerce.number().min(0).max(60 * 60 * 4).optional(),
+  durationSec: z.coerce
+    .number()
+    .min(0)
+    .max(60 * 60 * 4)
+    .optional(),
 });
 
 const dueDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
-const priority = z.coerce.number().int().min(1).max(4).transform((n) => n as Priority);
+const priority = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(4)
+  .transform((n) => n as Priority);
 
 export const UpdateDefectSchema = z
   .object({
@@ -100,7 +122,10 @@ export const UpdateDefectSchema = z
     reason: z.string().trim().min(1).max(500).optional(),
     acknowledgeSafety: z.boolean().optional(),
   })
-  .refine((v) => Object.keys(v).filter((k) => k !== "reason" && k !== "acknowledgeSafety").length > 0, "No changes provided");
+  .refine(
+    (v) => Object.keys(v).filter((k) => k !== "reason" && k !== "acknowledgeSafety").length > 0,
+    "No changes provided",
+  );
 export type UpdateDefectInput = z.infer<typeof UpdateDefectSchema>;
 
 /** Inspector approval of an AI-generated task [repair-coordination 3.1]. Contractor optional. */

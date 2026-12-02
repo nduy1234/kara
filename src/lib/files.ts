@@ -8,6 +8,8 @@ import { HttpError } from "@/lib/http";
 
 const ALLOWED: Record<string, string> = {
   "video/mp4": "mp4",
+  // M4V is an MPEG-4 container; it is stored and served as MP4 [video-inspection-workflow 1.2].
+  "video/x-m4v": "mp4",
   "video/quicktime": "mov",
   "video/webm": "webm",
 };
@@ -17,28 +19,40 @@ const MEDIA_NAME_RE = /^[0-9a-f-]{36}\.(mp4|mov|webm|jpg)$/;
 
 function extFromName(name: string): string | null {
   const ext = name.split(".").pop()?.toLowerCase();
+  if (ext === "m4v") return "mp4";
   return ext && ext in EXT_TO_MIME ? ext : null;
 }
 
-/** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
-export async function saveVideo(
-  file: File,
-  maxUploadMb: number,
-  durationSec: number | null,
-): Promise<VideoRef> {
+/**
+ * Check an uploaded video's type and size without writing anything. Returns the stored extension.
+ * Call it before saving frames so a rejected upload stores nothing [video-inspection-workflow 1.3–1.4].
+ */
+export function checkVideo(file: File, maxUploadMb: number): string {
   const ext = ALLOWED[file.type] ?? extFromName(file.name);
-  if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, MOV, or WebM video.");
+  if (!ext) throw new HttpError(400, "Unsupported file type. Upload an MP4, M4V, MOV, or WebM video.");
   if (file.size === 0) throw new HttpError(400, "The uploaded file is empty.");
   if (file.size > maxUploadMb * 1024 * 1024) {
     throw new HttpError(413, `Video exceeds the ${maxUploadMb} MB upload limit.`);
   }
+  return ext;
+}
+
+/** Validate and persist an uploaded video. Throws HttpError(400/413) on bad input. */
+export async function saveVideo(file: File, maxUploadMb: number, durationSec: number | null): Promise<VideoRef> {
+  const ext = checkVideo(file, maxUploadMb);
 
   await fs.mkdir(uploadsDir, { recursive: true });
   const fileName = `${randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(/* turbopackIgnore: true */ uploadsDir, fileName), buffer);
 
-  return { fileName, mimeType: EXT_TO_MIME[ext]!, sizeBytes: file.size, durationSec, sha256: createHash("sha256").update(buffer).digest("hex") };
+  return {
+    fileName,
+    mimeType: EXT_TO_MIME[ext]!,
+    sizeBytes: file.size,
+    durationSec,
+    sha256: createHash("sha256").update(buffer).digest("hex"),
+  };
 }
 
 /** A frame upload from the browser: JPEG bytes plus the video time it was taken at. */
@@ -56,14 +70,21 @@ export async function saveFrames(
   limits: { min: number; max: number },
   durationSec: number | null,
 ): Promise<FrameRef[]> {
-  if (frames.length < limits.min) throw new HttpError(400, "Attach the frames extracted from the video. Your browser may not be able to decode this file.");
+  if (frames.length < limits.min)
+    throw new HttpError(
+      400,
+      "Attach the frames extracted from the video. Your browser may not be able to decode this file.",
+    );
   if (frames.length > limits.max) throw new HttpError(400, `Attach at most ${limits.max} frames.`);
   const sorted = [...frames].sort((a, b) => a.timestampSec - b.timestampSec);
   const buffers: Buffer[] = [];
   for (const f of sorted) {
-    if (!Number.isFinite(f.timestampSec) || f.timestampSec < 0) throw new HttpError(400, "Frame timestamps must be non-negative numbers.");
-    if (durationSec !== null && f.timestampSec > durationSec + 1) throw new HttpError(400, "A frame timestamp is past the end of the video.");
-    if (f.file.size === 0 || f.file.size > FRAME_LIMITS.maxBytes) throw new HttpError(400, "Each frame must be a JPEG under 1.5 MB.");
+    if (!Number.isFinite(f.timestampSec) || f.timestampSec < 0)
+      throw new HttpError(400, "Frame timestamps must be non-negative numbers.");
+    if (durationSec !== null && f.timestampSec > durationSec + 1)
+      throw new HttpError(400, "A frame timestamp is past the end of the video.");
+    if (f.file.size === 0 || f.file.size > FRAME_LIMITS.maxBytes)
+      throw new HttpError(400, "Each frame must be a JPEG under 1.5 MB.");
     const buf = Buffer.from(await f.file.arrayBuffer());
     if (buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new HttpError(400, "Frames must be JPEG images.");
     buffers.push(buf);

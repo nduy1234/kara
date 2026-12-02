@@ -1,9 +1,10 @@
 /** Browser-side helper for calling PhantomInspect API routes. */
 export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
-  const body = (await res.json().catch(() => null)) as
-    | { data?: T; error?: { message: string; issues?: Array<{ path: string; message: string }> } }
-    | null;
+  const body = (await res.json().catch(() => null)) as {
+    data?: T;
+    error?: { message: string; issues?: Array<{ path: string; message: string }> };
+  } | null;
   if (!res.ok || !body || body.error) {
     const issue = body?.error?.issues?.[0];
     const detail = issue ? ` (${issue.path ? `${issue.path}: ` : ""}${issue.message})` : "";
@@ -58,7 +59,9 @@ export function uploadWithProgress<T>(
         resolve(res.data as T);
       } else {
         const fallback =
-          xhr.status === 413 ? "The upload is larger than the server accepts." : `Upload failed with status ${xhr.status}.`;
+          xhr.status === 413
+            ? "The upload is larger than the server accepts."
+            : `Upload failed with status ${xhr.status}.`;
         reject(new Error(res?.error?.message ?? fallback));
       }
     };

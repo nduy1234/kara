@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Keep specs and unit tests in sync with domain code",
+      "description": "When domain, AI, or service code is saved (IDE and CLI), reminds the agent to update the matching spec and unit tests.",
+      "trigger": "PostFileSave",
+      "matcher": "src/lib/(domain|ai|services)/[^/]+\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file under src/lib/domain, src/lib/ai, or src/lib/services was just saved. If the change alters behavior described in .kiro/specs/<area>/requirements.md or design.md, update those documents and the task's _Requirements_ references, and add or update the matching test in tests/unit/. Check .kiro/steering/agent-roles.md: if the file belongs to another agent or is a shared contract, describe the needed change in a hand-off instead of editing it. If the change is a pure refactor with no behavior change, say so and do nothing else."
+      },
+      "enabled": true
+    }
+  ]
+}

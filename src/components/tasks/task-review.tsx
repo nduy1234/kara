@@ -20,7 +20,17 @@ export function TaskReview({
   contractors,
   recommended,
 }: {
-  task: Pick<Defect, "id" | "recommendation" | "priority" | "dueDate" | "suggestedContractorId" | "suggestedDueDate" | "suggestedTrade" | "status">;
+  task: Pick<
+    Defect,
+    | "id"
+    | "recommendation"
+    | "priority"
+    | "dueDate"
+    | "suggestedContractorId"
+    | "suggestedDueDate"
+    | "suggestedTrade"
+    | "status"
+  >;
   contractors: Contractor[];
   recommended: { priority: Priority; reasons: string[] };
 }) {
@@ -48,7 +58,11 @@ export function TaskReview({
         }),
       );
       const who = contractors.find((c) => c.id === contractorId);
-      toast({ kind: "success", title: assign && who ? `Approved and assigned to ${who.company}` : "Task approved", body: "Recorded in the audit journal." });
+      toast({
+        kind: "success",
+        title: assign && who ? `Approved and assigned to ${who.company}` : "Task approved",
+        body: "Recorded in the audit journal.",
+      });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Approval failed.");
@@ -64,15 +78,40 @@ export function TaskReview({
           <Sparkles className="size-3.5" aria-hidden /> Coordinator suggestion
         </p>
         <ul className="mt-1.5 space-y-0.5 text-slate-300">
-          <li>Trade: <span className="text-white">{task.suggestedTrade}</span>{suggested ? <> · Contractor: <span className="text-white">{suggested.company}</span></> : " · no matching contractor on file"}</li>
-          <li>Priority: <span className="text-white">{PRIORITY_LABEL[recommended.priority]}</span> ({recommended.reasons.join(", ")})</li>
-          {task.suggestedDueDate && <li>Due: <span className="text-white">{formatDate(task.suggestedDueDate)}</span></li>}
+          <li>
+            Trade: <span className="text-white">{task.suggestedTrade}</span>
+            {suggested ? (
+              <>
+                {" "}
+                · Contractor: <span className="text-white">{suggested.company}</span>
+              </>
+            ) : (
+              " · no matching contractor on file"
+            )}
+          </li>
+          <li>
+            Priority: <span className="text-white">{PRIORITY_LABEL[recommended.priority]}</span> (
+            {recommended.reasons.join(", ")})
+          </li>
+          {task.suggestedDueDate && (
+            <li>
+              Due: <span className="text-white">{formatDate(task.suggestedDueDate)}</span>
+            </li>
+          )}
         </ul>
-        <p className="mt-1.5 text-slate-400">Suggestions are pre-filled below. Nothing is assigned or sent until you approve.</p>
+        <p className="mt-1.5 text-slate-400">
+          Suggestions are pre-filled below. Nothing is assigned or sent until you approve.
+        </p>
       </div>
 
       <Field label="Suggested corrective action" htmlFor="rec" hint="Edit before approving if needed.">
-        <Textarea id="rec" rows={3} maxLength={1000} value={recommendation} onChange={(e) => setRecommendation(e.target.value)} />
+        <Textarea
+          id="rec"
+          rows={3}
+          maxLength={1000}
+          value={recommendation}
+          onChange={(e) => setRecommendation(e.target.value)}
+        />
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <Field label="Contractor" htmlFor="review-contractor">
@@ -80,7 +119,8 @@ export function TaskReview({
             <option value="">Choose a contractor</option>
             {contractors.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.company} · {c.trade}{c.id === task.suggestedContractorId ? " (suggested)" : ""}
+                {c.company} · {c.trade}
+                {c.id === task.suggestedContractorId ? " (suggested)" : ""}
               </option>
             ))}
           </Select>
@@ -92,17 +132,28 @@ export function TaskReview({
       <Field label="Priority" htmlFor="review-priority">
         <Select id="review-priority" value={priority} onChange={(e) => setPriority(Number(e.target.value) as Priority)}>
           {PRIORITIES.map((p) => (
-            <option key={p} value={p}>{PRIORITY_LABEL[p]}{p === recommended.priority ? " (recommended)" : ""}</option>
+            <option key={p} value={p}>
+              {PRIORITY_LABEL[p]}
+              {p === recommended.priority ? " (recommended)" : ""}
+            </option>
           ))}
         </Select>
       </Field>
       <div className="flex flex-col gap-2">
         <Button onClick={() => approve(true)} disabled={busy !== null || !contractorId}>
-          {busy === "assign" ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
+          {busy === "assign" ? (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <UserCheck className="size-4" aria-hidden />
+          )}
           Approve and assign
         </Button>
         <Button variant="secondary" onClick={() => approve(false)} disabled={busy !== null}>
-          {busy === "approve" ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <CircleCheck className="size-4" aria-hidden />}
+          {busy === "approve" ? (
+            <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          ) : (
+            <CircleCheck className="size-4" aria-hidden />
+          )}
           Approve without assigning
         </Button>
       </div>

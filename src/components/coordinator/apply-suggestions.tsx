@@ -57,7 +57,9 @@ export function ApplySuggestions({
       toast({
         kind: r.applied.length ? "success" : "info",
         title: `Applied ${r.applied.length} suggestion${r.applied.length === 1 ? "" : "s"}`,
-        body: r.skipped.length ? `${r.skipped.length} skipped: ${r.skipped.map((s) => s.reason).join("; ")}` : "Each change is recorded in the audit journal.",
+        body: r.skipped.length
+          ? `${r.skipped.length} skipped: ${r.skipped.map((s) => s.reason).join("; ")}`
+          : "Each change is recorded in the audit journal.",
       });
       setSelected(new Set());
       setConfirming(false);
@@ -89,20 +91,33 @@ export function ApplySuggestions({
               <span className="block text-sm font-medium text-white">{r.title}</span>
               <span className="block text-xs text-slate-400">{r.detail}</span>
             </label>
-            <Link href={`/defects/${r.id}`} className="shrink-0 text-xs font-medium text-volt-300 hover:text-volt-200">Open</Link>
+            <Link href={`/defects/${r.id}`} className="shrink-0 text-xs font-medium text-volt-300 hover:text-volt-200">
+              Open
+            </Link>
           </li>
         ))}
       </ul>
       <div className="border-t border-line px-5 py-3">
         {!confirming ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setSelected(new Set(rows.map((r) => r.id)))} disabled={selected.size === rows.length}>Select all</Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setSelected(new Set(rows.map((r) => r.id)))}
+              disabled={selected.size === rows.length}
+            >
+              Select all
+            </Button>
             <Button size="sm" disabled={selected.size === 0} onClick={() => setConfirming(true)}>
               Review {selected.size || ""} selected
             </Button>
           </div>
         ) : (
-          <div className={cn("space-y-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] p-3")} role="alertdialog" aria-label="Confirm suggestions">
+          <div
+            className={cn("space-y-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] p-3")}
+            role="alertdialog"
+            aria-label="Confirm suggestions"
+          >
             <p className="flex items-start gap-2 text-sm text-amber-100">
               <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-300" aria-hidden />
               {kind === "assign"
@@ -111,15 +126,23 @@ export function ApplySuggestions({
             </p>
             <ul className="list-disc space-y-0.5 pl-6 text-xs text-slate-200">
               {chosen.map((r) => (
-                <li key={r.id}>{r.title}: {r.detail}</li>
+                <li key={r.id}>
+                  {r.title}: {r.detail}
+                </li>
               ))}
             </ul>
             <div className="flex gap-2">
               <Button size="sm" onClick={apply} disabled={busy}>
-                {busy ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <CircleCheck className="size-3.5" aria-hidden />}
+                {busy ? (
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <CircleCheck className="size-3.5" aria-hidden />
+                )}
                 {confirmLabel}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+                Cancel
+              </Button>
             </div>
             <FormError message={error} />
           </div>

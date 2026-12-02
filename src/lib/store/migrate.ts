@@ -70,7 +70,12 @@ export function migrate(input: unknown): Database {
     v.safetyCritical ??= false;
     v.requiresHumanApproval ??= false;
     const legacyVerdict = (v as typeof v & { override?: { verdict: string } | null }).override?.verdict ?? v.verdict;
-    v.outcome ??= legacyVerdict === "verified" ? "visually_verified" : legacyVerdict === "not_fixed" ? "unresolved" : "human_review_required";
+    v.outcome ??=
+      legacyVerdict === "verified"
+        ? "visually_verified"
+        : legacyVerdict === "not_fixed"
+          ? "unresolved"
+          : "human_review_required";
     v.outcomeReasons ??= ["Recorded before structured verification was introduced."];
   }
   const load = openLoad(db.defects);
@@ -79,11 +84,16 @@ export function migrate(input: unknown): Database {
     const raw = d.category as string;
     d.category = LEGACY_CATEGORY[raw] ?? normalizeCategory(raw);
     const legacy = LEGACY_STATUS[d.status as string];
-    if (legacy) d.status = legacy === "awaiting_review" && d.confidence < db.settings.confidenceThreshold ? "requires_human_review" : legacy;
+    if (legacy)
+      d.status =
+        legacy === "awaiting_review" && d.confidence < db.settings.confidenceThreshold
+          ? "requires_human_review"
+          : legacy;
     d.notes ??= [];
     d.approvedAt ??= d.contractorId ? d.updatedAt : null;
     d.suggestedTrade ??= suggestTrade(d);
-    if (d.suggestedContractorId === undefined) d.suggestedContractorId = suggestContractor(d, db.contractors, load)?.id ?? null;
+    if (d.suggestedContractorId === undefined)
+      d.suggestedContractorId = suggestContractor(d, db.contractors, load)?.id ?? null;
     d.suggestedDueDate ??= null;
     d.priority ??= recommendPriority(d, { today, threshold: db.settings.confidenceThreshold }).priority;
     d.detectedAt ??= d.createdAt;
@@ -101,16 +111,30 @@ export function migrate(input: unknown): Database {
     i.closedAt ??= null;
     i.analyses ??=
       i.analyzedAt && i.provider
-        ? [{ at: i.analyzedAt, provider: i.provider, model: i.model ?? "", summary: i.summary ?? "", findings: db.defects.filter((d) => d.inspectionId === i.id).length, frames: i.frames.length }]
+        ? [
+            {
+              at: i.analyzedAt,
+              provider: i.provider,
+              model: i.model ?? "",
+              summary: i.summary ?? "",
+              findings: db.defects.filter((d) => d.inspectionId === i.id).length,
+              frames: i.frames.length,
+            },
+          ]
         : [];
   }
   for (const v of db.verifications) {
-    const legacy = (v as typeof v & { override?: { verdict: VerificationDecision["verdict"]; reason: string; at: string } | null }).override;
+    const legacy = (
+      v as typeof v & { override?: { verdict: VerificationDecision["verdict"]; reason: string; at: string } | null }
+    ).override;
     if (v.decisions === undefined) {
       v.decisions = [];
       if (legacy) {
         // v4 overwrote the outcome on override; restore the original from the stored provider result.
-        const original = decideOutcome(v, { threshold: db.settings.confidenceThreshold, safetyCritical: v.safetyCritical });
+        const original = decideOutcome(v, {
+          threshold: db.settings.confidenceThreshold,
+          safetyCritical: v.safetyCritical,
+        });
         v.outcome = original.outcome;
         v.requiresHumanApproval = original.requiresHumanApproval;
         v.decisions.push({

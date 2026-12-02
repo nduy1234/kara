@@ -43,7 +43,8 @@ src/
   lib/domain/          types.ts, schemas.ts, status.ts
   lib/services/        inspections, defects, verifications, contractors, settings, audit, dashboard
   lib/store/           json-store.ts, seed.ts
-  lib/ai/              provider.ts, gemini.ts, demo.ts, prompts.ts
+  lib/ai/              provider.ts, gemini.ts, openai.ts, demo.ts, demo-inspection.ts, demo-verification.ts,
+                       inspection-prompt.ts, verification-prompt.ts, json.ts, validate.ts
   lib/                 env.ts, files.ts, http.ts, utils.ts, api-client.ts, search-params.ts
 scripts/smoke.mjs      end-to-end smoke test
 ```

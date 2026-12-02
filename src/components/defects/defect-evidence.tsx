@@ -51,12 +51,30 @@ export function DefectEvidence({
     <div>
       <div role="tablist" aria-label="Evidence view" className="mb-3 flex gap-1.5">
         {evidenceImage && (
-          <button type="button" role="tab" aria-selected={view === "image"} onClick={() => setView("image")} className={cn("rounded-full px-3 py-1 text-xs font-medium transition-colors", view === "image" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "image"}
+            onClick={() => setView("image")}
+            className={cn(
+              "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              view === "image" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+            )}
+          >
             Evidence image
           </button>
         )}
         {src && (
-          <button type="button" role="tab" aria-selected={view === "video"} onClick={() => setView("video")} className={cn("rounded-full px-3 py-1 text-xs font-medium transition-colors", view === "video" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "video"}
+            onClick={() => setView("video")}
+            className={cn(
+              "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              view === "video" ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+            )}
+          >
             Source video
           </button>
         )}
@@ -64,12 +82,26 @@ export function DefectEvidence({
 
       <div className="relative overflow-hidden rounded-xl border border-line bg-black">
         {view === "image" && shown ? (
-          <img src={evidencePath(shown)} alt={`Evidence for ${title} at ${formatTimestamp(shownFrame?.timestampSec ?? timestampSec)}`} className="aspect-video w-full object-contain" />
+          <img
+            src={evidencePath(shown)}
+            alt={`Evidence for ${title} at ${formatTimestamp(shownFrame?.timestampSec ?? timestampSec)}`}
+            className="aspect-video w-full object-contain"
+          />
         ) : src ? (
-          <video ref={video} src={`${src}#t=${Math.max(0, timestampSec)}`} poster={evidenceImage ? evidencePath(evidenceImage) : undefined} controls playsInline preload="metadata" className="aspect-video w-full" />
+          <video
+            ref={video}
+            src={`${src}#t=${Math.max(0, timestampSec)}`}
+            poster={evidenceImage ? evidencePath(evidenceImage) : undefined}
+            controls
+            playsInline
+            preload="metadata"
+            className="aspect-video w-full"
+          />
         ) : null}
         <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-ink-950/85 px-2 py-1 font-mono text-xs text-white ring-1 ring-volt-400/40 backdrop-blur">
-          {isSampleImage(shown) ? "Sample illustration" : `Evidence @ ${formatTimestamp(view === "image" ? (shownFrame?.timestampSec ?? timestampSec) : timestampSec)}`}
+          {isSampleImage(shown)
+            ? "Sample illustration"
+            : `Evidence @ ${formatTimestamp(view === "image" ? (shownFrame?.timestampSec ?? timestampSec) : timestampSec)}`}
         </span>
       </div>
 
@@ -86,11 +118,20 @@ export function DefectEvidence({
                   onClick={() => pick(f)}
                   aria-label={`Show frame at ${formatTimestamp(f.timestampSec)}${f.fileName === evidenceImage ? " (evidence)" : ""}`}
                   aria-pressed={shown === f.fileName}
-                  className={cn("relative block aspect-video w-full overflow-hidden rounded-md ring-1 transition", shown === f.fileName ? "ring-2 ring-volt-400" : "ring-line hover:ring-line-strong")}
+                  className={cn(
+                    "relative block aspect-video w-full overflow-hidden rounded-md ring-1 transition",
+                    shown === f.fileName ? "ring-2 ring-volt-400" : "ring-line hover:ring-line-strong",
+                  )}
                 >
                   <img src={evidencePath(f.fileName)} alt="" className="size-full object-cover" />
-                  <span className="absolute right-1 bottom-1 rounded bg-ink-950/85 px-1 font-mono text-[10px] text-white">{formatTimestamp(f.timestampSec)}</span>
-                  {f.fileName === evidenceImage && <span className="absolute top-1 left-1 rounded bg-volt-500 px-1 text-[9px] font-semibold text-white">Evidence</span>}
+                  <span className="absolute right-1 bottom-1 rounded bg-ink-950/85 px-1 font-mono text-[10px] text-white">
+                    {formatTimestamp(f.timestampSec)}
+                  </span>
+                  {f.fileName === evidenceImage && (
+                    <span className="absolute top-1 left-1 rounded bg-volt-500 px-1 text-[9px] font-semibold text-white">
+                      Evidence
+                    </span>
+                  )}
                 </button>
               </li>
             ))}

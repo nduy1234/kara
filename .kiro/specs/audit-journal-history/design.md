@@ -106,6 +106,6 @@ else                      → closed (verified, dismissed)
 ## Testing Strategy
 
 - Smoke: decisions appended without changing the original result; three decisions in order; re-analysis keeps and supersedes; analysis runs kept; closed and reopened events; chain recomputed independently and matched to the integrity endpoint; every requested event type present for the project; evidence SHA-256 matches the stored file; each filter; PDF download, header hash, journal entry, GET refused, 404; CSV export.
-- CI: `verify-journal.mjs` passes on the smoke database and fails on a copy with one edited message.
+- CI: `verify-journal.mjs` passes on the smoke database, fails on a copy with one edited message, and fails with `--head` on a copy whose newest events were removed.
 - CI: browser downloads the project report; `pdftotext` checks every section; `pdfimages` checks embedded evidence; first pages rendered to PNG for review.
-- Planned unit tests: `assertAppendOnly` cases, `recordStatus`, `kindFor`, `pdfSafe`.
+- Unit tests: `assertAppendOnly` cases, `recordStatus`, `kindFor`, the hash chain (and agreement with `scripts/verify-journal.mjs`), `pdfSafe`.

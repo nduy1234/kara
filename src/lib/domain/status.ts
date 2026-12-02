@@ -24,15 +24,26 @@ export function nextStatuses(from: DefectStatus): readonly DefectStatus[] {
 
 /** Transitions that record a human judgment and therefore need a written reason. */
 export function requiresReason(from: DefectStatus, to: DefectStatus): boolean {
-  return (from === "requires_human_review" && (to === "visually_verified" || to === "unresolved")) || to === "dismissed";
+  return (
+    (from === "requires_human_review" && (to === "visually_verified" || to === "unresolved")) || to === "dismissed"
+  );
 }
 
 /** Statuses a verification upload may start from. */
-export const VERIFIABLE_STATUSES: readonly DefectStatus[] = ["repair_submitted", "verification_pending", "unresolved", "requires_human_review"];
+export const VERIFIABLE_STATUSES: readonly DefectStatus[] = [
+  "repair_submitted",
+  "verification_pending",
+  "unresolved",
+  "requires_human_review",
+];
 
 /** Status after an inspector override, which is final regardless of confidence. */
 export function statusAfterOverride(verdict: Verdict): DefectStatus {
-  return verdict === "verified" ? "visually_verified" : verdict === "not_fixed" ? "unresolved" : "requires_human_review";
+  return verdict === "verified"
+    ? "visually_verified"
+    : verdict === "not_fixed"
+      ? "unresolved"
+      : "requires_human_review";
 }
 
 export const DEFECT_STATUS_LABEL: Record<DefectStatus, string> = {
@@ -64,7 +75,12 @@ export const OPEN_STATUSES: readonly DefectStatus[] = [
 export const CONTRACTOR_STATUSES: readonly DefectStatus[] = ["assigned", "in_progress", "unresolved"];
 
 /** Statuses that need the inspector's attention. */
-export const INSPECTOR_STATUSES: readonly DefectStatus[] = ["detected", "awaiting_review", "requires_human_review", "repair_submitted"];
+export const INSPECTOR_STATUSES: readonly DefectStatus[] = [
+  "detected",
+  "awaiting_review",
+  "requires_human_review",
+  "repair_submitted",
+];
 
 /** Pipeline order used by charts and the task stepper. */
 export const PIPELINE: readonly DefectStatus[] = [

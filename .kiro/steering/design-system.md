@@ -45,7 +45,7 @@ Build every screen from `src/components/ui`. Do not hand-roll buttons, cards, ba
 
 - Surfaces: `ink-950` page, `ink-900` sidebar and inputs, `ink-850` cards, `ink-800` raised, borders `line` / `line-strong`.
 - Accent: `volt-100…700` (electric blue). Primary buttons `volt-500`, focus ring `volt-400`.
-- Text: `white` headings, `slate-200/300` body, `slate-400` secondary (minimum for meaningful text), `slate-500` decorative only.
+- Text: `white` headings, `slate-200/300` body, `slate-400` secondary, `slate-500` tertiary (overridden to `#7a8ba5` in `globals.css`, 4.5:1 or better on `ink-750` and darker; do not use it on lighter surfaces).
 - Fonts: `font-display` (Space Grotesk) for page titles, KPI numbers, Phantom headlines; `font-sans` (Inter) everywhere else; `font-mono` (JetBrains Mono) for timestamps.
 - Radius: cards `rounded-2xl`, controls `rounded-lg`, badges and chips `rounded-full`.
 - Motion: `animate-fade-up` for entering content, `animate-float` for Phantom, `animate-scan` for processing, `skeleton` for loading. All motion is disabled under `prefers-reduced-motion`.

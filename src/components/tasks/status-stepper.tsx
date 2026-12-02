@@ -12,7 +12,11 @@ const BRANCH: Partial<Record<DefectStatus, { at: DefectStatus; tone: string }>> 
 /** Horizontal repair pipeline with the current step highlighted and side branches called out. */
 export function StatusStepper({ status, hadVerification }: { status: DefectStatus; hadVerification: boolean }) {
   const branch = BRANCH[status];
-  const anchor = branch ? (status === "requires_human_review" && hadVerification ? "verification_pending" : branch.at) : status;
+  const anchor = branch
+    ? status === "requires_human_review" && hadVerification
+      ? "verification_pending"
+      : branch.at
+    : status;
   const current = PIPELINE.indexOf(anchor);
   return (
     <div className="overflow-x-auto">
@@ -33,11 +37,21 @@ export function StatusStepper({ status, hadVerification }: { status: DefectStatu
                 >
                   {done ? <Check className="size-3" aria-hidden /> : i + 1}
                 </span>
-                <span className={cn("w-20 text-center text-[10px] leading-tight", active ? "font-semibold text-white" : done ? "text-slate-300" : "text-slate-500")}>
+                <span
+                  className={cn(
+                    "w-20 text-center text-[10px] leading-tight",
+                    active ? "font-semibold text-white" : done ? "text-slate-300" : "text-slate-500",
+                  )}
+                >
                   {DEFECT_STATUS_LABEL[s]}
                 </span>
               </div>
-              {i < PIPELINE.length - 1 && <span className={cn("mx-1 mb-5 h-px flex-1", i < current ? "bg-emerald-400/40" : "bg-line-strong")} aria-hidden />}
+              {i < PIPELINE.length - 1 && (
+                <span
+                  className={cn("mx-1 mb-5 h-px flex-1", i < current ? "bg-emerald-400/40" : "bg-line-strong")}
+                  aria-hidden
+                />
+              )}
             </li>
           );
         })}

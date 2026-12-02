@@ -1,0 +1,138 @@
+{
+  "name": "repair-coordination",
+  "description": "Repair Coordination Agent. Prioritizes defects, generates punch lists, and recommends repair assignments (trade, contractor, due date, next action). Use for the coordinator rules, task status machine, punch list, contractors, and task API, or to plan repairs from current data. Recommends only: never applies assignments, sends messages, or judges repairs.",
+  "prompt": "file://../agent-prompts/repair-coordination.md",
+  "tools": ["read", "write", "shell"],
+  "includeMcpJson": false,
+  "resources": [
+    "file://.kiro/steering/agent-roles.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/security-privacy.md",
+    "file://.kiro/specs/repair-coordination/requirements.md",
+    "file://.kiro/specs/punch-list-coordination/requirements.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**/src/lib/domain/coordinator.ts",
+          "**/src/lib/domain/status.ts",
+          "**/src/lib/services/defects.ts",
+          "**/src/lib/services/coordinator.ts",
+          "**/src/lib/services/contractors.ts",
+          "**/src/components/tasks/**",
+          "**/src/components/coordinator/**",
+          "**/src/components/punch-list/**",
+          "**/src/components/contractors/**",
+          "**/src/components/defects/filter-bar.tsx",
+          "**/src/app/coordinator/**",
+          "**/src/app/punch-list/**",
+          "**/src/app/contractors/**",
+          "**/src/app/defects/**",
+          "**/src/app/api/coordinator/**",
+          "**/src/app/api/contractors/**",
+          "**/src/app/api/punch-list/**",
+          "**/src/app/api/defects/route.ts",
+          "**/src/app/api/defects/*/route.ts",
+          "**/src/app/api/defects/*/approve/**",
+          "**/src/app/api/defects/*/notes/**",
+          "**/src/app/api/defects/*/reminder/**",
+          "**/tests/unit/coordinator.test.ts",
+          "**/tests/unit/status.test.ts"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": ["**"],
+        "exclude": [
+          "**/src/lib/domain/coordinator.ts",
+          "**/src/lib/domain/status.ts",
+          "**/src/lib/services/defects.ts",
+          "**/src/lib/services/coordinator.ts",
+          "**/src/lib/services/contractors.ts",
+          "**/src/components/tasks/**",
+          "**/src/components/coordinator/**",
+          "**/src/components/punch-list/**",
+          "**/src/components/contractors/**",
+          "**/src/components/defects/filter-bar.tsx",
+          "**/src/app/coordinator/**",
+          "**/src/app/punch-list/**",
+          "**/src/app/contractors/**",
+          "**/src/app/defects/**",
+          "**/src/app/api/coordinator/**",
+          "**/src/app/api/contractors/**",
+          "**/src/app/api/punch-list/**",
+          "**/src/app/api/defects/route.ts",
+          "**/src/app/api/defects/*/route.ts",
+          "**/src/app/api/defects/*/approve/**",
+          "**/src/app/api/defects/*/notes/**",
+          "**/src/app/api/defects/*/reminder/**",
+          "**/tests/unit/coordinator.test.ts",
+          "**/tests/unit/status.test.ts"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "match": ["**/.env", "**/.env.*"],
+        "exclude": ["**/.env.example"],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm run typecheck",
+          "npm run test:unit*",
+          "npm run test:hooks",
+          "npm run format:check",
+          "npm run check*",
+          "node scripts/check-specs.mjs",
+          "node scripts/check-kiro-config.mjs",
+          "node scripts/test-unit.mjs*",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "ls*",
+          "curl -s http://localhost:3000/api/*",
+          "curl -sf http://localhost:3000/api/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*",
+          "git commit*",
+          "git reset*",
+          "git rebase*",
+          "git merge*",
+          "git checkout*",
+          "git switch*",
+          "git restore*",
+          "git clean*",
+          "git stash*",
+          "git config*",
+          "rm -rf*",
+          "sudo *",
+          "npm install*",
+          "npm i *",
+          "npm ci*",
+          "npm uninstall*",
+          "npm publish*",
+          "curl *-X *",
+          "curl *--request*",
+          "curl *-d *",
+          "curl *--data*",
+          "curl *-F *",
+          "curl *--form*"
+        ],
+        "effect": "deny"
+      }
+    ]
+  },
+  "welcomeMessage": "Repair Coordination Agent. Ask me to prioritize defects, build a punch list, or recommend contractors."
+}

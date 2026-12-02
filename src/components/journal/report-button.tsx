@@ -34,7 +34,8 @@ export function ReportButton({
         throw new Error(body?.error?.message ?? `Report failed with status ${res.status}.`);
       }
       const blob = await res.blob();
-      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "phantominspect-report.pdf";
+      const name =
+        /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "phantominspect-report.pdf";
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -43,7 +44,11 @@ export function ReportButton({
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast({ kind: "success", title: `Report ${res.headers.get("X-Report-Id") ?? ""} downloaded`, body: `SHA-256 ${res.headers.get("X-Report-Sha256")?.slice(0, 16) ?? ""}… recorded in the journal.` });
+      toast({
+        kind: "success",
+        title: `Report ${res.headers.get("X-Report-Id") ?? ""} downloaded`,
+        body: `SHA-256 ${res.headers.get("X-Report-Sha256")?.slice(0, 16) ?? ""}… recorded in the journal.`,
+      });
       router.refresh();
     } catch (err) {
       toast({ kind: "error", title: "Report failed", body: err instanceof Error ? err.message : "Unknown error." });
@@ -54,7 +59,11 @@ export function ReportButton({
 
   return (
     <Button onClick={download} disabled={busy} variant={variant} size={size}>
-      {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <FileDown className="size-4" aria-hidden />}
+      {busy ? (
+        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+      ) : (
+        <FileDown className="size-4" aria-hidden />
+      )}
       {busy ? "Generating…" : label}
     </Button>
   );

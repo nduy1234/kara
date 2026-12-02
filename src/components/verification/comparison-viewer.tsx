@@ -149,7 +149,11 @@ export function ComparisonViewer({
         <span className="truncate text-slate-400">{caption}</span>
       </figcaption>
       <div className="relative aspect-video bg-black">
-        {src ? <img src={src} alt={`${label} evidence`} className="absolute inset-0 size-full object-contain" /> : <p className="absolute inset-0 grid place-items-center text-xs text-slate-400">Not available</p>}
+        {src ? (
+          <img src={src} alt={`${label} evidence`} className="absolute inset-0 size-full object-contain" />
+        ) : (
+          <p className="absolute inset-0 grid place-items-center text-xs text-slate-400">Not available</p>
+        )}
         {overlay}
       </div>
     </figure>
@@ -167,19 +171,36 @@ export function ComparisonViewer({
               aria-selected={mode === key}
               onClick={() => setMode(key)}
               disabled={key !== "side" && (!beforeSrc || !afterSrc)}
-              className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-40", mode === key ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:opacity-40",
+                mode === key ? "bg-volt-500 text-white" : "bg-white/[0.04] text-slate-300 hover:text-white",
+              )}
             >
               <Icon className="size-3.5" aria-hidden /> {label}
             </button>
           ))}
         </div>
-        {sample && <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 ring-1 ring-inset ring-amber-400/30">Sample illustrations</span>}
+        {sample && (
+          <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 ring-1 ring-inset ring-amber-400/30">
+            Sample illustrations
+          </span>
+        )}
       </div>
 
       {mode === "side" && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {pane("Original", "text-rose-300", beforeSrc, beforeLabel ?? (before ? `@ ${formatTimestamp(before.timestampSec)}` : "No original evidence"))}
-          {pane("Follow-up", "text-emerald-300", afterSrc, afterLabel ?? (current ? `Image ${index + 1} of ${after.length}` : "No follow-up yet"))}
+          {pane(
+            "Original",
+            "text-rose-300",
+            beforeSrc,
+            beforeLabel ?? (before ? `@ ${formatTimestamp(before.timestampSec)}` : "No original evidence"),
+          )}
+          {pane(
+            "Follow-up",
+            "text-emerald-300",
+            afterSrc,
+            afterLabel ?? (current ? `Image ${index + 1} of ${after.length}` : "No follow-up yet"),
+          )}
         </div>
       )}
 
@@ -190,11 +211,27 @@ export function ComparisonViewer({
             <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
               <img src={beforeSrc} alt="Original evidence" className="absolute inset-0 size-full object-contain" />
             </div>
-            <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_rgb(255_255_255/0.8)]" style={{ left: `${split}%` }} aria-hidden />
-            <span className="absolute top-2 left-2 rounded bg-ink-950/85 px-2 py-0.5 text-[11px] font-semibold text-rose-300 uppercase">Original</span>
-            <span className="absolute top-2 right-2 rounded bg-ink-950/85 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 uppercase">Follow-up</span>
+            <div
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_rgb(255_255_255/0.8)]"
+              style={{ left: `${split}%` }}
+              aria-hidden
+            />
+            <span className="absolute top-2 left-2 rounded bg-ink-950/85 px-2 py-0.5 text-[11px] font-semibold text-rose-300 uppercase">
+              Original
+            </span>
+            <span className="absolute top-2 right-2 rounded bg-ink-950/85 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 uppercase">
+              Follow-up
+            </span>
           </div>
-          <input type="range" min={0} max={100} value={split} onChange={(e) => setSplit(Number(e.target.value))} aria-label="Wipe between original and follow-up" className="mt-3 w-full accent-volt-500" />
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={split}
+            onChange={(e) => setSplit(Number(e.target.value))}
+            aria-label="Wipe between original and follow-up"
+            className="mt-3 w-full accent-volt-500"
+          />
         </div>
       )}
 
@@ -205,18 +242,27 @@ export function ComparisonViewer({
             "Changes",
             "text-amber-300",
             afterSrc,
-            heat ? `${Math.round(heat.changed * 100)}% of the image changed` : heatError ? "Could not compute" : "Computing…",
-            heat ? <img src={heat.url} alt="" className="absolute inset-0 size-full object-contain mix-blend-screen" /> : null,
+            heat
+              ? `${Math.round(heat.changed * 100)}% of the image changed`
+              : heatError
+                ? "Could not compute"
+                : "Computing…",
+            heat ? (
+              <img src={heat.url} alt="" className="absolute inset-0 size-full object-contain mix-blend-screen" />
+            ) : null,
           )}
           <p className="text-xs text-slate-400 lg:col-span-2">
-            Highlighted areas differ between the two images after brightness normalization. Camera movement also shows up as change, so use this to guide your eye, not as proof of repair.
+            Highlighted areas differ between the two images after brightness normalization. Camera movement also shows
+            up as change, so use this to guide your eye, not as proof of repair.
           </p>
         </div>
       )}
 
       {after.length > 1 && (
         <div>
-          <p className="mb-2 text-xs text-slate-400">Follow-up images · the AI marked image {Math.min(bestAfterIndex, after.length - 1) + 1} as the clearest view</p>
+          <p className="mb-2 text-xs text-slate-400">
+            Follow-up images · the AI marked image {Math.min(bestAfterIndex, after.length - 1) + 1} as the clearest view
+          </p>
           <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-8">
             {after.map((f, i) => (
               <li key={f.fileName}>
@@ -225,13 +271,21 @@ export function ComparisonViewer({
                   onClick={() => setIndex(i)}
                   aria-pressed={i === index}
                   aria-label={`Show follow-up image ${i + 1}`}
-                  className={cn("relative block aspect-video w-full overflow-hidden rounded-md ring-1 transition", i === index ? "ring-2 ring-volt-400" : "ring-line opacity-75 hover:opacity-100")}
+                  className={cn(
+                    "relative block aspect-video w-full overflow-hidden rounded-md ring-1 transition",
+                    i === index ? "ring-2 ring-volt-400" : "ring-line opacity-75 hover:opacity-100",
+                  )}
                 >
                   <img src={evidencePath(f.fileName)} alt="" className="size-full object-cover" />
                   {observations.some((o) => o.afterFrameIndex === i && o.kind === "remaining_damage") && (
-                    <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-rose-400 ring-2 ring-ink-900" aria-hidden />
+                    <span
+                      className="absolute top-0.5 right-0.5 size-2 rounded-full bg-rose-400 ring-2 ring-ink-900"
+                      aria-hidden
+                    />
                   )}
-                  <span className="absolute bottom-0.5 left-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">{i + 1}</span>
+                  <span className="absolute bottom-0.5 left-0.5 rounded bg-ink-950/85 px-1 font-mono text-[9px] text-white">
+                    {i + 1}
+                  </span>
                 </button>
               </li>
             ))}
@@ -248,11 +302,23 @@ export function ComparisonViewer({
                 <button
                   type="button"
                   onClick={() => setIndex(Math.min(o.afterFrameIndex, after.length - 1))}
-                  className={cn("flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/[0.04]", o.afterFrameIndex === index && "bg-white/[0.04]")}
+                  className={cn(
+                    "flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-white/[0.04]",
+                    o.afterFrameIndex === index && "bg-white/[0.04]",
+                  )}
                 >
-                  <span className={cn("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset", KIND_STYLE[o.kind].tone)}>{KIND_STYLE[o.kind].label}</span>
+                  <span
+                    className={cn(
+                      "mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset",
+                      KIND_STYLE[o.kind].tone,
+                    )}
+                  >
+                    {KIND_STYLE[o.kind].label}
+                  </span>
                   <span className="text-slate-200">{o.finding}</span>
-                  <span className="ml-auto shrink-0 font-mono text-[11px] text-slate-500">img {o.afterFrameIndex + 1}</span>
+                  <span className="ml-auto shrink-0 font-mono text-[11px] text-slate-500">
+                    img {o.afterFrameIndex + 1}
+                  </span>
                 </button>
               </li>
             ))}

@@ -41,7 +41,11 @@ function inspectionRecord(db: Readonly<Database>, i: Inspection): InspectionReco
 }
 
 /** Everything known about a project, optionally narrowed to one inspection. */
-export function buildProjectRecord(db: Readonly<Database>, projectId: string, inspectionId?: string): ProjectRecord | null {
+export function buildProjectRecord(
+  db: Readonly<Database>,
+  projectId: string,
+  inspectionId?: string,
+): ProjectRecord | null {
   const project = db.projects.find((p) => p.id === projectId);
   if (!project) return null;
   const today = new Date().toISOString().slice(0, 10);
@@ -55,27 +59,40 @@ export function buildProjectRecord(db: Readonly<Database>, projectId: string, in
     .filter((d) => ids.has(d.inspectionId) && !d.supersededAt)
     .sort((a, b) => a.priority - b.priority || SEV[a.severity] - SEV[b.severity] || a.timestampSec - b.timestampSec)
     .map((d) => {
-      const contractor = d.contractorId ? byId.get(d.contractorId) ?? null : null;
-      const suggested = d.suggestedContractorId ? byId.get(d.suggestedContractorId) ?? null : null;
+      const contractor = d.contractorId ? (byId.get(d.contractorId) ?? null) : null;
+      const suggested = d.suggestedContractorId ? (byId.get(d.suggestedContractorId) ?? null) : null;
       return {
         ...d,
         contractor,
         suggestedContractor: suggested,
         inspectionTitle: inspections.find((i) => i.id === d.inspectionId)?.title ?? "",
-        verifications: db.verifications.filter((v) => v.defectId === d.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        verifications: db.verifications
+          .filter((v) => v.defectId === d.id)
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
         overdueDays: overdueDays(d, today),
-        nextAction: nextAction(d, { today, contractorName: contractor?.company ?? null, suggestedName: suggested?.company ?? null }).label,
+        nextAction: nextAction(d, {
+          today,
+          contractorName: contractor?.company ?? null,
+          suggestedName: suggested?.company ?? null,
+        }).label,
       };
     });
   return {
     project,
-    record: recordStatus(tasks, { inspections: inspections.length, analyzed: inspections.filter((i) => i.status === "completed").length }),
+    record: recordStatus(tasks, {
+      inspections: inspections.length,
+      analyzed: inspections.filter((i) => i.status === "completed").length,
+    }),
     inspections: inspections.map((i) => inspectionRecord(db, i)),
     tasks,
     outstanding: tasks.filter((t) => OPEN_STATUSES.includes(t.status)),
     verificationCount: tasks.reduce((n, t) => n + t.verifications.length, 0),
-    contractors: [...new Set(tasks.map((t) => t.contractorId).filter((x): x is string => Boolean(x)))].map((id) => byId.get(id)!).filter(Boolean),
-    demo: inspections.some((i) => i.provider === "demo") || tasks.some((t) => t.verifications.some((v) => v.provider === "demo")),
+    contractors: [...new Set(tasks.map((t) => t.contractorId).filter((x): x is string => Boolean(x)))]
+      .map((id) => byId.get(id)!)
+      .filter(Boolean),
+    demo:
+      inspections.some((i) => i.provider === "demo") ||
+      tasks.some((t) => t.verifications.some((v) => v.provider === "demo")),
     sample: inspections.some((i) => i.isSample),
   };
 }

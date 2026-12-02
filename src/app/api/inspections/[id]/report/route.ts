@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export const POST = route(async (_req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
-  const id = z.string().uuid().parse((await ctx.params).id);
+  const id = z
+    .string()
+    .uuid()
+    .parse((await ctx.params).id);
   return pdfResponse(await generateReport({ projectId: "", inspectionId: id }));
 });

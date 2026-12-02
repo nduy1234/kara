@@ -45,7 +45,11 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
           <EmptyState
             title="Nothing matches these filters."
             description="Either the site is spotless or the filters are too strict."
-            action={<ButtonLink href="/defects" variant="secondary">Clear filters</ButtonLink>}
+            action={
+              <ButtonLink href="/defects" variant="secondary">
+                Clear filters
+              </ButtonLink>
+            }
           />
         </Card>
       ) : (
@@ -61,11 +65,20 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
               >
                 <div className={cn("relative aspect-video bg-gradient-to-br to-ink-900", GLOW[d.severity])}>
                   {d.evidenceImage ? (
-                    <img src={evidencePath(d.evidenceImage)} alt={`Evidence frame for ${d.title}`} loading="lazy" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                    <img
+                      src={evidencePath(d.evidenceImage)}
+                      alt={`Evidence frame for ${d.title}`}
+                      loading="lazy"
+                      className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
                   ) : (
-                    <span className="absolute inset-0 grid grid-cols-1 place-items-center text-xs text-slate-400">{d.inspection?.video ? "Frame pending" : "No footage"}</span>
+                    <span className="absolute inset-0 grid grid-cols-1 place-items-center text-xs text-slate-400">
+                      {d.inspection?.video ? "Frame pending" : "No footage"}
+                    </span>
                   )}
-                  <span className="absolute top-2 left-2"><SeverityBadge severity={d.severity} /></span>
+                  <span className="absolute top-2 left-2">
+                    <SeverityBadge severity={d.severity} />
+                  </span>
                   <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-ink-950/85 px-1.5 py-0.5 font-mono text-[11px] text-white backdrop-blur">
                     <Play className="size-3" aria-hidden />
                     {formatTimestamp(d.timestampSec)}
@@ -74,13 +87,20 @@ export default async function DefectsPage({ searchParams }: { searchParams: Prom
                 <div className="flex flex-1 flex-col p-4">
                   <p className="text-sm font-semibold text-white group-hover:text-volt-100">{d.title}</p>
                   <p className="mt-1 line-clamp-2 flex-1 text-xs leading-5 text-slate-400">{d.description}</p>
-                  <p className="mt-3 truncate text-xs text-slate-500">{d.project?.name} · {d.location || "No location"}</p>
+                  <p className="mt-3 truncate text-xs text-slate-500">
+                    {d.project?.name} · {d.location || "No location"}
+                  </p>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
                     <StatusBadge status={d.status} />
                     <PriorityBadge priority={d.priority} />
                     <Badge>{CATEGORY_LABEL[d.category]}</Badge>
                   </div>
-                  <ConfidenceMeter value={d.confidence} threshold={settings.confidenceThreshold} compact className="mt-3" />
+                  <ConfidenceMeter
+                    value={d.confidence}
+                    threshold={settings.confidenceThreshold}
+                    compact
+                    className="mt-3"
+                  />
                 </div>
               </Link>
             </li>

@@ -30,7 +30,7 @@
 - [x] 10. No assignment without inspector action, enforced in services and covered by smoke checks
   - _Requirements: 5.3_
 
-- [ ] 11. Unit tests for `recommendPriority`, `suggestContractor`, `nextAction`, and the transition table
+- [x] 11. Unit tests for `recommendPriority`, `suggestContractor`, `nextAction`, and the transition table (`tests/unit/coordinator.test.ts`, `status.test.ts`)
   - _Requirements: 2.2, 4.1, 4.3, 4.4_
 
 - [ ] 12. Contractor portal so contractors can mark repairs submitted themselves (needs authentication)

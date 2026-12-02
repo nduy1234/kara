@@ -38,7 +38,11 @@ export default async function CoordinatorPage() {
     .filter((i) => i.suggestedContractor)
     .map((i) => {
       const t = byId.get(i.defectId);
-      return { id: i.defectId, title: i.title, detail: `${i.suggestedContractor!.name} · ${PRIORITY_LABEL[i.priority]} · due ${formatDate(t?.dueDate ?? t?.suggestedDueDate)}` };
+      return {
+        id: i.defectId,
+        title: i.title,
+        detail: `${i.suggestedContractor!.name} · ${PRIORITY_LABEL[i.priority]} · due ${formatDate(t?.dueDate ?? t?.suggestedDueDate)}`,
+      };
     });
   const priorityRows = plan.priorityChanges.map((i) => ({
     id: i.defectId,
@@ -63,16 +67,48 @@ export default async function CoordinatorPage() {
             : counts.overdue
               ? `${countWord(counts.overdue, "repair")} overdue. Start there.`
               : `${countWord(counts.open, "open task")}. Here is the order I would tackle them in.`,
-          body: top ? `Top of the list: ${top.action.label.charAt(0).toLowerCase()}${top.action.label.slice(1)} for "${top.title}". ${top.action.reason}` : "Upload a walkthrough to generate repair tasks.",
-          steps: top ? [{ label: "Open top task", href: top.action.href }] : [{ label: "Start an inspection", href: "/inspections" }],
+          body: top
+            ? `Top of the list: ${top.action.label.charAt(0).toLowerCase()}${top.action.label.slice(1)} for "${top.title}". ${top.action.reason}`
+            : "Upload a walkthrough to generate repair tasks.",
+          steps: top
+            ? [{ label: "Open top task", href: top.action.href }]
+            : [{ label: "Start an inspection", href: "/inspections" }],
         }}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Awaiting approval" value={counts.awaitingApproval} icon={ClipboardCheck} accent="violet" hint="AI-generated tasks" href="/punch-list?status=awaiting_review" />
-        <StatCard label="Needs a decision" value={counts.needsDecision} icon={Gavel} accent="amber" hint="Requires human review" href="/punch-list?status=requires_human_review" />
-        <StatCard label="Overdue" value={counts.overdue} icon={AlarmClock} accent="rose" hint="Past due date" href="/punch-list?sort=due" />
-        <StatCard label="Ready to verify" value={counts.toVerify} icon={ShieldCheck} accent="emerald" hint="Repair submitted" href="/verification" />
+        <StatCard
+          label="Awaiting approval"
+          value={counts.awaitingApproval}
+          icon={ClipboardCheck}
+          accent="violet"
+          hint="AI-generated tasks"
+          href="/punch-list?status=awaiting_review"
+        />
+        <StatCard
+          label="Needs a decision"
+          value={counts.needsDecision}
+          icon={Gavel}
+          accent="amber"
+          hint="Requires human review"
+          href="/punch-list?status=requires_human_review"
+        />
+        <StatCard
+          label="Overdue"
+          value={counts.overdue}
+          icon={AlarmClock}
+          accent="rose"
+          hint="Past due date"
+          href="/punch-list?sort=due"
+        />
+        <StatCard
+          label="Ready to verify"
+          value={counts.toVerify}
+          icon={ShieldCheck}
+          accent="emerald"
+          hint="Repair submitted"
+          href="/verification"
+        />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
@@ -84,10 +120,15 @@ export default async function CoordinatorPage() {
             <ol className="divide-y divide-line">
               {plan.queue.map((i, n) => (
                 <li key={i.defectId}>
-                  <Link href={i.action.href} className="group flex items-start gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]">
+                  <Link
+                    href={i.action.href}
+                    className="group flex items-start gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03]"
+                  >
                     <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs text-slate-500">{n + 1}</span>
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block text-sm font-medium", KIND_TONE[i.action.kind])}>{i.action.label}</span>
+                      <span className={cn("block text-sm font-medium", KIND_TONE[i.action.kind])}>
+                        {i.action.label}
+                      </span>
                       <span className="block truncate text-sm text-white">{i.title}</span>
                       <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
                         <StatusBadge status={i.status} />
@@ -95,7 +136,10 @@ export default async function CoordinatorPage() {
                         {i.action.reason}
                       </span>
                     </span>
-                    <ArrowUpRight className="mt-1 size-4 shrink-0 text-slate-500 group-hover:text-volt-300" aria-hidden />
+                    <ArrowUpRight
+                      className="mt-1 size-4 shrink-0 text-slate-500 group-hover:text-volt-300"
+                      aria-hidden
+                    />
                   </Link>
                 </li>
               ))}
@@ -105,15 +149,34 @@ export default async function CoordinatorPage() {
 
         <div className="space-y-6 xl:col-span-5">
           <Card>
-            <CardHeader title="Suggested assignments" description="Approve AI-generated tasks for the suggested contractor and due date" />
-            <ApplySuggestions kind="assign" rows={assignRows} confirmLabel="Approve and assign selected" emptyText="No tasks are waiting for a suggested assignment." />
+            <CardHeader
+              title="Suggested assignments"
+              description="Approve AI-generated tasks for the suggested contractor and due date"
+            />
+            <ApplySuggestions
+              kind="assign"
+              rows={assignRows}
+              confirmLabel="Approve and assign selected"
+              emptyText="No tasks are waiting for a suggested assignment."
+            />
           </Card>
           <Card>
-            <CardHeader title="Priority recommendations" description="Where my recommended priority differs from the current one" />
-            <ApplySuggestions kind="priority" rows={priorityRows} confirmLabel="Apply selected priorities" emptyText="Every task is at its recommended priority." />
+            <CardHeader
+              title="Priority recommendations"
+              description="Where my recommended priority differs from the current one"
+            />
+            <ApplySuggestions
+              kind="priority"
+              rows={priorityRows}
+              confirmLabel="Apply selected priorities"
+              emptyText="Every task is at its recommended priority."
+            />
           </Card>
           <Card>
-            <CardHeader title="Overdue repairs" description="Draft a follow-up to send yourself. Nothing is sent automatically." />
+            <CardHeader
+              title="Overdue repairs"
+              description="Draft a follow-up to send yourself. Nothing is sent automatically."
+            />
             {plan.overdue.length === 0 ? (
               <p className="px-5 py-4 text-sm text-slate-400">Nothing is overdue.</p>
             ) : (
@@ -122,8 +185,16 @@ export default async function CoordinatorPage() {
                   <li key={i.defectId} className="space-y-2 px-5 py-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <Link href={`/defects/${i.defectId}`} className="text-sm font-medium text-white hover:text-volt-200">{i.title}</Link>
-                        <p className="text-xs text-rose-300">{i.overdueDays} day{i.overdueDays === 1 ? "" : "s"} overdue · {i.contractorName ?? "Unassigned"}</p>
+                        <Link
+                          href={`/defects/${i.defectId}`}
+                          className="text-sm font-medium text-white hover:text-volt-200"
+                        >
+                          {i.title}
+                        </Link>
+                        <p className="text-xs text-rose-300">
+                          {i.overdueDays} day{i.overdueDays === 1 ? "" : "s"} overdue ·{" "}
+                          {i.contractorName ?? "Unassigned"}
+                        </p>
                       </div>
                       <PriorityBadge priority={i.priority} />
                     </div>

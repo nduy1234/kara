@@ -33,7 +33,7 @@
 - [ ] 11. Inspection deletion with media cleanup
   - _Requirements: 5.6_
 
-- [ ] 12. Vitest unit tests in CI
-  - [ ] 12.1 Add Vitest, `vitest.config.ts`, `npm test` script, CI step
-  - [ ] 12.2 Tests listed in the design's unit test layout
+- [x] 12. Unit tests in CI
+  - [x] 12.1 `node:test` runner (`tsconfig.unit.json`, `scripts/test-unit.mjs`, `npm run test:unit`), CI step
+  - [x] 12.2 Tests listed in the design's unit test layout (store queue and rollback still to add)
   - _Requirements: 7.4_
