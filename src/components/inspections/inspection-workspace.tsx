@@ -9,6 +9,7 @@ import { CATEGORY_LABEL, type DefectCategory, type DefectStatus, type Severity }
 import { cn, formatTimestamp, humanize } from "@/lib/utils";
 import { NoFootage } from "./no-footage";
 import { evidencePath } from "@/lib/media";
+import { onTabListKeyDown } from "@/lib/a11y";
 
 export interface WorkspaceFinding {
   id: string;
@@ -183,13 +184,19 @@ export function InspectionWorkspace({
       </div>
 
       <div className="xl:col-span-5">
-        <div role="tablist" aria-label="Filter findings" className="flex flex-wrap gap-1.5">
+        <div
+          role="tablist"
+          onKeyDown={onTabListKeyDown}
+          aria-label="Filter findings"
+          className="flex flex-wrap gap-1.5"
+        >
           {tabs.map((t) => (
             <button
               key={t.key}
               type="button"
               role="tab"
               aria-selected={filter === t.key}
+              tabIndex={filter === t.key ? 0 : -1}
               onClick={() => setFilter(t.key)}
               className={cn(
                 "rounded-full px-3 py-1 text-xs font-medium transition-colors",

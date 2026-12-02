@@ -62,6 +62,35 @@ test("every page renders with a heading, no console errors, and no sideways scro
 test.describe("not found", () => {
   // The browser logs the 404 document response itself as a console error.
   test.use({ allowedConsoleErrors: [/status of 404/] });
+  test("no broken internal links on any page", async ({ page, api, request, isMobile }) => {
+    test.skip(Boolean(isMobile), "same links at every width");
+    const hrefs = new Set<string>();
+    for (const url of await pages(api)) {
+      await page.goto(url, { waitUntil: "networkidle" });
+      for (const href of await page.locator("a[href^='/']").evaluateAll((as) => as.map((a) => a.getAttribute("href")!)))
+        hrefs.add(href.split("#")[0]!);
+    }
+    const broken: string[] = [];
+    for (const href of hrefs) {
+      const res = await request.get(href);
+      if (res.status() >= 400) broken.push(`${href} → ${res.status()}`);
+    }
+    expect(hrefs.size).toBeGreaterThan(20);
+    expect(broken).toEqual([]);
+  });
+
+  test("tab lists work with the arrow keys [ux-accessibility-responsive]", async ({ page, api, isMobile }) => {
+    test.skip(Boolean(isMobile), "keyboard");
+    const [inspection] = await api.get<Array<{ id: string }>>("/api/inspections");
+    await page.goto(`/inspections/${inspection!.id}`, { waitUntil: "networkidle" });
+    const tabs = page.getByRole("tablist", { name: "Filter findings" }).getByRole("tab");
+    await tabs.first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(1)).toBeFocused();
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.first()).toHaveAttribute("tabindex", "-1");
+  });
+
   test("an unknown page returns 404 with a way back", async ({ page }) => {
     const res = await page.goto("/does-not-exist");
     expect(res?.status()).toBe(404);

@@ -11,6 +11,7 @@ import { uploadWithProgress } from "@/lib/api-client";
 import { FRAME_LIMITS, OUTCOME_LABEL, type Verification } from "@/lib/domain/types";
 import { appendFrames, extractFrames, imagesToFrames, type ExtractedFrame } from "@/lib/frames";
 import { cn, formatBytes, percent } from "@/lib/utils";
+import { onTabListKeyDown } from "@/lib/a11y";
 
 type Mode = "video" | "images";
 type Phase = "idle" | "preparing" | "ready" | "uploading" | "verifying";
@@ -140,13 +141,14 @@ export function VerifyForm({
 
   return (
     <div className="space-y-3">
-      <div role="tablist" aria-label="Evidence type" className="flex gap-1.5">
+      <div role="tablist" onKeyDown={onTabListKeyDown} aria-label="Evidence type" className="flex gap-1.5">
         {(["video", "images"] as const).map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
             aria-selected={mode === m}
+            tabIndex={mode === m ? 0 : -1}
             onClick={() => {
               setMode(m);
               clear();
@@ -240,7 +242,7 @@ export function VerifyForm({
           <ul className="grid grid-cols-4 gap-1.5">
             {frames.map((f) => (
               <li key={f.timestampSec} className="aspect-video overflow-hidden rounded-md bg-ink-800 ring-1 ring-line">
-                <img src={f.url} alt="" className="size-full object-cover" />
+                <img loading="lazy" decoding="async" src={f.url} alt="" className="size-full object-cover" />
               </li>
             ))}
           </ul>

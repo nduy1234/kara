@@ -5,6 +5,7 @@ import { Columns2, Flame, SquareSplitHorizontal } from "lucide-react";
 import type { ObservationKind, VerificationObservation } from "@/lib/domain/types";
 import { evidencePath, isSampleImage } from "@/lib/media";
 import { cn, formatTimestamp } from "@/lib/utils";
+import { onTabListKeyDown } from "@/lib/a11y";
 
 type Mode = "side" | "slider" | "changes";
 
@@ -150,7 +151,13 @@ export function ComparisonViewer({
       </figcaption>
       <div className="relative aspect-video bg-black">
         {src ? (
-          <img src={src} alt={`${label} evidence`} className="absolute inset-0 size-full object-contain" />
+          <img
+            loading="lazy"
+            decoding="async"
+            src={src}
+            alt={`${label} evidence`}
+            className="absolute inset-0 size-full object-contain"
+          />
         ) : (
           <p className="absolute inset-0 grid place-items-center text-xs text-slate-400">Not available</p>
         )}
@@ -162,13 +169,19 @@ export function ComparisonViewer({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Comparison view" className="flex flex-wrap gap-1.5">
+        <div
+          role="tablist"
+          onKeyDown={onTabListKeyDown}
+          aria-label="Comparison view"
+          className="flex flex-wrap gap-1.5"
+        >
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
               role="tab"
               aria-selected={mode === key}
+              tabIndex={mode === key ? 0 : -1}
               onClick={() => setMode(key)}
               disabled={key !== "side" && (!beforeSrc || !afterSrc)}
               className={cn(
@@ -207,9 +220,21 @@ export function ComparisonViewer({
       {mode === "slider" && beforeSrc && afterSrc && (
         <div>
           <div className="relative aspect-video overflow-hidden rounded-xl border border-line bg-black select-none">
-            <img src={afterSrc} alt="Follow-up evidence" className="absolute inset-0 size-full object-contain" />
+            <img
+              loading="lazy"
+              decoding="async"
+              src={afterSrc}
+              alt="Follow-up evidence"
+              className="absolute inset-0 size-full object-contain"
+            />
             <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
-              <img src={beforeSrc} alt="Original evidence" className="absolute inset-0 size-full object-contain" />
+              <img
+                loading="lazy"
+                decoding="async"
+                src={beforeSrc}
+                alt="Original evidence"
+                className="absolute inset-0 size-full object-contain"
+              />
             </div>
             <div
               className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_rgb(255_255_255/0.8)]"
@@ -248,7 +273,13 @@ export function ComparisonViewer({
                 ? "Could not compute"
                 : "Computing…",
             heat ? (
-              <img src={heat.url} alt="" className="absolute inset-0 size-full object-contain mix-blend-screen" />
+              <img
+                loading="lazy"
+                decoding="async"
+                src={heat.url}
+                alt=""
+                className="absolute inset-0 size-full object-contain mix-blend-screen"
+              />
             ) : null,
           )}
           <p className="text-xs text-slate-400 lg:col-span-2">
@@ -276,7 +307,13 @@ export function ComparisonViewer({
                     i === index ? "ring-2 ring-volt-400" : "ring-line opacity-75 hover:opacity-100",
                   )}
                 >
-                  <img src={evidencePath(f.fileName)} alt="" className="size-full object-cover" />
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={evidencePath(f.fileName)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
                   {observations.some((o) => o.afterFrameIndex === i && o.kind === "remaining_damage") && (
                     <span
                       className="absolute top-0.5 right-0.5 size-2 rounded-full bg-rose-400 ring-2 ring-ink-900"
