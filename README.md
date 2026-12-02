@@ -30,6 +30,14 @@ npm run dev
 
 Open http://localhost:3000. Sample data with illustrated, clearly labeled sample images loads on first run.
 
+## Guided demo: Project Riverside
+
+Open **/demo** (or **Guided demo** in the sidebar). No API keys or account are needed. Seven steps take a sample room with three defects through the whole workflow:
+
+1. Load a sample walkthrough. 2. Show three findings: a wall crack, water damage, and exposed wiring. 3. Generate repair tasks. 4. Simulate the contractor repairs. 5. Load a sample follow-up walkthrough. 6. Compare original and follow-up evidence. 7. Final result: wall crack and water damage **Visually verified**, exposed wiring **Unresolved**, "2 of 3 defects visually verified. One issue still requires attention."
+
+Click through step by step, or use **Run all remaining steps**. **Reset demo** restores the starting point. Earlier runs are archived in the append-only journal, not deleted. Every image is a labeled sample illustration and every result is scripted and labeled simulated. The steps use the real task, verification, and journal code; only the AI answers are fixed.
+
 ## How the inspection engine works
 
 1. **Upload.** The browser validates the file (MP4 or M4V, MOV, or WebM; the size limit from Settings; up to 30 minutes) and shows a preview with playback controls.

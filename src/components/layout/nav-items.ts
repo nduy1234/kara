@@ -3,6 +3,7 @@ import {
   FolderOpen,
   History,
   LayoutDashboard,
+  PlayCircle,
   ScanSearch,
   Sparkles,
   Settings,
@@ -22,7 +23,13 @@ export interface NavItem {
 }
 
 export const NAV_SECTIONS: Array<{ title: string; items: NavItem[] }> = [
-  { title: "Overview", items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  {
+    title: "Overview",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/demo", label: "Guided demo", icon: PlayCircle },
+    ],
+  },
   {
     title: "Inspect",
     items: [

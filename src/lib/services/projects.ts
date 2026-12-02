@@ -50,7 +50,7 @@ export function buildProjectRecord(
   if (!project) return null;
   const today = new Date().toISOString().slice(0, 10);
   const inspections = db.inspections
-    .filter((i) => i.projectId === projectId && (!inspectionId || i.id === inspectionId))
+    .filter((i) => i.projectId === projectId && (inspectionId ? i.id === inspectionId : !i.archivedAt))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const ids = new Set(inspections.map((i) => i.id));
   const byId = new Map(db.contractors.map((c) => [c.id, c]));

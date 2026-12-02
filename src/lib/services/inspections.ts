@@ -29,7 +29,8 @@ import { frameMedia, shortHash, syncInspectionClosure } from "./record";
 
 export async function listInspections(): Promise<Array<Inspection & { defectCount: number; projectName: string }>> {
   const db = await readDb();
-  return [...db.inspections]
+  return db.inspections
+    .filter((i) => !i.archivedAt)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((i) => ({
       ...i,
