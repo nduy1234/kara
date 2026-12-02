@@ -10,9 +10,9 @@ Built for the Kiroween 2026 hackathon with [Kiro](https://kiro.dev). MIT license
 
 | | |
 |---|---|
-| **Public app URL** | Not live yet. [Deploy your own in one click](#deployment) on Render's free plan (about 5 minutes), or run it locally (below). |
+| **Public app URL** | **https://phantominspect.onrender.com**: Demo mode on Render's free plan, so no keys or account are needed. After 15 minutes without visitors it sleeps, and the next visit takes about a minute. Data resets to the sample project when it restarts. |
 | **Demo video** | Not uploaded yet. The link will be added here once it is published. |
-| **Try it without keys** | `npm install && npm run build && npm start`, then open http://localhost:3000/demo |
+| **Try it without keys** | Open the guided demo at https://phantominspect.onrender.com/demo, or run it locally: `npm install && npm run build && npm start`, then open http://localhost:3000/demo |
 
 ## Product overview
 
@@ -114,7 +114,16 @@ For development, use `npm run dev` instead of build and start. Data (database, v
 
 ## Deployment
 
+**Live demo: https://phantominspect.onrender.com**, deployed with the button below. The [Live deploy check](.github/workflows/deploy-check.yml) workflow checks it from GitHub's servers every day and on demand. The check is read-only:
+
+- every page;
+- the security headers;
+- that no API keys are exposed;
+- the main pages in Chromium at desktop and phone width, failing on any page error, console error, or CSP violation.
+
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/nduy1234/kara)
+
+To deploy your own copy:
 
 The button reads [`render.yaml`](render.yaml) and creates one free web service from the [`Dockerfile`](Dockerfile):
 
@@ -204,6 +213,7 @@ These are from the final pre-submission audit: GitHub Actions run [46821820470](
 | Playwright end-to-end (Chromium at 1440, 820, and 360 px) | 31 passed, 6 skipped (desktop-only checks on the tablet and mobile projects), 0 failed |
 | Accessibility (axe-core, WCAG 2.1 A and AA, every page) | 0 serious or critical violations |
 | API smoke test | 148 checks passed |
+| Live deployment, checked from GitHub Actions ([run 46847008110](https://github.com/nduy1234/kara/actions/runs/46847008110)) | All 12 pages 200 (median 296 ms, slowest 901 ms). Security headers present; no keys exposed; Demo mode. Chromium at 1440 and 390 px: no errors |
 | Journal tamper detection (edit and truncation) | Both detected |
 | Browser walkthrough | 0 console errors; 9-page PDF with 18 embedded images |
 | Coverage (unit + integration) | 92.4% lines, 86.8% branches, 91.3% functions of the code the Node tests load |

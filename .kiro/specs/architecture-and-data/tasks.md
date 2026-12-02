@@ -43,6 +43,6 @@
 - [x] 10. Docker image, Render Blueprint, hosted-demo notice, upload-limit setting, proxy-safe same-origin check, and a CI job that tests the container under free-tier limits (`Dockerfile`, `render.yaml`, `scripts/deploy-check.mjs`, `.github/workflows/ci.yml`)
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
 
-- [ ] 11. Deploy the public demo with the repository owner's Render account and add its URL to the README
+- [x] 11. Deploy the public demo with the repository owner's Render account (https://phantominspect.onrender.com), add its URL to the README, and check it daily from GitHub Actions (`.github/workflows/deploy-check.yml`)
   - _Requirements: 6.2_
 
